@@ -336,7 +336,7 @@ export default function CloudinaryStoragePage() {
               </h3>
             </div>
             <p className="text-slate-300 leading-relaxed text-[11px]">
-              In <code className="text-[#ffd700] font-mono">/verify</code>, all three squad members take live webcam photos before examination gate release. These snapshots are cross-matched against the Cloudinary photo IDs and archived for competition judges.
+              In <code className="text-[#ffd700] font-mono">/verify</code>, all registered squad members take live webcam photos before examination gate release. These snapshots are cross-matched against the Cloudinary photo IDs and archived for competition judges.
             </p>
           </div>
         </div>

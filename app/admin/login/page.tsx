@@ -34,7 +34,7 @@ export default function AdminLoginPage() {
           <div className="relative h-12 w-44 mx-auto mb-2">
             <Image
               src="/hp-assets/codathon-gold-logo.png"
-              alt="CODATHAN 2K27"
+              alt="NL- CODATHAN 2k26"
               fill
               sizes="176px"
               className="object-contain drop-shadow-[0_0_15px_rgba(255,215,0,0.5)]"
@@ -43,7 +43,7 @@ export default function AdminLoginPage() {
           <div className="ww-category-badge">HIGH SANCTUM ACCESS</div>
           <h1 className="text-2xl font-cinzel font-bold text-[#ffd700]">Event Staff Control Portal</h1>
           <p className="text-xs text-slate-400 font-sans">
-            Restricted access for CODATHAN 2K27 Event Administrators &amp; Lab Coordinators.
+            Restricted access for NL- CODATHAN 2k26 Event Administrators &amp; Lab Coordinators.
           </p>
         </div>
 

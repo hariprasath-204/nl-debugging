@@ -8,8 +8,18 @@ import { PopupProvider } from "@/components/ui/modal-popup";
 import { siteConfig } from "@/config/site";
 
 export const metadata: Metadata = {
-  title: `${siteConfig.name} | National Level Coding Championship`,
-  description: `${siteConfig.name} - Online Coding Competition organized by Department of Computer Applications, Ayya Nadar Janaki Ammal College, Sivakasi.`,
+  title: "NL- CODATHAN 2k26",
+  description:
+    "NL- CODATHAN 2k26 - National Level Coding Championship organized by Department of Computer Applications, Ayya Nadar Janaki Ammal College, Sivakasi.",
+  icons: {
+    icon: [
+      { url: "/icon.png" },
+      { url: "/favicon.ico" },
+      { url: "/hp-assets/codathon-gold-logo.png" },
+    ],
+    shortcut: "/icon.png",
+    apple: "/icon.png",
+  },
 };
 
 export default function RootLayout({

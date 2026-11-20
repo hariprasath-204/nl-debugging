@@ -138,7 +138,7 @@ export default function TimerSettingsPage() {
             <span>1. Total Event Duration (Overall Tournament Countdown)</span>
           </div>
           <p className="text-xs text-slate-300 leading-relaxed font-sans">
-            The global server-authoritative countdown for CODATHAN 2K27. When this timer reaches 0, the entire competition is sealed and all participant terminals redirect to Timeout.
+            The global server-authoritative countdown for NL- CODATHAN 2k26. When this timer reaches 0, the entire competition is sealed and all participant terminals redirect to Timeout.
           </p>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-5 pt-1">

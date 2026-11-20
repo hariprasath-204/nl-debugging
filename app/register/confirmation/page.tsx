@@ -69,7 +69,7 @@ export default function ConfirmationPage() {
             Registration Decree Confirmed!
           </h2>
           <p className="text-xs sm:text-sm text-slate-300 font-sans max-w-md">
-            "Your 3-member squad is officially recorded in the Great Registry of CODATHAN 2K27. Harry &amp; Hermione wish you clean compilations!"
+            &quot;Your team is officially recorded in the Great Registry of NL- CODATHAN 2k26. Harry &amp; Hermione wish you clean compilations!&quot;
           </p>
         </div>
       </div>

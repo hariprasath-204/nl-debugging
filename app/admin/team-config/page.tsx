@@ -138,7 +138,7 @@ export default function TeamConfigPage() {
               }
               className="w-full px-3.5 py-2.5 rounded-lg bg-[#0c0e15] border border-[#c5a059]/50 text-white font-mono text-sm focus:outline-none focus:border-[#ffd700] focus:ring-1 focus:ring-[#ffd700]"
             />
-            <span className="text-[10px] text-slate-400 mt-1 block">Default: 3 Members</span>
+            <span className="text-[10px] text-slate-400 mt-1 block">Default: 2 Members</span>
           </div>
 
           <div>

@@ -387,7 +387,7 @@ export default function NotificationManagementPage() {
               applyPreset({
                 title: "🛡️ Terminal Check: Strict One-PC Rule Active",
                 message:
-                  "Strict one-computer policy is actively enforced. All 3 team members must code from the primary registered computer. Any secondary login attempts are blocked and logged.",
+                  "Strict one-computer policy is actively enforced. All team members must code from the primary registered computer. Any secondary login attempts are blocked and logged.",
                 target: "active",
                 priority: "critical",
               })

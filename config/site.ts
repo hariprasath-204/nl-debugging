@@ -1,12 +1,12 @@
 export const siteConfig = {
-  name: "CODATHAN 2K27",
-  edition: "2K27",
+  name: "NL- CODATHAN 2k26",
+  edition: "2k26",
   tagline: "National Level Collegiate Coding Championship",
   institution: "Ayya Nadar Janaki Ammal College (Autonomous)",
   department: "Department of Computer Applications (MCA)",
   location: "Sivakasi - 626124, Tamil Nadu, India",
   durationMinutes: 120,
-  teamSize: 3,
+  teamSize: 2,
   maxTeams: 34,
   onePcRule: true,
   contact: {

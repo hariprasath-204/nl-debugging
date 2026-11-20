@@ -133,7 +133,7 @@ export default function EventManagementPage() {
     let message = `Are you sure you want to ${label} the event? This affects all participating teams in real-time.`;
 
     if (status === "live") {
-      message = `Start CODATHAN 2K27 now? This will launch the synchronized ${mins}-minute countdown across all participant terminals simultaneously.`;
+      message = `Start NL- CODATHAN 2k26 now? This will launch the synchronized ${mins}-minute countdown across all participant terminals simultaneously.`;
     } else if (status === "ended") {
       message = `Are you sure you want to END the event? Active participant terminals will be immediately stopped and redirected to the Ended page.`;
     }
@@ -146,7 +146,7 @@ export default function EventManagementPage() {
 
   const handleResetEvent = async () => {
     const ok = await modalConfirm(
-      "Are you sure you want to RESET CODATHAN 2K27 to WAITING state?\n\n• Event status will be set to WAITING.\n• All participant progress, timers, and submission drafts will be reset.\n• Any active participants will immediately be transitioned to the Waiting Room.\n• ALL registered teams (members data), questions, rounds, and master settings will be safely PRESERVED.",
+      "Are you sure you want to RESET NL- CODATHAN 2k26 to WAITING state?\n\n• Event status will be set to WAITING.\n• All participant progress, timers, and submission drafts will be reset.\n• Any active participants will immediately be transitioned to the Waiting Room.\n• ALL registered teams (members data), questions, rounds, and master settings will be safely PRESERVED.",
       "Reset Event Confirmation",
       "warning"
     );
@@ -222,7 +222,7 @@ export default function EventManagementPage() {
         <div>
           <h1 className="text-2xl font-extrabold text-white">Event Lifecycle Management</h1>
           <p className="text-xs text-slate-400">
-            Control the live operational state, emergency pauses, opening/closing, and official status of CODATHAN 2K27.
+            Control the live operational state, emergency pauses, opening/closing, and official status of NL- CODATHAN 2k26.
           </p>
         </div>
 

@@ -43,7 +43,7 @@ export default function ExamCompletedPage() {
   const heading = completionData?.participantHeading || "TASK COMPLETED SUCCESSFULLY!";
   const message =
     completionData?.participantMessage ||
-    "Congratulations! Your solution has successfully passed all test cases. Your submission has been recorded securely in the CODATHAN 2K27 archives. Thank you for your participation.";
+    "Congratulations! Your solution has successfully passed all test cases. Your submission has been recorded securely in the NL- CODATHAN 2k26 archives. Thank you for your participation.";
   const statusBadge = completionData?.statusBadge || "success";
 
   return (

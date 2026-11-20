@@ -36,23 +36,23 @@ function cleanForFirestore<T>(data: T): any {
 // Default Master Configuration
 const defaultMasterConfig: MasterEventConfig = {
   event: {
-    name: "CODATHAN 2K27",
+    name: "NL- CODATHAN 2k26",
     description: "National Level Collegiate Coding Championship",
-    date: "2027-02-25",
-    registrationOpenAt: "2027-01-15T09:00:00",
-    registrationCloseAt: "2027-02-24T18:00:00",
-    eventStartAt: "2027-02-25T10:00:00",
-    eventEndAt: "2027-02-25T14:00:00",
-    examStartAt: "2027-02-25T10:30:00",
-    examEndAt: "2027-02-25T12:30:00",
+    date: "2026-12-10",
+    registrationOpenAt: "2026-11-01T09:00:00",
+    registrationCloseAt: "2026-12-09T18:00:00",
+    eventStartAt: "2026-12-10T10:00:00",
+    eventEndAt: "2026-12-10T14:00:00",
+    examStartAt: "2026-12-10T10:30:00",
+    examEndAt: "2026-12-10T12:30:00",
     durationMinutes: 120,
     timezone: "Asia/Kolkata (IST)",
     status: "ready_to_start",
   },
   team: {
-    minMembers: 3,
-    maxMembers: 3,
-    requiredMembers: 3,
+    minMembers: 2,
+    maxMembers: 2,
+    requiredMembers: 2,
     leaderRequired: true,
     allowRegistrationWithFewer: false,
     allowEditsAfterSubmission: false,
@@ -70,7 +70,7 @@ const defaultMasterConfig: MasterEventConfig = {
     provider: "Official Biometric Neural Embedding Service",
   },
   examination: {
-    title: "CODATHAN 2K27 Grand Finals",
+    title: "NL- CODATHAN 2k26 Grand Finals",
     description: "Algorithmic Problem Solving & Optimization Network",
     durationMinutes: 120,
     allowCodeEditingAfterSubmit: false,
@@ -82,7 +82,7 @@ const defaultMasterConfig: MasterEventConfig = {
     enableCustomInput: true,
     supportedLanguages: ["cpp", "java"],
     instructions:
-      "1. Exactly 3 members collaborate on 1 PC.\n2. Server-authoritative timer.\n3. Leader-only final submit.",
+      "1. Exactly 2 members collaborate on 1 PC.\n2. Server-authoritative timer.\n3. Leader-only final submit.",
   },
   compiler: {
     provider: "OnlineCompiler.io (Official Piston Execution Engine)",
@@ -144,13 +144,13 @@ const defaultMasterConfig: MasterEventConfig = {
     leaderboard: true,
     participantNotifications: true,
     maintenanceMode: false,
-    maintenanceMessage: "The CODATHAN 2K27 Portal is undergoing scheduled server updates. Please stand by.",
+    maintenanceMessage: "The NL- CODATHAN 2k26 Portal is undergoing scheduled server updates. Please stand by.",
   },
   announcements: [
     {
       id: "ann-1",
-      title: "Welcome to CODATHAN 2K27",
-      message: "Teams must ensure all three members verify identity before entering the examination terminal.",
+      title: "Welcome to NL- CODATHAN 2k26",
+      message: "Teams must ensure both members verify identity before entering the examination terminal.",
       priority: "high",
       target: "all",
       published: true,
@@ -174,29 +174,29 @@ const defaultMasterConfig: MasterEventConfig = {
     adminSessionTimeoutMinutes: 120,
   },
   general: {
-    eventName: "CODATHAN 2K27",
+    eventName: "NL- CODATHAN 2k26",
     institutionName: "Ayya Nadar Janaki Ammal College (Autonomous)",
     departmentName: "Department of Computer Applications (MCA)",
     location: "Sivakasi - 626124, Tamil Nadu, India",
     contactEmail: "mca.codathan@anjac.ac.in",
     contactPhone: "+91 98421 55678",
     convenorName: "Dr. P. Murugesan, Head & Associate Professor",
-    footerText: "© 2027 Department of Computer Applications, ANJAC. All rights reserved.",
+    footerText: "© 2026 Department of Computer Applications, ANJAC. All rights reserved.",
     timezone: "Asia/Kolkata (IST)",
 
     // Hero Section Defaults
     heroBadge: "✦ NATIONAL LEVEL CODATHON ✦",
-    eventDateString: "JANUARY 10, 2027 • 120 MINUTES",
-    countdownTargetIso: "2027-01-10T09:30:00+05:30",
+    eventDateString: "DECEMBER 10, 2026 • 120 MINUTES",
+    countdownTargetIso: "2026-12-10T09:30:00+05:30",
     heroDescription:
-      "Welcome to the official CODATHAN 2K27 examination and competitive programming arena. Three-member teams battle on a single computer under strict live biometric scrutiny.",
+      "Welcome to the official NL- CODATHAN 2k26 examination and competitive programming arena. Two-member teams battle on a single computer under strict live biometric scrutiny.",
     countdownTitle: "✦ THE GREAT TOURNAMENT COMMENCES IN ✦",
 
     // Quick Stats Defaults
     statDuration: "120",
     statDurationUnit: "MINUTES",
     statDurationLabel: "Competition Duration",
-    statTeamSize: "3",
+    statTeamSize: "2",
     statTeamSizeUnit: "MEMBERS",
     statTeamSizeLabel: "Exact Team Size",
     statDevice: "1",
@@ -212,13 +212,13 @@ const defaultMasterConfig: MasterEventConfig = {
       "Engineered exclusively for fair, synchronized, and tamper-proof inter-collegiate competitive programming.",
     features: [
       {
-        title: "Team of Exactly 3",
-        desc: "Strict 3-member collegiate collaboration. One designated team leader submits the solution.",
+        title: "Team of Exactly 2",
+        desc: "Strict 2-member collegiate collaboration. One designated team leader submits the solution.",
         enforced: true,
       },
       {
         title: "One Computer Rule",
-        desc: "All three members share one single PC or laptop. Single-device integrity strictly enforced.",
+        desc: "All two members share one single PC or laptop. Single-device integrity strictly enforced.",
         enforced: true,
       },
       {
@@ -228,7 +228,7 @@ const defaultMasterConfig: MasterEventConfig = {
       },
       {
         title: "Webcam Face Verification",
-        desc: "Triple biometric verification against registered student college ID cards.",
+        desc: "Dual biometric verification against registered student college ID cards.",
         enforced: true,
       },
       {
@@ -249,9 +249,9 @@ const defaultMasterConfig: MasterEventConfig = {
     decreeTitle: "Decree of Examination Integrity",
     decreeSubtitle: "AYYA NADAR JANAKI AMMAL COLLEGE • SIVAKASI",
     rulesList: [
-      "Every team must consist of exactly three (3) currently enrolled college students.",
+      "Every team must consist of exactly two (2) currently enrolled college students.",
       "Only ONE shared PC or laptop is permitted per team throughout the 2-hour competition.",
-      "All three registered members must complete individual face identity verification before exam entry.",
+      "All two registered members must complete individual face identity verification before exam entry.",
       "Only the registered Team Leader account can perform the final exam submission.",
       "All teams receive one common algorithmic problem of championship caliber.",
       "Server-authoritative timer: local clock tampering or page reloads will not extend competition time.",
@@ -269,9 +269,9 @@ const defaultMasterConfig: MasterEventConfig = {
 
     // Arena Ready CTA
     ctaBadge: "ARENA READY",
-    ctaTitle: "Are You Ready for CODATHAN 2K27?",
+    ctaTitle: "Are You Ready for NL- CODATHAN 2k26?",
     ctaSubtitle:
-      "Ensure your 3-member squad is registered and has valid college photo IDs ready for facial verification.",
+      "Ensure your 2-member squad is registered and has valid college photo IDs ready for facial verification.",
 
     // Footer Decrees
     footerDecrees: [

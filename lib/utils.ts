@@ -7,7 +7,7 @@ export function cn(...inputs: ClassValue[]) {
 
 export function generateTeamId(sequenceNumber: number): string {
   const padded = String(sequenceNumber).padStart(2, "0");
-  return `COD27-T${padded}`;
+  return `COD26-T${padded}`;
 }
 
 export function generateSubmissionId(): string {
@@ -39,5 +39,5 @@ export function formatTimeRemaining(ms: number): {
 
 export function generateTrackingId(teamId: string, participantId: string, sessionId: string): string {
   const shortSession = sessionId.slice(0, 6);
-  return `CODATHAN 2K27 | ${teamId} | ${participantId} | #${shortSession}`;
+  return `NL- CODATHAN 2k26 | ${teamId} | ${participantId} | #${shortSession}`;
 }

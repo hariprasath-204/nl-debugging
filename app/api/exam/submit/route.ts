@@ -171,19 +171,19 @@ export async function POST(req: Request) {
       : "SUBMISSION RECEIVED SUCCESSFULLY!";
     let participantMessage = isTimeout
       ? "Your examination timer concluded. Your latest code draft has been recorded securely in the archives."
-      : "Your submission has been recorded successfully. Thank you for participating in CODATHAN 2K27.";
+      : "Your submission has been recorded successfully. Thank you for participating in NL- CODATHAN 2k26.";
     let statusBadge: "success" | "pending" | "review" = isTimeout ? "review" : "success";
 
     if (!isTimeout) {
       if (evaluated.allPassed) {
         participantHeading = "TASK COMPLETED SUCCESSFULLY!";
         participantMessage =
-          "Congratulations! Your solution has successfully passed all test cases. Your submission has been recorded successfully. Thank you for participating in CODATHAN 2K27.";
+          "Congratulations! Your solution has successfully passed all test cases. Your submission has been recorded successfully. Thank you for participating in NL- CODATHAN 2k26.";
         statusBadge = "success";
       } else if (evaluated.status === "completed") {
         participantHeading = "SUBMISSION RECEIVED SUCCESSFULLY!";
         participantMessage =
-          "Your solution has been evaluated and recorded. Thank you for participating in CODATHAN 2K27.";
+          "Your solution has been evaluated and recorded. Thank you for participating in NL- CODATHAN 2k26.";
         statusBadge = "success";
       } else {
         participantHeading = "SUBMISSION UNDER REVIEW";

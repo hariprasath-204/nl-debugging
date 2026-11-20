@@ -144,7 +144,7 @@ export default function RegistrationsManagementPage() {
             <tr>
               <th className="p-3.5">Team ID</th>
               <th className="p-3.5">Team & College</th>
-              <th className="p-3.5">Three Members</th>
+              <th className="p-3.5">Team Members</th>
               <th className="p-3.5">Status</th>
               <th className="p-3.5 text-right">Actions</th>
             </tr>
@@ -235,7 +235,7 @@ export default function RegistrationsManagementPage() {
 
             <div className="space-y-4">
               <h4 className="text-xs font-bold text-slate-400 uppercase tracking-wider">
-                Three Team Members & Reference Photographs
+                Team Members &amp; Reference Photographs
               </h4>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 {selectedTeam.members?.map((m: any, i: number) => (

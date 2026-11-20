@@ -36,7 +36,7 @@ export default function ExamEndedPage() {
             Event Ended
           </h1>
           <p className="text-xs text-slate-400 font-sans">
-            CODATHAN 2K27 has officially been concluded by the event administration.
+            NL- CODATHAN 2k26 has officially been concluded by the event administration.
           </p>
         </div>
 

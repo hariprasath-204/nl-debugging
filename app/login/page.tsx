@@ -141,7 +141,7 @@ export default function LoginPage() {
             <div className="relative h-14 w-48 mx-auto">
               <Image
                 src="/hp-assets/codathon-gold-logo.png"
-                alt="CODATHAN 2K27"
+                alt="NL- CODATHAN 2k26"
                 fill
                 priority
                 sizes="192px"

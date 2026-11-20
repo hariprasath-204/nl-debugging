@@ -107,7 +107,7 @@ export default function AdminUsersManagementPage() {
         <div>
           <h1 className="text-2xl font-extrabold text-white">Administrator Role & Permission Management</h1>
           <p className="text-xs text-slate-400">
-            Provision staff credentials and configure role-based access for CODATHAN 2K27.
+            Provision staff credentials and configure role-based access for NL- CODATHAN 2k26.
           </p>
         </div>
 
