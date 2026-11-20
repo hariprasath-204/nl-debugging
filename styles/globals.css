@@ -336,6 +336,22 @@ input[type="number"]::-webkit-outer-spin-button {
   }
 }
 
+@keyframes auroraPulse {
+  0%, 100% {
+    transform: scale(1) translate(0, 0);
+    opacity: 0.15;
+  }
+  50% {
+    transform: scale(1.12) translate(-20px, 15px);
+    opacity: 0.32;
+  }
+}
+
+@keyframes runeTwinkle {
+  0%, 100% { opacity: 0.25; transform: scale(0.9); }
+  50% { opacity: 0.95; transform: scale(1.15); filter: drop-shadow(0 0 8px rgba(255, 215, 0, 0.8)); }
+}
+
 .gold-gradient-text {
   background: linear-gradient(135deg, #ffffff 0%, #fae8b4 30%, #c5a059 70%, #9e7832 100%);
   -webkit-background-clip: text;

@@ -4,6 +4,7 @@ import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { GeneralSettings } from "@/types";
+import { LandingBackgroundAnimation } from "@/components/landing-background-animation";
 import {
   Calendar,
   Clock,
@@ -119,7 +120,10 @@ export default function HomePage() {
   }
 
   return (
-    <div className="flex flex-col w-full bg-[#06070a] text-slate-200">
+    <div className="relative flex flex-col w-full bg-[#06070a] text-slate-200 overflow-hidden">
+      {/* Dynamic Animated Starfield, Floating Runes & Nebulae Background */}
+      <LandingBackgroundAnimation />
+
       {/* ========================================================= */}
       {/* HERO SECTION — DYNAMIC FROM DB                             */}
       {/* ========================================================= */}
@@ -129,23 +133,13 @@ export default function HomePage() {
           padding: "70px 20px 90px",
           textAlign: "center",
           overflow: "hidden",
-          backgroundImage:
-            "radial-gradient(ellipse at 50% 35%, rgba(10, 8, 16, 0.45) 0%, rgba(6, 7, 10, 0.95) 80%), radial-gradient(circle at 50% 50%, rgba(197, 160, 89, 0.08) 0%, transparent 60%)",
-          backgroundColor: "#06070a",
+          backgroundColor: "transparent",
           minHeight: "85vh",
           display: "flex",
           alignItems: "center",
           justifyContent: "center",
         }}
       >
-        {/* Floating Ember Particles in Background */}
-        <div className="absolute inset-0 pointer-events-none overflow-hidden z-0">
-          <div className="ember-particle w-1.5 h-1.5 left-[15%] [animation:emberRise_7s_linear_infinite]" />
-          <div className="ember-particle w-2 h-2 left-[35%] [animation:emberRise_9s_linear_infinite_1.5s]" />
-          <div className="ember-particle w-1.5 h-1.5 left-[60%] [animation:emberRise_8s_linear_infinite_0.8s]" />
-          <div className="ember-particle w-2.5 h-2.5 left-[80%] [animation:emberRise_11s_linear_infinite_2.2s]" />
-        </div>
-
         <div className="max-w-5xl mx-auto text-center relative z-10 w-full space-y-6">
           {/* Institutional Badge from DB */}
           {(general?.institutionName || general?.departmentName) && (
@@ -167,16 +161,17 @@ export default function HomePage() {
             </div>
           )}
 
-          {/* MAIN 3D GOLD CODATHON EMBOSSED LOGO */}
-          <div className="flex justify-center py-2">
-            <div className="relative w-full max-w-[680px] h-[160px] sm:h-[210px] md:h-[240px]">
+          {/* MAIN 3D GOLD CODATHON EMBOSSED LOGO WITH CANDLE FLOAT & RADIANT AURA */}
+          <div className="flex justify-center py-2 relative">
+            <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[340px] sm:w-[500px] h-[120px] sm:h-[190px] bg-gradient-to-r from-[#ffd700]/20 via-[#e7ca7a]/35 to-[#ffd700]/20 blur-3xl rounded-full pointer-events-none animate-pulse [animation-duration:5s]" />
+            <div className="relative w-full max-w-[680px] h-[160px] sm:h-[210px] md:h-[240px] [animation:candleFloat_6s_ease-in-out_infinite]">
               <Image
                 src="/hp-assets/codathon-gold-logo.png"
                 alt={general?.eventName || "Championship Logo"}
                 fill
                 priority
                 sizes="(max-width: 768px) 95vw, 680px"
-                className="object-contain drop-shadow-[0_0_25px_rgba(255,215,0,0.75)] drop-shadow-[0_0_50px_rgba(212,175,55,0.5)] transition-transform duration-700 hover:scale-105"
+                className="object-contain drop-shadow-[0_0_30px_rgba(255,215,0,0.85)] drop-shadow-[0_0_60px_rgba(212,175,55,0.6)] transition-transform duration-700 hover:scale-105"
               />
             </div>
           </div>
@@ -229,9 +224,9 @@ export default function HomePage() {
                 ].map((item, idx) => (
                   <div
                     key={idx}
-                    className="bg-gradient-to-b from-[#161b2c]/95 to-[#0c0e1a]/98 border-[1.5px] border-[#ffd700]/50 rounded-2xl px-4 sm:px-6 py-3 sm:py-4 min-w-[78px] sm:min-w-[105px] shadow-[0_8px_25px_rgba(0,0,0,0.7),inset_0_0_16px_rgba(255,215,0,0.15)] text-center"
+                    className="relative group bg-gradient-to-b from-[#161b2c]/95 to-[#0c0e1a]/98 border-[1.5px] border-[#ffd700]/50 hover:border-[#ffd700] rounded-2xl px-4 sm:px-6 py-3 sm:py-4 min-w-[78px] sm:min-w-[105px] shadow-[0_8px_25px_rgba(0,0,0,0.7),inset_0_0_16px_rgba(255,215,0,0.15)] hover:shadow-[0_0_30px_rgba(255,215,0,0.35)] text-center transition-all duration-300 hover:-translate-y-1"
                   >
-                    <div className="font-cinzel text-2xl sm:text-4xl font-extrabold text-[#ffd700] drop-shadow-[0_0_15px_rgba(255,215,0,0.5)]">
+                    <div className="font-cinzel text-2xl sm:text-4xl font-extrabold text-[#ffd700] drop-shadow-[0_0_15px_rgba(255,215,0,0.6)]">
                       {item.val}
                     </div>
                     <div className="font-cinzel text-[10px] sm:text-xs text-slate-300 mt-1 tracking-widest font-bold">
