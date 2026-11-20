@@ -1,0 +1,37 @@
+export const siteConfig = {
+  name: "CODATHAN 2K27",
+  edition: "2K27",
+  tagline: "National Level Collegiate Coding Championship",
+  institution: "Ayya Nadar Janaki Ammal College (Autonomous)",
+  department: "Department of Computer Applications (MCA)",
+  location: "Sivakasi - 626124, Tamil Nadu, India",
+  durationMinutes: 120,
+  teamSize: 3,
+  maxTeams: 34,
+  onePcRule: true,
+  contact: {
+    convenor: "Dr. P. Murugesan, Head & Associate Professor",
+    studentCoordinators: [
+      { name: "K. R. Hariharan", phone: "+91 98421 55678", email: "hari.codathan@anjac.ac.in" },
+      { name: "S. Priya Dharshini", phone: "+91 94432 99821", email: "priya.codathan@anjac.ac.in" }
+    ],
+    email: "mca.codathan@anjac.ac.in",
+    website: "https://anjac.ac.in"
+  },
+  starterCode: {
+    cpp: `#include <iostream>
+using namespace std;
+
+int main() {
+    // Write your solution here
+    return 0;
+}
+`,
+    java: `public class Main {
+    public static void main(String[] args) {
+        // Write your solution here
+    }
+}
+`
+  }
+};

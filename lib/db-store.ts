@@ -1,0 +1,1226 @@
+import {
+  Team,
+  Participant,
+  Question,
+  Round,
+  Submission,
+  CodeDraft,
+  FaceVerificationRecord,
+  MasterEventConfig,
+  AuditLog,
+  AdminUser,
+  Announcement,
+  TestCaseResult,
+  CopyPasteLog,
+  TabSwitchLog,
+} from "@/types";
+import { siteConfig } from "@/config/site";
+import { executeCodeOnProvider } from "./onlinecompiler";
+import { executionQueue } from "./execution-queue";
+import { db } from "./firebase";
+import {
+  doc,
+  setDoc,
+  getDoc,
+  getDocs,
+  collection,
+  addDoc,
+  deleteDoc,
+} from "firebase/firestore";
+
+// Helper to remove undefined fields which Firestore rejects
+function cleanForFirestore<T>(data: T): any {
+  return JSON.parse(JSON.stringify(data));
+}
+
+// Default Master Configuration
+const defaultMasterConfig: MasterEventConfig = {
+  event: {
+    name: "CODATHAN 2K27",
+    description: "National Level Collegiate Coding Championship",
+    date: "2027-02-25",
+    registrationOpenAt: "2027-01-15T09:00:00",
+    registrationCloseAt: "2027-02-24T18:00:00",
+    eventStartAt: "2027-02-25T10:00:00",
+    eventEndAt: "2027-02-25T14:00:00",
+    examStartAt: "2027-02-25T10:30:00",
+    examEndAt: "2027-02-25T12:30:00",
+    durationMinutes: 120,
+    timezone: "Asia/Kolkata (IST)",
+    status: "ready_to_start",
+  },
+  team: {
+    minMembers: 3,
+    maxMembers: 3,
+    requiredMembers: 3,
+    leaderRequired: true,
+    allowRegistrationWithFewer: false,
+    allowEditsAfterSubmission: false,
+    allowMemberReplacement: false,
+    allowTeamDeletion: true,
+  },
+  faceRecognition: {
+    enabled: true,
+    mode: "required",
+    requireAllMembers: true,
+    requireLiveness: true,
+    enableManualReview: true,
+    enableAdminOverride: true,
+    minConfidenceThreshold: 82.0,
+    provider: "Official Biometric Neural Embedding Service",
+  },
+  examination: {
+    title: "CODATHAN 2K27 Grand Finals",
+    description: "Algorithmic Problem Solving & Optimization Network",
+    durationMinutes: 120,
+    allowCodeEditingAfterSubmit: false,
+    allowMultipleCustomRun: true,
+    allowQuestionViewing: true,
+    enableFocusEditorMode: true,
+    enableAutosave: true,
+    autosaveIntervalSeconds: 1.5,
+    enableCustomInput: true,
+    supportedLanguages: ["cpp", "java"],
+    instructions:
+      "1. Exactly 3 members collaborate on 1 PC.\n2. Server-authoritative timer.\n3. Leader-only final submit.",
+  },
+  compiler: {
+    provider: "OnlineCompiler.io (Official Piston Execution Engine)",
+    enabled: true,
+    cppEnabled: true,
+    javaEnabled: true,
+    executionTimeoutMs: 8000,
+    maxConcurrency: 6,
+    rateLimitSeconds: 1.5,
+    sourceCodeSizeLimitKb: 64,
+    customInputSizeLimitKb: 16,
+  },
+  apiKeys: {
+    onlineCompilerKeyMasked: "a6ed2c15••••••••••••••••••••••••deecc36",
+    onlineCompilerUrl: "https://api.onlinecompiler.io/api/v2/piston/execute",
+    cloudinaryCloudName: "onjsvmxe",
+    cloudinaryApiKeyMasked: "16321••••••••••85",
+    cloudinaryUploadPreset: "codathan_uploads",
+    adminSecretKeyMasked: "admin••••",
+    lastTested: Date.now(),
+    lastTestStatus: "success",
+  },
+  watermark: {
+    enabled: false,
+    opacity: 0,
+    fontSize: 14,
+    rotationDeg: -25,
+    patternSpacing: 220,
+    showParticipantId: false,
+    showTeamId: false,
+    showSessionId: false,
+    showTimestamp: false,
+    antiAiMode: "benchmark_refusal",
+    promptTemplate: "",
+    tamperProtection: false,
+    logTampering: false,
+  },
+  menus: [
+    { id: "m-home", label: "Home", href: "/", enabled: true, order: 1 },
+    { id: "m-reg", label: "Register Team", href: "/register", enabled: true, order: 2 },
+    { id: "m-login", label: "Team Login", href: "/login", enabled: true, order: 3 },
+    { id: "m-verify", label: "Verification", href: "/verify", enabled: false, order: 4 },
+    { id: "m-admin", label: "Admin Portal", href: "/admin/dashboard", enabled: false, order: 5 },
+  ],
+  features: {
+    registration: true,
+    teamLogin: true,
+    faceRecognition: true,
+    cameraAccess: true,
+    examination: true,
+    questionViewing: true,
+    focusEditorMode: true,
+    cppCompiler: true,
+    javaCompiler: true,
+    customRun: true,
+    autosave: true,
+    finalSubmission: true,
+    watermark: false,
+    leaderboard: true,
+    participantNotifications: true,
+    maintenanceMode: false,
+    maintenanceMessage: "The CODATHAN 2K27 Portal is undergoing scheduled server updates. Please stand by.",
+  },
+  announcements: [
+    {
+      id: "ann-1",
+      title: "Welcome to CODATHAN 2K27",
+      message: "Teams must ensure all three members verify identity before entering the examination terminal.",
+      priority: "high",
+      target: "all",
+      published: true,
+      createdAt: Date.now() - 3600000 * 2,
+    },
+    {
+      id: "ann-2",
+      title: "One-PC Rule Active",
+      message: "Logging into another computer is strictly prohibited and will immediately lock the team terminal.",
+      priority: "critical",
+      target: "active",
+      published: true,
+      createdAt: Date.now() - 3600000,
+    },
+  ],
+  security: {
+    sessionTimeoutMinutes: 240,
+    onePcLockStrict: true,
+    maxLoginAttempts: 5,
+    enableAuditLogs: true,
+    adminSessionTimeoutMinutes: 120,
+  },
+  general: {
+    eventName: "CODATHAN 2K27",
+    institutionName: "Ayya Nadar Janaki Ammal College (Autonomous)",
+    departmentName: "Department of Computer Applications (MCA)",
+    location: "Sivakasi - 626124, Tamil Nadu, India",
+    contactEmail: "mca.codathan@anjac.ac.in",
+    contactPhone: "+91 98421 55678",
+    convenorName: "Dr. P. Murugesan, Head & Associate Professor",
+    footerText: "© 2027 Department of Computer Applications, ANJAC. All rights reserved.",
+    timezone: "Asia/Kolkata (IST)",
+
+    // Hero Section Defaults
+    heroBadge: "✦ NATIONAL LEVEL CODATHON ✦",
+    eventDateString: "JANUARY 10, 2027 • 120 MINUTES",
+    countdownTargetIso: "2027-01-10T09:30:00+05:30",
+    heroDescription:
+      "Welcome to the official CODATHAN 2K27 examination and competitive programming arena. Three-member teams battle on a single computer under strict live biometric scrutiny.",
+    countdownTitle: "✦ THE GREAT TOURNAMENT COMMENCES IN ✦",
+
+    // Quick Stats Defaults
+    statDuration: "120",
+    statDurationUnit: "MINUTES",
+    statDurationLabel: "Competition Duration",
+    statTeamSize: "3",
+    statTeamSizeUnit: "MEMBERS",
+    statTeamSizeLabel: "Exact Team Size",
+    statDevice: "1",
+    statDeviceUnit: "PC / LAPTOP",
+    statDeviceLabel: "Strict Shared Device",
+    statTeamsCount: "34+",
+    statTeamsLabel: "Collegiate Contenders",
+
+    // Master Features Defaults
+    featuresBadge: "COMPETITION BLUEPRINT",
+    featuresTitle: "Master Tournament Features",
+    featuresSubtitle:
+      "Engineered exclusively for fair, synchronized, and tamper-proof inter-collegiate competitive programming.",
+    features: [
+      {
+        title: "Team of Exactly 3",
+        desc: "Strict 3-member collegiate collaboration. One designated team leader submits the solution.",
+        enforced: true,
+      },
+      {
+        title: "One Computer Rule",
+        desc: "All three members share one single PC or laptop. Single-device integrity strictly enforced.",
+        enforced: true,
+      },
+      {
+        title: "120-Minute Arena",
+        desc: "Synchronized server-authoritative timer with continuous live autosave protection.",
+        enforced: true,
+      },
+      {
+        title: "Webcam Face Verification",
+        desc: "Triple biometric verification against registered student college ID cards.",
+        enforced: true,
+      },
+      {
+        title: "C++ & Java Execution",
+        desc: "High-performance code execution powered by verified OnlineCompiler integration.",
+        enforced: false,
+      },
+      {
+        title: "Hidden Test Evaluation",
+        desc: "Final algorithmic ranking evaluated against hidden test suites on the secure backend.",
+        enforced: false,
+      },
+    ],
+
+    // Rules & Decree Defaults
+    rulesBadge: "CODE OF CONDUCT & PROTOCOLS",
+    rulesTitle: "Championship Rules & Protocols",
+    decreeTitle: "Decree of Examination Integrity",
+    decreeSubtitle: "AYYA NADAR JANAKI AMMAL COLLEGE • SIVAKASI",
+    rulesList: [
+      "Every team must consist of exactly three (3) currently enrolled college students.",
+      "Only ONE shared PC or laptop is permitted per team throughout the 2-hour competition.",
+      "All three registered members must complete individual face identity verification before exam entry.",
+      "Only the registered Team Leader account can perform the final exam submission.",
+      "All teams receive one common algorithmic problem of championship caliber.",
+      "Server-authoritative timer: local clock tampering or page reloads will not extend competition time.",
+      "Code is automatically saved every 30 seconds and upon each compilation test.",
+    ],
+    decreeSealText: "SEALED BY ORDER OF THE COMPETITION JURY",
+    mascotLeft: {
+      name: "Harry Potter",
+      quote: "Courage, logic, and clean syntax conquer all.",
+    },
+    mascotRight: {
+      name: "Hermione Granger",
+      quote: "Study the test constraints; optimize every loop!",
+    },
+
+    // Arena Ready CTA
+    ctaBadge: "ARENA READY",
+    ctaTitle: "Are You Ready for CODATHAN 2K27?",
+    ctaSubtitle:
+      "Ensure your 3-member squad is registered and has valid college photo IDs ready for facial verification.",
+
+    // Footer Decrees
+    footerDecrees: [
+      "Exactly 3 members per team",
+      "Strict 1 PC / Laptop per team",
+      "120-minute server countdown",
+      "Biometric face verification",
+      "Leader-only final submission",
+    ],
+  },
+  adminUsers: [
+    {
+      id: "usr-1",
+      name: "Dr. P. Murugesan",
+      email: "hod.mca@anjac.ac.in",
+      role: "Super Admin",
+      isActive: true,
+      createdAt: Date.now() - 86400000 * 30,
+      lastLogin: Date.now() - 1800000,
+    },
+    {
+      id: "usr-2",
+      name: "Prof. S. Karthik",
+      email: "karthik.mca@anjac.ac.in",
+      role: "Event Admin",
+      isActive: true,
+      createdAt: Date.now() - 86400000 * 20,
+      lastLogin: Date.now() - 7200000,
+    },
+    {
+      id: "usr-3",
+      name: "Lab Coordinator A",
+      email: "lab.support@anjac.ac.in",
+      role: "Technical Support",
+      isActive: true,
+      createdAt: Date.now() - 86400000 * 10,
+    },
+  ],
+  timerSettings: {
+    totalEventMinutes: 120,
+    perQuestionMinutes: 30,
+    enablePerQuestionTimer: true,
+    strictRoundLocking: true,
+    strictQuestionLocking: true,
+    autoSubmitOnQuestionExpiry: true,
+  },
+};
+
+// Initial seed question
+const defaultQuestion: Question = {
+  id: "codathan-2k27-q1",
+  title: "Optimized Power Grid Route Allocation",
+  difficulty: "Medium",
+  description: `In the Smart City project of Sivakasi, energy packets need to be routed through a network of substations represented as an array of power requirements. 
+
+You are given an array of $N$ integers representing the energy deficit (negative) or surplus (positive) at each substation. In one operation, you can transfer any positive unit of energy from substation $i$ to an adjacent substation $i+1$ or $i-1$.
+
+Your goal is to determine the minimum number of energy transfer operations required such that every substation has balanced non-negative energy, or return -1 if the total sum of energy is negative and balancing is impossible.
+
+Additionally, output the maximum contiguous subarray sum of energy surplus after balancing.`,
+  constraints: [
+    "1 <= N <= 10^5",
+    "-10^4 <= energy[i] <= 10^4",
+    "Time Limit: 2.0 seconds",
+    "Memory Limit: 256 MB",
+  ],
+  inputFormat: `The first line contains an integer T representing the number of test cases.
+For each test case:
+- The first line contains an integer N.
+- The second line contains N space-separated integers representing the energy levels.`,
+  outputFormat: `For each testcase, print two space-separated integers on a new line:
+1. The minimum transfer operations required (or -1 if impossible)
+2. The maximum contiguous surplus sum.`,
+  sampleTestCases: [
+    {
+      id: "sample-1",
+      input: "2\n5\n1 -2 3 -1 2\n3\n-2 -3 -1",
+      expectedOutput: "3 3\n-1 0",
+      isHidden: false,
+      explanation:
+        "In test case 1, total sum is 3 (>= 0). Moving energy to balance negatives requires 3 transfers. Max contiguous subarray sum after distribution is 3. In test case 2, total sum is negative (-6), so balancing is impossible (-1).",
+    },
+    {
+      id: "sample-2",
+      input: "1\n4\n2 3 -1 4",
+      expectedOutput: "1 8",
+      isHidden: false,
+      explanation: "Sum is 8. Only 1 transfer is required to satisfy substation 2. Max contiguous sum is 8.",
+    },
+  ],
+  hiddenTestCases: [
+    {
+      id: "hidden-1",
+      input: "3\n5\n0 0 0 0 0\n4\n10 -5 -2 1\n6\n-1 2 -1 2 -1 1",
+      expectedOutput: "0 0\n7 4\n3 2",
+      isHidden: true,
+      weight: 25,
+    },
+    {
+      id: "hidden-2",
+      input: "2\n6\n5 -3 2 -1 4 -2\n3\n100 -50 -50",
+      expectedOutput: "6 5\n100 0",
+      isHidden: true,
+      weight: 25,
+    },
+    {
+      id: "hidden-3",
+      input: "2\n5\n-10 2 3 4 5\n4\n1 2 3 4",
+      expectedOutput: "10 4\n0 10",
+      isHidden: true,
+      weight: 25,
+    },
+    {
+      id: "hidden-4",
+      input: "1\n7\n1 -1 1 -1 1 -1 0",
+      expectedOutput: "3 1",
+      isHidden: true,
+      weight: 25,
+    },
+  ],
+  timeLimitSec: 2,
+  memoryLimitMb: 256,
+  supportedLanguages: ["cpp", "java"],
+  published: true,
+  createdAt: Date.now(),
+  updatedAt: Date.now(),
+};
+
+// Initial seed rounds
+const defaultRounds: Round[] = [
+  {
+    id: "round-1",
+    name: "Round 1",
+    order: 1,
+    questionsTarget: 1,
+    createdAt: Date.now(),
+    updatedAt: Date.now(),
+  },
+  {
+    id: "round-2",
+    name: "Round 2",
+    order: 2,
+    questionsTarget: 1,
+    createdAt: Date.now(),
+    updatedAt: Date.now(),
+  },
+];
+
+interface DataStore {
+  config: MasterEventConfig;
+  teams: Map<string, Team>;
+  rounds: Map<string, Round>;
+  questions: Map<string, Question>;
+  drafts: Map<string, CodeDraft>;
+  submissions: Map<string, Submission>;
+  verifications: Map<string, FaceVerificationRecord[]>;
+  copyPasteLogs: CopyPasteLog[];
+  tabSwitchLogs: TabSwitchLog[];
+  auditLogs: AuditLog[];
+}
+
+const globalForStore = globalThis as unknown as { appStore: DataStore; hasInitializedFirestore?: boolean };
+export const appStore: DataStore = {
+  config: defaultMasterConfig,
+  teams: new Map<string, Team>(),
+  rounds: new Map<string, Round>(defaultRounds.map((r) => [r.id, r])),
+  questions: new Map<string, Question>([[defaultQuestion.id, defaultQuestion]]),
+  drafts: new Map<string, CodeDraft>(),
+  submissions: new Map<string, Submission>(),
+  verifications: new Map<string, FaceVerificationRecord[]>(),
+  copyPasteLogs: [],
+  tabSwitchLogs: [],
+  auditLogs: [],
+};
+globalForStore.appStore = appStore;
+
+function mergeMasterConfig(base: MasterEventConfig, remote: Partial<MasterEventConfig>): MasterEventConfig {
+  return {
+    ...base,
+    ...remote,
+    event: { ...base.event, ...(remote.event || {}) },
+    team: { ...base.team, ...(remote.team || {}) },
+    faceRecognition: { ...base.faceRecognition, ...(remote.faceRecognition || {}) },
+    examination: { ...base.examination, ...(remote.examination || {}) },
+    compiler: { ...base.compiler, ...(remote.compiler || {}) },
+    apiKeys: { ...base.apiKeys, ...(remote.apiKeys || {}) },
+    watermark: { ...base.watermark, ...(remote.watermark || {}) },
+    features: { ...base.features, ...(remote.features || {}) },
+    security: { ...base.security, ...(remote.security || {}) },
+    general: { ...base.general, ...(remote.general || {}) },
+    timerSettings: {
+      totalEventMinutes: 120,
+      perQuestionMinutes: 30,
+      enablePerQuestionTimer: true,
+      strictRoundLocking: true,
+      strictQuestionLocking: true,
+      autoSubmitOnQuestionExpiry: true,
+      ...(base.timerSettings || {}),
+      ...(remote.timerSettings || {}),
+    },
+    menus: Array.isArray(remote.menus)
+      ? remote.menus
+      : remote.menus && typeof remote.menus === "object"
+      ? (Object.values(remote.menus) as any)
+      : base.menus,
+    announcements: Array.isArray(remote.announcements)
+      ? remote.announcements
+      : remote.announcements && typeof remote.announcements === "object"
+      ? (Object.values(remote.announcements) as any)
+      : base.announcements,
+  };
+}
+
+// Config helpers
+export function getMasterConfig(): MasterEventConfig {
+  if (db && !globalForStore.hasInitializedFirestore) {
+    globalForStore.hasInitializedFirestore = true;
+    // Async background sync from Firestore
+    getDoc(doc(db, "config", "master"))
+      .then((snap) => {
+        if (snap.exists()) {
+          const remoteData = snap.data() as Partial<MasterEventConfig>;
+          appStore.config = mergeMasterConfig(defaultMasterConfig, remoteData);
+        } else {
+          // Seed master config into Firestore
+          setDoc(doc(db, "config", "master"), cleanForFirestore(appStore.config), { merge: true }).catch(() => {});
+        }
+      })
+      .catch(() => {});
+
+    // Sync teams from Firestore
+    getDocs(collection(db, "teams"))
+      .then((snapshot) => {
+        snapshot.forEach((docSnap) => {
+          const t = docSnap.data() as Team;
+          if (t && t.id) {
+            appStore.teams.set(t.id, t);
+          }
+        });
+      })
+      .catch(() => {});
+  }
+  if (!Array.isArray(appStore.config.announcements)) {
+    if (appStore.config.announcements && typeof appStore.config.announcements === "object") {
+      appStore.config.announcements = Object.values(appStore.config.announcements);
+    } else {
+      appStore.config.announcements = [];
+    }
+  }
+  return appStore.config;
+}
+
+// High-concurrency in-memory cache timestamps (prevents Firestore connection exhaustion when 200+ clients poll)
+let configCacheTimestamp = 0;
+const CONFIG_CACHE_TTL_MS = 2500;
+const teamCacheTimestamps = new Map<string, number>();
+const TEAM_CACHE_TTL_MS = 3000;
+
+export async function getMasterConfigAsync(): Promise<MasterEventConfig> {
+  const now = Date.now();
+  if (db && (!configCacheTimestamp || now - configCacheTimestamp > CONFIG_CACHE_TTL_MS)) {
+    try {
+      const snap = await getDoc(doc(db, "config", "master"));
+      if (snap.exists()) {
+        const remoteData = snap.data() as Partial<MasterEventConfig>;
+        appStore.config = mergeMasterConfig(defaultMasterConfig, remoteData);
+      }
+      configCacheTimestamp = now;
+    } catch (e) {
+      console.error("Firestore getMasterConfigAsync error:", e);
+    }
+  }
+  if (!Array.isArray(appStore.config.announcements)) {
+    if (appStore.config.announcements && typeof appStore.config.announcements === "object") {
+      appStore.config.announcements = Object.values(appStore.config.announcements);
+    } else {
+      appStore.config.announcements = [];
+    }
+  }
+  return appStore.config;
+}
+
+export function updateMasterConfig(
+  partial: Partial<MasterEventConfig>,
+  adminId: string = "super-admin",
+  adminName: string = "Administrator",
+  reason?: string
+): MasterEventConfig {
+  configCacheTimestamp = Date.now();
+  for (const key of Object.keys(partial) as (keyof MasterEventConfig)[]) {
+    if (partial[key] !== undefined) {
+      const prev = JSON.stringify(appStore.config[key]);
+      if (Array.isArray(partial[key])) {
+        appStore.config[key] = [...(partial[key] as any)] as any;
+      } else if (typeof partial[key] === "object" && partial[key] !== null) {
+        appStore.config[key] = { ...appStore.config[key], ...(partial[key] as any) };
+      } else {
+        appStore.config[key] = partial[key] as any;
+      }
+      const next = JSON.stringify(appStore.config[key]);
+
+      // Record audit log
+      recordAuditLog({
+        adminId,
+        adminName,
+        action: `Update ${String(key)}`,
+        module: String(key),
+        previousValue: prev,
+        newValue: next,
+        reason: reason || "Administrative update via Control Center",
+      });
+    }
+  }
+
+  // Ensure announcements is strictly an array
+  if (!Array.isArray(appStore.config.announcements)) {
+    if (appStore.config.announcements && typeof appStore.config.announcements === "object") {
+      appStore.config.announcements = Object.values(appStore.config.announcements);
+    } else {
+      appStore.config.announcements = [];
+    }
+  }
+
+  // Persist directly to Firebase Firestore
+  if (db) {
+    setDoc(doc(db, "config", "master"), cleanForFirestore(appStore.config), { merge: true }).catch((err) =>
+      console.error("Failed to persist config to Firestore:", err)
+    );
+  }
+
+  return appStore.config;
+}
+
+// Audit Logs
+export function recordAuditLog(log: Omit<AuditLog, "id" | "timestamp">): void {
+  const newLog: AuditLog = {
+    id: `audit-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
+    timestamp: Date.now(),
+    ...log,
+  };
+  appStore.auditLogs.unshift(newLog);
+  if (appStore.auditLogs.length > 500) appStore.auditLogs.pop();
+
+  // Persist audit log to Firebase Firestore
+  if (db) {
+    addDoc(collection(db, "auditLogs"), cleanForFirestore(newLog)).catch(() => {});
+  }
+}
+
+export function getAuditLogs(): AuditLog[] {
+  return appStore.auditLogs;
+}
+
+// Team helpers
+export function getTeam(teamId: string): Team | undefined {
+  if (db && !appStore.teams.has(teamId)) {
+    // Attempt async fetch into cache
+    getDoc(doc(db, "teams", teamId))
+      .then((snap) => {
+        if (snap.exists()) {
+          const t = snap.data() as Team;
+          appStore.teams.set(teamId, t);
+        }
+      })
+      .catch(() => {});
+  }
+  return appStore.teams.get(teamId);
+}
+
+export async function getTeamAsync(teamId: string): Promise<Team | undefined> {
+  const now = Date.now();
+  const lastFetched = teamCacheTimestamps.get(teamId) || 0;
+  if (db && (!appStore.teams.has(teamId) || now - lastFetched > TEAM_CACHE_TTL_MS)) {
+    try {
+      const snap = await getDoc(doc(db, "teams", teamId));
+      if (snap.exists()) {
+        const t = snap.data() as Team;
+        appStore.teams.set(teamId, t);
+        teamCacheTimestamps.set(teamId, now);
+        return t;
+      }
+    } catch (e) {
+      console.error("Firestore getTeamAsync error:", e);
+    }
+  }
+  return appStore.teams.get(teamId);
+}
+
+export function saveTeam(team: Team): void {
+  appStore.teams.set(team.id, team);
+  teamCacheTimestamps.set(team.id, Date.now());
+
+  // Persist team directly to Firebase Firestore
+  if (db) {
+    const dataToSave = cleanForFirestore({
+      ...team,
+      activeQuestionId: team.activeQuestionId || "",
+      activeQuestionStartedAt: team.activeQuestionStartedAt || 0,
+      activeQuestionDeadlineAt: team.activeQuestionDeadlineAt || 0,
+      completedQuestionIds: team.completedQuestionIds || [],
+    });
+    setDoc(doc(db, "teams", team.id), dataToSave, { merge: true }).catch((err) =>
+      console.error("Failed to persist team to Firestore:", err)
+    );
+  }
+}
+
+export async function saveTeamAsync(team: Team): Promise<void> {
+  appStore.teams.set(team.id, team);
+  teamCacheTimestamps.set(team.id, Date.now());
+
+  if (db) {
+    try {
+      const dataToSave = cleanForFirestore({
+        ...team,
+        activeQuestionId: team.activeQuestionId || "",
+        activeQuestionStartedAt: team.activeQuestionStartedAt || 0,
+        activeQuestionDeadlineAt: team.activeQuestionDeadlineAt || 0,
+        completedQuestionIds: team.completedQuestionIds || [],
+      });
+      await setDoc(doc(db, "teams", team.id), dataToSave, { merge: true });
+    } catch (err) {
+      console.error("Failed to persist team to Firestore:", err);
+      throw err;
+    }
+  }
+}
+
+export function getAllTeams(): Team[] {
+  if (db) {
+    // Keep in-memory cache synchronized with Firestore
+    getDocs(collection(db, "teams"))
+      .then((snapshot) => {
+        snapshot.forEach((docSnap) => {
+          const t = docSnap.data() as Team;
+          if (t && t.id) {
+            appStore.teams.set(t.id, t);
+          }
+        });
+      })
+      .catch(() => {});
+  }
+  return Array.from(appStore.teams.values()).sort((a, b) => b.createdAt - a.createdAt);
+}
+
+export async function getAllTeamsAsync(): Promise<Team[]> {
+  if (db) {
+    try {
+      const snapshot = await getDocs(collection(db, "teams"));
+      snapshot.forEach((docSnap) => {
+        const t = docSnap.data() as Team;
+        if (t && t.id) {
+          appStore.teams.set(t.id, t);
+        }
+      });
+    } catch (e) {
+      console.error("Firestore getAllTeamsAsync error:", e);
+    }
+  }
+  return Array.from(appStore.teams.values()).sort((a, b) => b.createdAt - a.createdAt);
+}
+
+// Question helpers (Full CRUD persisted directly in Firebase Firestore)
+export function getActiveQuestion(): Question {
+  const published = Array.from(appStore.questions.values()).find((q) => q.published);
+  return published || defaultQuestion;
+}
+
+export async function getAllQuestionsAsync(): Promise<Question[]> {
+  if (db) {
+    try {
+      const snap = await getDocs(collection(db, "questions"));
+      if (snap.size > 0) {
+        snap.forEach((docSnap) => {
+          const q = docSnap.data() as Question;
+          if (q && q.id) {
+            appStore.questions.set(q.id, q);
+          }
+        });
+      } else {
+        // Seed default question into Firestore so it's never empty
+        await setDoc(doc(db, "questions", defaultQuestion.id), cleanForFirestore(defaultQuestion), { merge: true });
+        appStore.questions.set(defaultQuestion.id, defaultQuestion);
+      }
+    } catch (e) {
+      console.error("Firestore getAllQuestionsAsync error:", e);
+    }
+  }
+  return Array.from(appStore.questions.values()).sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
+}
+
+export async function getActiveQuestionAsync(): Promise<Question> {
+  const all = await getAllQuestionsAsync();
+  const published = all.find((q) => q.published);
+  return published || all[0] || defaultQuestion;
+}
+
+export async function getPublishedQuestionsAsync(): Promise<Question[]> {
+  const all = await getAllQuestionsAsync();
+  const published = all.filter((q) => q.published);
+  return published.length > 0 ? published : [all[0] || defaultQuestion];
+}
+
+export async function saveQuestionAsync(q: Question): Promise<void> {
+  appStore.questions.set(q.id, q);
+  if (db) {
+    try {
+      await setDoc(doc(db, "questions", q.id), cleanForFirestore(q), { merge: true });
+    } catch (err) {
+      console.error("Failed to persist question to Firestore:", err);
+      throw err;
+    }
+  }
+}
+
+export async function deleteQuestionAsync(id: string): Promise<void> {
+  appStore.questions.delete(id);
+  if (db) {
+    try {
+      await deleteDoc(doc(db, "questions", id));
+    } catch (err) {
+      console.error("Failed to delete question from Firestore:", err);
+      throw err;
+    }
+  }
+}
+
+export function getQuestionForParticipant(question: Question): Omit<Question, "hiddenTestCases"> {
+  const { hiddenTestCases, ...safeQuestion } = question;
+  return safeQuestion;
+}
+
+// Round helpers (Persisted in Firebase Firestore)
+export async function getAllRoundsAsync(): Promise<Round[]> {
+  if (db) {
+    try {
+      const snap = await getDocs(collection(db, "rounds"));
+      if (snap.size > 0) {
+        snap.forEach((docSnap) => {
+          const r = docSnap.data() as Round;
+          if (r && r.id) {
+            appStore.rounds.set(r.id, r);
+          }
+        });
+      } else {
+        for (const dr of defaultRounds) {
+          await setDoc(doc(db, "rounds", dr.id), cleanForFirestore(dr), { merge: true });
+          appStore.rounds.set(dr.id, dr);
+        }
+      }
+    } catch (e) {
+      console.error("Firestore getAllRoundsAsync error:", e);
+    }
+  }
+  return Array.from(appStore.rounds.values()).sort((a, b) => a.order - b.order);
+}
+
+export async function saveRoundAsync(round: Round): Promise<void> {
+  appStore.rounds.set(round.id, round);
+  if (db) {
+    try {
+      await setDoc(doc(db, "rounds", round.id), cleanForFirestore(round), { merge: true });
+    } catch (err) {
+      console.error("Failed to persist round to Firestore:", err);
+      throw err;
+    }
+  }
+}
+
+export async function deleteRoundAsync(id: string): Promise<void> {
+  appStore.rounds.delete(id);
+  if (db) {
+    try {
+      await deleteDoc(doc(db, "rounds", id));
+    } catch (err) {
+      console.error("Failed to delete round from Firestore:", err);
+      throw err;
+    }
+  }
+}
+
+// Code Drafts (Autosave to Firebase Firestore)
+export function saveCodeDraft(draft: CodeDraft): void {
+  appStore.drafts.set(draft.teamId, draft);
+
+  // Persist code draft to Firebase Firestore
+  if (db) {
+    setDoc(doc(db, "drafts", draft.teamId), cleanForFirestore(draft), { merge: true }).catch((err) =>
+      console.error("Failed to save draft to Firestore:", err)
+    );
+  }
+}
+
+export function getCodeDraft(teamId: string): CodeDraft | undefined {
+  if (db && !appStore.drafts.has(teamId)) {
+    getDoc(doc(db, "drafts", teamId))
+      .then((snap) => {
+        if (snap.exists()) {
+          appStore.drafts.set(teamId, snap.data() as CodeDraft);
+        }
+      })
+      .catch(() => {});
+  }
+  return appStore.drafts.get(teamId);
+}
+
+export async function getCodeDraftAsync(teamId: string): Promise<CodeDraft | undefined> {
+  if (db) {
+    try {
+      const snap = await getDoc(doc(db, "drafts", teamId));
+      if (snap.exists()) {
+        const draft = snap.data() as CodeDraft;
+        appStore.drafts.set(teamId, draft);
+        return draft;
+      }
+    } catch (e) {
+      console.error("Firestore getCodeDraftAsync error:", e);
+    }
+  }
+  return appStore.drafts.get(teamId);
+}
+
+// Copy-Paste Logs (Real-Time Proctoring stored in Firebase Firestore)
+export function recordCopyPasteLog(log: Omit<CopyPasteLog, "id">): CopyPasteLog {
+  if (!appStore.copyPasteLogs) appStore.copyPasteLogs = [];
+  const newLog: CopyPasteLog = {
+    id: `cp-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
+    ...log,
+  };
+  appStore.copyPasteLogs.unshift(newLog);
+  if (appStore.copyPasteLogs.length > 1000) appStore.copyPasteLogs.pop();
+
+  if (db) {
+    addDoc(collection(db, "copyPasteLogs"), cleanForFirestore(newLog)).catch((err) =>
+      console.error("Failed to persist copy-paste log to Firestore:", err)
+    );
+  }
+  return newLog;
+}
+
+export async function getCopyPasteLogsAsync(teamId?: string): Promise<CopyPasteLog[]> {
+  if (!appStore.copyPasteLogs) appStore.copyPasteLogs = [];
+  if (db) {
+    try {
+      const snap = await getDocs(collection(db, "copyPasteLogs"));
+      const logs: CopyPasteLog[] = [];
+      snap.forEach((d) => {
+        const item = d.data() as CopyPasteLog;
+        if (item && item.timestamp) logs.push(item);
+      });
+      if (logs.length > 0) {
+        // Merge with memory
+        const idSet = new Set(appStore.copyPasteLogs.map((l) => l.id));
+        for (const l of logs) {
+          if (!idSet.has(l.id)) {
+            appStore.copyPasteLogs.push(l);
+            idSet.add(l.id);
+          }
+        }
+      }
+    } catch (e) {}
+  }
+  const all = [...appStore.copyPasteLogs].sort((a, b) => b.timestamp - a.timestamp);
+  return teamId ? all.filter((l) => l.teamId === teamId) : all;
+}
+
+export function getCopyPasteLogs(teamId?: string): CopyPasteLog[] {
+  if (!appStore.copyPasteLogs) appStore.copyPasteLogs = [];
+  const all = [...appStore.copyPasteLogs].sort((a, b) => b.timestamp - a.timestamp);
+  return teamId ? all.filter((l) => l.teamId === teamId) : all;
+}
+
+export function getTeamCopyPasteCount(teamId: string): number {
+  if (!appStore.copyPasteLogs) appStore.copyPasteLogs = [];
+  return appStore.copyPasteLogs.filter((l) => l.teamId === teamId).length;
+}
+
+// Tab Switching Logs (Real-Time Proctoring stored in Firebase Firestore)
+export function recordTabSwitchLog(log: Omit<TabSwitchLog, "id">): TabSwitchLog {
+  if (!appStore.tabSwitchLogs) appStore.tabSwitchLogs = [];
+  const newLog: TabSwitchLog = {
+    id: `ts-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
+    ...log,
+  };
+  appStore.tabSwitchLogs.unshift(newLog);
+  if (appStore.tabSwitchLogs.length > 1000) appStore.tabSwitchLogs.pop();
+
+  if (db) {
+    addDoc(collection(db, "tabSwitchLogs"), cleanForFirestore(newLog)).catch((err) =>
+      console.error("Failed to persist tab-switch log to Firestore:", err)
+    );
+  }
+  return newLog;
+}
+
+export async function getTabSwitchLogsAsync(teamId?: string): Promise<TabSwitchLog[]> {
+  if (!appStore.tabSwitchLogs) appStore.tabSwitchLogs = [];
+  if (db) {
+    try {
+      const snap = await getDocs(collection(db, "tabSwitchLogs"));
+      const logs: TabSwitchLog[] = [];
+      snap.forEach((d) => {
+        const item = d.data() as TabSwitchLog;
+        if (item && item.timestamp) logs.push(item);
+      });
+      if (logs.length > 0) {
+        const idSet = new Set(appStore.tabSwitchLogs.map((l) => l.id));
+        for (const l of logs) {
+          if (!idSet.has(l.id)) {
+            appStore.tabSwitchLogs.push(l);
+            idSet.add(l.id);
+          }
+        }
+      }
+    } catch (e) {}
+  }
+  const all = [...appStore.tabSwitchLogs].sort((a, b) => b.timestamp - a.timestamp);
+  return teamId ? all.filter((l) => l.teamId === teamId) : all;
+}
+
+export function getTabSwitchLogs(teamId?: string): TabSwitchLog[] {
+  if (!appStore.tabSwitchLogs) appStore.tabSwitchLogs = [];
+  const all = [...appStore.tabSwitchLogs].sort((a, b) => b.timestamp - a.timestamp);
+  return teamId ? all.filter((l) => l.teamId === teamId) : all;
+}
+
+export function getTeamTabSwitchCount(teamId: string): number {
+  if (!appStore.tabSwitchLogs) appStore.tabSwitchLogs = [];
+  return appStore.tabSwitchLogs.filter((l) => l.teamId === teamId).length;
+}
+
+export function getAllSubmissions(): Submission[] {
+  return Array.from(appStore.submissions.values()).sort((a, b) => b.submittedAt - a.submittedAt);
+}
+
+export async function getAllSubmissionsAsync(): Promise<Submission[]> {
+  if (db) {
+    try {
+      const snap = await getDocs(collection(db, "submissions"));
+      snap.forEach((d) => {
+        const item = d.data() as Submission;
+        if (item && item.id) {
+          appStore.submissions.set(item.id, item);
+        }
+      });
+    } catch (e) {}
+  }
+  return Array.from(appStore.submissions.values()).sort((a, b) => b.submittedAt - a.submittedAt);
+}
+
+export function getSubmissionById(id: string): Submission | undefined {
+  return appStore.submissions.get(id);
+}
+
+// Submissions and Hidden Test Evaluation (Stored in Firebase Firestore)
+export async function evaluateSubmission(
+  submission: Submission,
+  question: Question
+): Promise<Submission> {
+  const hiddenTests = question.hiddenTestCases || [];
+  const testResults: TestCaseResult[] = [];
+  let passedCount = 0;
+
+  for (const testCase of hiddenTests) {
+    try {
+      const execResult = await executionQueue.enqueue(
+        submission.teamId,
+        submission.language,
+        submission.sourceCode,
+        testCase.input,
+        true, // priority job
+        question.timeLimitSec * 1000
+      );
+
+      const actualTrimmed = (execResult.stdout || "").trim();
+      const expectedTrimmed = (testCase.expectedOutput || "").trim();
+      const passed = execResult.status === "success" && actualTrimmed === expectedTrimmed;
+
+      if (passed) passedCount++;
+
+      testResults.push({
+        testCaseId: testCase.id,
+        passed,
+        input: testCase.input,
+        actualOutput: actualTrimmed,
+        expectedOutput: expectedTrimmed,
+        executionTimeMs: execResult.executionTimeMs,
+        error: execResult.stderr || execResult.error,
+        isHidden: true,
+      });
+    } catch (err: any) {
+      testResults.push({
+        testCaseId: testCase.id,
+        passed: false,
+        input: testCase.input,
+        expectedOutput: testCase.expectedOutput,
+        actualOutput: "",
+        error: err.message,
+        isHidden: true,
+      });
+    }
+  }
+
+  const allPassed = hiddenTests.length > 0 && passedCount === hiddenTests.length;
+  const score = Math.round((passedCount / (hiddenTests.length || 1)) * 100);
+
+  const team = appStore.teams.get(submission.teamId);
+  const startTime = team?.startedAt || (submission.submittedAt - 1000 * 60 * 50);
+  const endTime = submission.submittedAt;
+  const diffMs = Math.max(1000, endTime - startTime);
+  const mins = Math.floor(diffMs / 60000);
+  const secs = Math.floor((diffMs % 60000) / 1000);
+
+  submission.status = "completed";
+  submission.passedCount = passedCount;
+  submission.totalHiddenTests = hiddenTests.length;
+  submission.allPassed = allPassed;
+  submission.score = score;
+  submission.linesOfCode = submission.sourceCode.split("\n").length;
+  submission.startTime = startTime;
+  submission.endTime = endTime;
+  submission.timeTakenMinutes = Math.max(1, mins);
+  submission.timeTakenFormatted = `${mins}m ${secs.toString().padStart(2, "0")}s`;
+  submission.copyPasteCount = getTeamCopyPasteCount(submission.teamId);
+  submission.tabSwitchCount = getTeamTabSwitchCount(submission.teamId);
+  submission.evaluations = testResults;
+
+  appStore.submissions.set(submission.id, submission);
+
+  // Persist submission directly to Firebase Firestore
+  if (db) {
+    setDoc(doc(db, "submissions", submission.id), cleanForFirestore(submission)).catch((err) =>
+      console.error("Failed to save submission to Firestore:", err)
+    );
+  }
+
+  if (team) {
+    saveTeam(team);
+  }
+
+  return submission;
+}
+
+// Reset Event (Wipes submissions, drafts, violation logs, and resets team progress while PRESERVING teams/members, questions, rounds, and core settings)
+export async function resetEventAsync(): Promise<{ success: boolean; message: string }> {
+  // 1. Reset Master Configuration event state to 'waiting'
+  if (!appStore.config) {
+    appStore.config = defaultMasterConfig;
+  }
+  appStore.config.event.status = "waiting";
+  appStore.config.event.eventStartAt = "";
+  appStore.config.event.eventEndAt = "";
+  appStore.config.event.examStartAt = "";
+  appStore.config.event.examEndAt = "";
+
+  if (db) {
+    try {
+      await setDoc(doc(db, "config", "master"), cleanForFirestore(appStore.config), { merge: true });
+    } catch (e) {
+      console.error("Failed to update config in Firestore on reset:", e);
+    }
+  }
+
+  // 2. Reset all Teams exam progress, while PRESERVING team and members data
+  const teams = await getAllTeamsAsync();
+  for (const team of teams) {
+    team.examStatus = "not_started";
+    team.startedAt = undefined;
+    team.deadlineAt = undefined;
+    team.activeQuestionId = "";
+    team.activeQuestionStartedAt = 0;
+    team.activeQuestionDeadlineAt = 0;
+    team.completedQuestionIds = [];
+    team.currentRoundId = undefined;
+
+    appStore.teams.set(team.id, team);
+    if (db) {
+      try {
+        const teamDataToSave = cleanForFirestore({
+          ...team,
+          activeQuestionId: "",
+          activeQuestionStartedAt: 0,
+          activeQuestionDeadlineAt: 0,
+          completedQuestionIds: [],
+          currentRoundId: "",
+          examStatus: "not_started",
+          startedAt: 0,
+          deadlineAt: 0,
+        });
+        await setDoc(doc(db, "teams", team.id), teamDataToSave, { merge: true });
+      } catch (err) {
+        console.error(`Failed to reset team ${team.id} in Firestore:`, err);
+      }
+    }
+  }
+
+  // 3. Clear all Submissions (in-memory and Firestore)
+  appStore.submissions.clear();
+  if (db) {
+    try {
+      const subSnap = await getDocs(collection(db, "submissions"));
+      const deletePromises = subSnap.docs.map((d) => deleteDoc(doc(db, "submissions", d.id)));
+      await Promise.all(deletePromises);
+    } catch (e) {
+      console.error("Failed to clear submissions in Firestore:", e);
+    }
+  }
+
+  // 4. Clear all Drafts (autosaved code)
+  appStore.drafts.clear();
+  if (db) {
+    try {
+      const draftSnap = await getDocs(collection(db, "drafts"));
+      const deletePromises = draftSnap.docs.map((d) => deleteDoc(doc(db, "drafts", d.id)));
+      await Promise.all(deletePromises);
+    } catch (e) {
+      console.error("Failed to clear drafts in Firestore:", e);
+    }
+  }
+
+  // 5. Clear all Logs (copy-paste, tab-switch)
+  appStore.copyPasteLogs = [];
+  appStore.tabSwitchLogs = [];
+  if (db) {
+    try {
+      const [cpSnap, tsSnap] = await Promise.all([
+        getDocs(collection(db, "copyPasteLogs")),
+        getDocs(collection(db, "tabSwitchLogs")),
+      ]);
+      const cpDeletes = cpSnap.docs.map((d) => deleteDoc(doc(db, "copyPasteLogs", d.id)));
+      const tsDeletes = tsSnap.docs.map((d) => deleteDoc(doc(db, "tabSwitchLogs", d.id)));
+      await Promise.all([...cpDeletes, ...tsDeletes]);
+    } catch (e) {
+      console.error("Failed to clear logs in Firestore:", e);
+    }
+  }
+
+  // Record audit log
+  recordAuditLog({
+    adminId: "super-admin",
+    adminName: "Administrator",
+    action: "Reset Event",
+    module: "event_lifecycle",
+    newValue: JSON.stringify({ status: "waiting" }),
+    reason: "Administrator initiated total event reset (retaining teams, questions, and rounds).",
+  });
+
+  return {
+    success: true,
+    message: "Event successfully reset to WAITING state. Progress, drafts, and submissions cleared while teams and questions were preserved.",
+  };
+}

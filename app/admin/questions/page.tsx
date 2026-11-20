@@ -1,0 +1,833 @@
+"use client";
+
+import React, { useEffect, useState } from "react";
+import {
+  FileCode,
+  Save,
+  Plus,
+  Trash2,
+  Edit2,
+  CheckCircle2,
+  AlertTriangle,
+  Loader2,
+  X,
+  Layers,
+  Sparkles,
+  HelpCircle,
+  Code2,
+} from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { modalAlert, modalConfirm } from "@/components/ui/modal-popup";
+import { Question, Round } from "@/types";
+
+interface SampleCaseItem {
+  id: string;
+  input: string;
+  expectedOutput: string;
+  explanation?: string;
+  isHidden: boolean;
+}
+
+interface HiddenCaseItem {
+  id: string;
+  input: string;
+  expectedOutput: string;
+  weight?: number;
+  isHidden: boolean;
+}
+
+export default function QuestionManagementPage() {
+  const [questions, setQuestions] = useState<Question[]>([]);
+  const [rounds, setRounds] = useState<Round[]>([]);
+  const [isLoading, setIsLoading] = useState<boolean>(true);
+  const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
+  const [saveSuccess, setSaveSuccess] = useState<string | null>(null);
+
+  // Form state
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [title, setTitle] = useState<string>("");
+  const [roundId, setRoundId] = useState<string>("");
+  const [roundName, setRoundName] = useState<string>("");
+  const [difficulty, setDifficulty] = useState<"Easy" | "Medium" | "Hard">("Easy");
+  const [description, setDescription] = useState<string>("");
+
+  // Only C++ and Java starter codes (C and Python removed per competition spec)
+  const [starterCpp, setStarterCpp] = useState<string>("");
+  const [starterJava, setStarterJava] = useState<string>("");
+
+  // Points
+  const [points, setPoints] = useState<number>(10);
+
+  // Multi-Testcases: Visible / Sample
+  const [sampleTestCases, setSampleTestCases] = useState<SampleCaseItem[]>([
+    { id: "s-1", input: "", expectedOutput: "", explanation: "", isHidden: false },
+  ]);
+
+  // Multi-Testcases: Hidden Evaluation
+  const [hiddenTestCases, setHiddenTestCases] = useState<HiddenCaseItem[]>([
+    { id: "h-1", input: "", expectedOutput: "", weight: 100, isHidden: true },
+  ]);
+
+  const loadData = async () => {
+    try {
+      setIsLoading(true);
+      const [qRes, rRes] = await Promise.all([
+        fetch("/api/admin/questions"),
+        fetch("/api/admin/rounds"),
+      ]);
+
+      const qData = await qRes.json();
+      const rData = await rRes.json();
+
+      if (qData.success && Array.isArray(qData.questions)) {
+        setQuestions(qData.questions);
+      }
+
+      if (rData.success && Array.isArray(rData.rounds)) {
+        setRounds(rData.rounds);
+        if (rData.rounds.length > 0 && !roundId) {
+          setRoundId(rData.rounds[0].id);
+          setRoundName(rData.rounds[0].name);
+        }
+      }
+    } catch (err: any) {
+      console.error("Failed to load questions/rounds:", err);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    loadData();
+  }, []);
+
+  const resetForm = () => {
+    setEditingId(null);
+    setTitle("");
+    setDifficulty("Easy");
+    setDescription("");
+    setStarterCpp("");
+    setStarterJava("");
+    setPoints(10);
+    setSampleTestCases([
+      { id: "s-1", input: "", expectedOutput: "", explanation: "", isHidden: false },
+    ]);
+    setHiddenTestCases([
+      { id: "h-1", input: "", expectedOutput: "", weight: 100, isHidden: true },
+    ]);
+    if (rounds.length > 0) {
+      setRoundId(rounds[0].id);
+      setRoundName(rounds[0].name);
+    }
+  };
+
+  const handleEditClick = (q: Question) => {
+    setEditingId(q.id);
+    setTitle(q.title || "");
+    setRoundId(q.roundId || (rounds[0]?.id || ""));
+    setRoundName(q.roundName || (rounds[0]?.name || ""));
+    setDifficulty(q.difficulty || "Easy");
+    setDescription(q.description || "");
+
+    setStarterCpp(q.starterCode?.cpp || "");
+    setStarterJava(q.starterCode?.java || "");
+    setPoints(q.points || 10);
+
+    // Multi sample test cases
+    if (Array.isArray(q.sampleTestCases) && q.sampleTestCases.length > 0) {
+      setSampleTestCases(
+        q.sampleTestCases.map((tc, idx) => ({
+          id: tc.id || `s-${idx + 1}`,
+          input: tc.input || "",
+          expectedOutput: tc.expectedOutput || "",
+          explanation: tc.explanation || "",
+          isHidden: false,
+        }))
+      );
+    } else {
+      setSampleTestCases([
+        {
+          id: "s-1",
+          input: q.visibleInput || "",
+          expectedOutput: q.visibleOutput || "",
+          explanation: "",
+          isHidden: false,
+        },
+      ]);
+    }
+
+    // Multi hidden test cases
+    if (Array.isArray(q.hiddenTestCases) && q.hiddenTestCases.length > 0) {
+      setHiddenTestCases(
+        q.hiddenTestCases.map((tc, idx) => ({
+          id: tc.id || `h-${idx + 1}`,
+          input: tc.input || "",
+          expectedOutput: tc.expectedOutput || "",
+          weight: tc.weight !== undefined ? tc.weight : 100,
+          isHidden: true,
+        }))
+      );
+    } else {
+      setHiddenTestCases([
+        {
+          id: "h-1",
+          input: q.hiddenInput || "",
+          expectedOutput: q.hiddenOutput || "",
+          weight: 100,
+          isHidden: true,
+        },
+      ]);
+    }
+
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
+  const handleRoundChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
+    const selected = rounds.find((r) => r.id === e.target.value);
+    if (selected) {
+      setRoundId(selected.id);
+      setRoundName(selected.name);
+    } else {
+      setRoundId(e.target.value);
+      setRoundName(e.target.value);
+    }
+  };
+
+  // Sample testcase actions
+  const addSampleTestCase = () => {
+    setSampleTestCases((prev) => [
+      ...prev,
+      {
+        id: `s-${Date.now()}-${prev.length + 1}`,
+        input: "",
+        expectedOutput: "",
+        explanation: "",
+        isHidden: false,
+      },
+    ]);
+  };
+
+  const removeSampleTestCase = (index: number) => {
+    if (sampleTestCases.length <= 1) return;
+    setSampleTestCases((prev) => prev.filter((_, i) => i !== index));
+  };
+
+  const updateSampleTestCase = (
+    index: number,
+    field: "input" | "expectedOutput" | "explanation",
+    value: string
+  ) => {
+    setSampleTestCases((prev) =>
+      prev.map((tc, i) => (i === index ? { ...tc, [field]: value } : tc))
+    );
+  };
+
+  // Hidden testcase actions
+  const addHiddenTestCase = () => {
+    setHiddenTestCases((prev) => [
+      ...prev,
+      {
+        id: `h-${Date.now()}-${prev.length + 1}`,
+        input: "",
+        expectedOutput: "",
+        weight: 100,
+        isHidden: true,
+      },
+    ]);
+  };
+
+  const removeHiddenTestCase = (index: number) => {
+    if (hiddenTestCases.length <= 1) return;
+    setHiddenTestCases((prev) => prev.filter((_, i) => i !== index));
+  };
+
+  const updateHiddenTestCase = (
+    index: number,
+    field: "input" | "expectedOutput" | "weight",
+    value: any
+  ) => {
+    setHiddenTestCases((prev) =>
+      prev.map((tc, i) => (i === index ? { ...tc, [field]: value } : tc))
+    );
+  };
+
+  const handleSaveQuestion = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!title.trim()) {
+      modalAlert("Please enter a Question Title.", "Validation Error", "error");
+      return;
+    }
+    if (!description.trim()) {
+      modalAlert("Please enter a Question Description.", "Validation Error", "error");
+      return;
+    }
+
+    setIsSubmitting(true);
+    try {
+      const cleanedSample = sampleTestCases
+        .map((tc, idx) => ({
+          id: tc.id || `sample-${Date.now()}-${idx + 1}`,
+          input: (tc.input || "").trim(),
+          expectedOutput: (tc.expectedOutput || "").trim(),
+          explanation: (tc.explanation || "").trim(),
+          isHidden: false,
+        }))
+        .filter((tc) => tc.input || tc.expectedOutput);
+
+      const cleanedHidden = hiddenTestCases
+        .map((tc, idx) => ({
+          id: tc.id || `hidden-${Date.now()}-${idx + 1}`,
+          input: (tc.input || "").trim(),
+          expectedOutput: (tc.expectedOutput || "").trim(),
+          weight: Number(tc.weight) || 100,
+          isHidden: true,
+        }))
+        .filter((tc) => tc.input || tc.expectedOutput);
+
+      const payload: Partial<Question> = {
+        id: editingId || undefined,
+        title: title.trim(),
+        roundId,
+        roundName,
+        difficulty,
+        description: description.trim(),
+        points: Number(points) || 10,
+        starterCode: {
+          cpp: starterCpp,
+          java: starterJava,
+        },
+        supportedLanguages: ["cpp", "java"],
+        visibleInput: cleanedSample[0]?.input || "",
+        visibleOutput: cleanedSample[0]?.expectedOutput || "",
+        hiddenInput: cleanedHidden[0]?.input || "",
+        hiddenOutput: cleanedHidden[0]?.expectedOutput || "",
+        sampleTestCases: cleanedSample,
+        hiddenTestCases: cleanedHidden,
+        published: true,
+      };
+
+      const res = await fetch("/api/admin/questions", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+
+      const data = await res.json();
+      if (data.success) {
+        setSaveSuccess(editingId ? "Question updated successfully!" : "Question added successfully!");
+        setQuestions(data.questions || []);
+        resetForm();
+        setTimeout(() => setSaveSuccess(null), 3500);
+      } else {
+        modalAlert(data.error || "Failed to save question.", "Save Error", "error");
+      }
+    } catch (err: any) {
+      modalAlert(err.message || "Failed to save question.", "Network Error", "error");
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const handleDeleteQuestion = async (q: Question) => {
+    const ok = await modalConfirm(
+      `Are you sure you want to delete question '${q.title}'?`,
+      "Delete Question",
+      "error"
+    );
+    if (!ok) return;
+
+    try {
+      const res = await fetch(`/api/admin/questions?id=${q.id}`, {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: q.id }),
+      });
+      const data = await res.json();
+      if (data.success) {
+        setQuestions(data.questions || []);
+        if (editingId === q.id) resetForm();
+        setSaveSuccess("Question deleted successfully.");
+        setTimeout(() => setSaveSuccess(null), 3000);
+      } else {
+        modalAlert(data.error || "Failed to delete question.", "Delete Error", "error");
+      }
+    } catch (err: any) {
+      modalAlert(err.message || "Failed to delete question.", "Network Error", "error");
+    }
+  };
+
+  if (isLoading) {
+    return (
+      <div className="flex items-center justify-center min-h-[50vh]">
+        <Loader2 className="w-8 h-8 animate-spin text-[#ffd700]" />
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-8 max-w-5xl mx-auto font-sans text-slate-200">
+      {/* Page Title */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <h1 className="text-3xl font-extrabold text-[#ffd700] font-cinzel tracking-wider flex items-center gap-2.5">
+            <FileCode className="w-7 h-7 text-[#ffd700]" />
+            <span>Problem &amp; Question Management</span>
+          </h1>
+          <p className="text-xs text-[#e7ca7a]/70 font-sans mt-1">
+            Author and organize official coding challenges with multi-testcase evaluation and starter templates.
+          </p>
+        </div>
+      </div>
+
+      {saveSuccess && (
+        <div className="p-4 rounded-xl bg-emerald-950/70 border border-emerald-500/60 text-emerald-200 text-xs flex items-center gap-2.5 animate-fadeIn shadow-[0_0_15px_rgba(16,185,129,0.2)]">
+          <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+          <span className="font-semibold">{saveSuccess}</span>
+        </div>
+      )}
+
+      {/* Add / Edit Question Form */}
+      <div className="p-6 sm:p-7 rounded-2xl bg-[#0c0e15] border border-[#c5a059]/40 shadow-[0_0_25px_rgba(197,160,89,0.15)] space-y-6 transition-all duration-300">
+        <div className="flex items-center justify-between border-b border-[#c5a059]/30 pb-3">
+          <h2 className="text-lg font-bold text-[#ffd700] font-cinzel tracking-wider flex items-center gap-2">
+            <Sparkles className="w-4 h-4 text-[#ffd700]" />
+            <span>{editingId ? "Edit Problem Statement" : "Add New Problem Challenge"}</span>
+          </h2>
+          {editingId && (
+            <button
+              type="button"
+              onClick={resetForm}
+              className="text-xs text-slate-400 hover:text-white flex items-center gap-1 border border-slate-700 hover:border-[#c5a059] px-2.5 py-1 rounded-lg transition-colors font-cinzel"
+            >
+              <X className="w-3.5 h-3.5" /> Cancel Edit
+            </button>
+          )}
+        </div>
+
+        <form onSubmit={handleSaveQuestion} className="space-y-5">
+          {/* Top Row: Title, Round, Difficulty */}
+          <div className="grid grid-cols-1 sm:grid-cols-12 gap-4">
+            <div className="sm:col-span-6">
+              <label className="block text-xs font-bold text-[#e7ca7a] font-cinzel mb-1.5 uppercase tracking-wider">
+                Problem Title
+              </label>
+              <input
+                type="text"
+                value={title}
+                onChange={(e) => setTitle(e.target.value)}
+                placeholder="e.g. Optimized Power Grid Route Allocation"
+                required
+                className="w-full px-3.5 py-2.5 rounded-xl bg-[#06070a] border border-[#c5a059]/40 text-white text-xs font-mono focus:border-[#ffd700] focus:ring-1 focus:ring-[#ffd700]/30 focus:outline-none transition-all shadow-inner"
+              />
+            </div>
+
+            <div className="sm:col-span-3">
+              <label className="block text-xs font-bold text-[#e7ca7a] font-cinzel mb-1.5 uppercase tracking-wider">
+                Assigned Round
+              </label>
+              <select
+                value={roundId}
+                onChange={handleRoundChange}
+                className="w-full px-3.5 py-2.5 rounded-xl bg-[#06070a] border border-[#c5a059]/40 text-[#ffd700] text-xs font-cinzel font-bold focus:border-[#ffd700] focus:ring-1 focus:ring-[#ffd700]/30 focus:outline-none transition-all shadow-inner"
+              >
+                {rounds.map((r) => (
+                  <option key={r.id} value={r.id}>
+                    {r.name} (Level {r.order})
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="sm:col-span-3">
+              <label className="block text-xs font-bold text-[#e7ca7a] font-cinzel mb-1.5 uppercase tracking-wider">
+                Difficulty Grade
+              </label>
+              <select
+                value={difficulty}
+                onChange={(e) => setDifficulty(e.target.value as any)}
+                className="w-full px-3.5 py-2.5 rounded-xl bg-[#06070a] border border-[#c5a059]/40 text-white text-xs font-cinzel font-semibold focus:border-[#ffd700] focus:ring-1 focus:ring-[#ffd700]/30 focus:outline-none transition-all shadow-inner"
+              >
+                <option value="Easy">Easy (Foundation)</option>
+                <option value="Medium">Medium (Intermediate)</option>
+                <option value="Hard">Hard (Championship)</option>
+              </select>
+            </div>
+          </div>
+
+          {/* Description */}
+          <div>
+            <label className="block text-xs font-bold text-[#e7ca7a] font-cinzel mb-1.5 uppercase tracking-wider">
+              Problem Description &amp; Specifications
+            </label>
+            <textarea
+              rows={4}
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              placeholder="Describe the problem statement, constraints, time/memory expectations, and requirements..."
+              required
+              className="w-full px-3.5 py-2.5 rounded-xl bg-[#06070a] border border-[#c5a059]/40 text-slate-200 text-xs font-sans leading-relaxed focus:border-[#ffd700] focus:ring-1 focus:ring-[#ffd700]/30 focus:outline-none transition-all shadow-inner"
+            />
+          </div>
+
+          {/* Language Starter Codes: C++ and Java only */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label className="block text-xs font-bold text-[#e7ca7a] font-cinzel mb-1.5 uppercase flex items-center justify-between">
+                <span>Default C++ Starter Code</span>
+                <span className="text-[10px] font-mono text-[#ffd700] bg-[#c5a059]/15 px-2 py-0.5 rounded border border-[#ffd700]/30">C++ 17</span>
+              </label>
+              <textarea
+                rows={4}
+                value={starterCpp}
+                onChange={(e) => setStarterCpp(e.target.value)}
+                placeholder="#include <iostream>&#10;using namespace std;&#10;&#10;int main() {&#10;    // Write your solution here&#10;    return 0;&#10;}"
+                className="w-full px-3.5 py-2 rounded-xl bg-[#06070a] border border-[#c5a059]/40 text-slate-200 text-xs font-mono focus:border-[#ffd700] focus:ring-1 focus:ring-[#ffd700]/30 focus:outline-none transition-all shadow-inner"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold text-[#e7ca7a] font-cinzel mb-1.5 uppercase flex items-center justify-between">
+                <span>Default Java Starter Code</span>
+                <span className="text-[10px] font-mono text-[#ffd700] bg-[#c5a059]/15 px-2 py-0.5 rounded border border-[#ffd700]/30">Java 17</span>
+              </label>
+              <textarea
+                rows={4}
+                value={starterJava}
+                onChange={(e) => setStarterJava(e.target.value)}
+                placeholder="import java.util.*;&#10;&#10;public class Solution {&#10;    public static void main(String[] args) {&#10;        Scanner sc = new Scanner(System.in);&#10;    }&#10;}"
+                className="w-full px-3.5 py-2 rounded-xl bg-[#06070a] border border-[#c5a059]/40 text-slate-200 text-xs font-mono focus:border-[#ffd700] focus:ring-1 focus:ring-[#ffd700]/30 focus:outline-none transition-all shadow-inner"
+              />
+            </div>
+          </div>
+
+          {/* Points */}
+          <div>
+            <label className="block text-xs font-bold text-[#e7ca7a] font-cinzel mb-1.5 uppercase tracking-wider">
+              Points Awarded
+            </label>
+            <input
+              type="number"
+              min={1}
+              max={100}
+              value={points}
+              onChange={(e) => setPoints(parseInt(e.target.value) || 10)}
+              className="w-32 px-3 py-2 rounded-xl bg-[#06070a] border border-[#c5a059]/40 text-[#ffd700] text-sm font-mono font-bold focus:border-[#ffd700] focus:ring-1 focus:ring-[#ffd700]/30 focus:outline-none transition-all shadow-inner"
+            />
+          </div>
+
+          {/* Multi-TestCase Section */}
+          <div className="space-y-6 pt-2">
+            {/* Visible / Sample Test Cases */}
+            <div className="p-5 rounded-2xl bg-[#0f121d] border border-[#c5a059]/30 space-y-4 shadow-md">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-[#c5a059]/20 pb-3">
+                <div>
+                  <h3 className="text-sm font-bold text-[#ffd700] font-cinzel uppercase tracking-wider flex items-center gap-2">
+                    <Layers className="w-4 h-4 text-[#ffd700]" />
+                    <span>Visible / Sample Test Cases</span>
+                    <span className="px-2.5 py-0.5 rounded-full text-[10px] bg-[#c5a059]/20 text-[#ffd700] border border-[#ffd700]/40 font-mono font-bold">
+                      {sampleTestCases.length} {sampleTestCases.length === 1 ? "Case" : "Cases"}
+                    </span>
+                  </h3>
+                  <p className="text-[11px] text-slate-400 mt-0.5">
+                    Public test cases visible to participants in the problem statement for instant testing.
+                  </p>
+                </div>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={addSampleTestCase}
+                  className="self-start sm:self-auto text-xs"
+                >
+                  <Plus className="w-3.5 h-3.5 mr-1" /> Add Test Case
+                </Button>
+              </div>
+
+              <div className="space-y-3.5">
+                {sampleTestCases.map((tc, idx) => (
+                  <div
+                    key={tc.id || idx}
+                    className="p-4 rounded-xl bg-[#06070a] border border-[#c5a059]/30 space-y-3 hover:border-[#c5a059]/60 transition-colors shadow-inner"
+                  >
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-bold text-[#ffd700] font-cinzel uppercase tracking-wider">
+                        Sample Case #{idx + 1}
+                      </span>
+                      {sampleTestCases.length > 1 && (
+                        <button
+                          type="button"
+                          onClick={() => removeSampleTestCase(idx)}
+                          className="text-xs text-rose-400 hover:text-rose-300 flex items-center gap-1 px-2 py-0.5 rounded border border-rose-500/30 hover:bg-rose-950/40 transition-colors"
+                        >
+                          <Trash2 className="w-3 h-3" /> Remove
+                        </button>
+                      )}
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <div>
+                        <label className="block text-[11px] font-semibold text-[#e7ca7a] mb-1 font-cinzel">
+                          Visible Input
+                        </label>
+                        <textarea
+                          rows={2}
+                          value={tc.input}
+                          onChange={(e) => updateSampleTestCase(idx, "input", e.target.value)}
+                          placeholder="Sample public input..."
+                          className="w-full px-3 py-1.5 rounded-lg bg-[#0c0e15] border border-[#c5a059]/30 text-white text-xs font-mono focus:border-[#ffd700] focus:outline-none"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[11px] font-semibold text-[#e7ca7a] mb-1 font-cinzel">
+                          Expected Output
+                        </label>
+                        <textarea
+                          rows={2}
+                          value={tc.expectedOutput}
+                          onChange={(e) => updateSampleTestCase(idx, "expectedOutput", e.target.value)}
+                          placeholder="Sample expected output..."
+                          className="w-full px-3 py-1.5 rounded-lg bg-[#0c0e15] border border-[#c5a059]/30 text-emerald-300 text-xs font-mono focus:border-[#ffd700] focus:outline-none"
+                        />
+                      </div>
+                    </div>
+
+                    <div>
+                      <label className="block text-[11px] font-semibold text-slate-400 mb-1 font-cinzel">
+                        Explanation (Optional)
+                      </label>
+                      <input
+                        type="text"
+                        value={tc.explanation || ""}
+                        onChange={(e) => updateSampleTestCase(idx, "explanation", e.target.value)}
+                        placeholder="e.g. Because nums[0] + nums[1] == 9, we return [0, 1]."
+                        className="w-full px-3 py-1.5 rounded-lg bg-[#0c0e15] border border-slate-700/80 text-slate-200 text-xs font-mono focus:border-[#ffd700] focus:outline-none"
+                      />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* Hidden Evaluation Test Cases */}
+            <div className="p-5 rounded-2xl bg-[#140a0c] border border-rose-500/40 space-y-4 shadow-md">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-rose-500/30 pb-3">
+                <div>
+                  <h3 className="text-sm font-bold text-rose-300 font-cinzel uppercase tracking-wider flex items-center gap-2">
+                    <Layers className="w-4 h-4 text-rose-400" />
+                    <span>Hidden Test Cases (Private Evaluation)</span>
+                    <span className="px-2.5 py-0.5 rounded-full text-[10px] bg-rose-500/20 text-rose-300 border border-rose-500/40 font-mono font-bold">
+                      {hiddenTestCases.length} {hiddenTestCases.length === 1 ? "Case" : "Cases"}
+                    </span>
+                  </h3>
+                  <p className="text-[11px] text-slate-400 mt-0.5">
+                    Secret test cases evaluated automatically during official tournament submission.
+                  </p>
+                </div>
+                <Button
+                  type="button"
+                  variant="danger"
+                  size="sm"
+                  onClick={addHiddenTestCase}
+                  className="self-start sm:self-auto text-xs"
+                >
+                  <Plus className="w-3.5 h-3.5 mr-1" /> Add Hidden Case
+                </Button>
+              </div>
+
+              <div className="space-y-3.5">
+                {hiddenTestCases.map((tc, idx) => (
+                  <div
+                    key={tc.id || idx}
+                    className="p-4 rounded-xl bg-[#06070a] border border-rose-500/30 space-y-3 hover:border-rose-500/60 transition-colors shadow-inner"
+                  >
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-bold text-rose-400 font-cinzel uppercase tracking-wider">
+                        Hidden Case #{idx + 1}
+                      </span>
+                      {hiddenTestCases.length > 1 && (
+                        <button
+                          type="button"
+                          onClick={() => removeHiddenTestCase(idx)}
+                          className="text-xs text-rose-400 hover:text-rose-300 flex items-center gap-1 px-2 py-0.5 rounded border border-rose-500/30 hover:bg-rose-950/40 transition-colors"
+                        >
+                          <Trash2 className="w-3 h-3" /> Remove
+                        </button>
+                      )}
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <div>
+                        <label className="block text-[11px] font-semibold text-rose-400 mb-1 font-cinzel">
+                          Hidden Input (Test Cases)
+                        </label>
+                        <textarea
+                          rows={2}
+                          value={tc.input}
+                          onChange={(e) => updateHiddenTestCase(idx, "input", e.target.value)}
+                          placeholder="Secret test case input..."
+                          className="w-full px-3 py-1.5 rounded-lg bg-[#0c0e15] border border-rose-500/40 text-white text-xs font-mono focus:border-rose-400 focus:outline-none"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[11px] font-semibold text-rose-400 mb-1 font-cinzel">
+                          Hidden Output
+                        </label>
+                        <textarea
+                          rows={2}
+                          value={tc.expectedOutput}
+                          onChange={(e) => updateHiddenTestCase(idx, "expectedOutput", e.target.value)}
+                          placeholder="Secret expected output..."
+                          className="w-full px-3 py-1.5 rounded-lg bg-[#0c0e15] border border-rose-500/40 text-white text-xs font-mono focus:border-rose-400 focus:outline-none"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-3">
+                      <label className="text-[11px] font-semibold text-slate-400 font-cinzel">
+                        Case Points / Weight:
+                      </label>
+                      <input
+                        type="number"
+                        min={1}
+                        max={100}
+                        value={tc.weight !== undefined ? tc.weight : 100}
+                        onChange={(e) =>
+                          updateHiddenTestCase(idx, "weight", parseInt(e.target.value) || 0)
+                        }
+                        className="w-24 px-2 py-1 rounded bg-[#0c0e15] border border-rose-500/30 text-rose-300 text-xs font-mono font-bold focus:border-rose-400 focus:outline-none"
+                      />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          {/* Submit Button */}
+          <div className="pt-2">
+            <Button
+              type="submit"
+              variant="cyan"
+              size="md"
+              disabled={isSubmitting}
+              className="px-7 py-2.5 shadow-lg shadow-[#ffd700]/25 font-cinzel tracking-wider uppercase"
+            >
+              {isSubmitting ? (
+                <>
+                  <Loader2 className="w-4 h-4 animate-spin mr-1.5" /> SAVING...
+                </>
+              ) : editingId ? (
+                <>
+                  <Save className="w-4 h-4 mr-1.5" /> UPDATE QUESTION
+                </>
+              ) : (
+                <>
+                  <Plus className="w-4 h-4 mr-1.5" /> ADD QUESTION
+                </>
+              )}
+            </Button>
+          </div>
+        </form>
+      </div>
+
+      {/* Existing Questions List */}
+      <div className="space-y-4">
+        <h2 className="text-xl font-bold text-[#ffd700] font-cinzel tracking-wider flex items-center gap-2">
+          <Code2 className="w-5 h-5 text-[#ffd700]" />
+          <span>Configured Questions</span>
+        </h2>
+
+        {questions.length === 0 ? (
+          <p className="text-slate-400 font-sans text-sm">
+            No questions added yet.
+          </p>
+        ) : (
+          <div className="rounded-2xl bg-[#0c0e15] border border-[#c5a059]/30 overflow-hidden shadow-2xl backdrop-blur-md">
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs">
+                <thead className="bg-[#131722] border-b border-[#c5a059]/30 text-[#e7ca7a] font-cinzel font-bold uppercase tracking-wider">
+                  <tr>
+                    <th className="py-3.5 px-4">Title</th>
+                    <th className="py-3.5 px-4">Round</th>
+                    <th className="py-3.5 px-4">Difficulty</th>
+                    <th className="py-3.5 px-4">Test Cases</th>
+                    <th className="py-3.5 px-4">Points</th>
+                    <th className="py-3.5 px-4 text-right">Actions</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[#c5a059]/20 font-sans">
+                  {questions.map((q) => {
+                    const sampleCount = Array.isArray(q.sampleTestCases)
+                      ? q.sampleTestCases.length
+                      : q.visibleInput || q.visibleOutput
+                      ? 1
+                      : 0;
+                    const hiddenCount = Array.isArray(q.hiddenTestCases)
+                      ? q.hiddenTestCases.length
+                      : q.hiddenInput || q.hiddenOutput
+                      ? 1
+                      : 0;
+
+                    return (
+                      <tr key={q.id} className="hover:bg-[#161c2a] transition-colors">
+                        <td className="py-3.5 px-4 font-bold text-white max-w-xs truncate font-sans">
+                          {q.title}
+                        </td>
+                        <td className="py-3.5 px-4 text-[#ffd700] font-cinzel font-semibold">
+                          {q.roundName || (rounds.find((r) => r.id === q.roundId)?.name || "Round 1")}
+                        </td>
+                        <td className="py-3.5 px-4">
+                          <span
+                            className={`inline-block px-2.5 py-0.5 rounded-full text-[10px] font-bold font-cinzel ${
+                              q.difficulty === "Easy"
+                                ? "bg-emerald-500/15 text-emerald-400 border border-emerald-500/30"
+                                : q.difficulty === "Medium"
+                                ? "bg-amber-500/15 text-amber-300 border border-amber-500/30"
+                                : "bg-rose-500/15 text-rose-300 border border-rose-500/30"
+                            }`}
+                          >
+                            {q.difficulty}
+                          </span>
+                        </td>
+                        <td className="py-3.5 px-4 font-mono">
+                          <div className="flex items-center gap-1.5 text-[11px]">
+                            <span className="text-[#ffd700] font-semibold">{sampleCount} Visible</span>
+                            <span className="text-slate-600">|</span>
+                            <span className="text-rose-400 font-semibold">{hiddenCount} Hidden</span>
+                          </div>
+                        </td>
+                        <td className="py-3.5 px-4 text-[#e7ca7a] font-bold font-mono">
+                          {q.points || 10} pts
+                        </td>
+                        <td className="py-3.5 px-4 text-right space-x-2">
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            onClick={() => handleEditClick(q)}
+                            className="px-3 py-1 text-xs"
+                          >
+                            <Edit2 className="w-3 h-3 mr-1" /> EDIT
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="danger"
+                            size="sm"
+                            onClick={() => handleDeleteQuestion(q)}
+                            className="px-3 py-1 text-xs"
+                          >
+                            <Trash2 className="w-3 h-3 mr-1" /> DELETE
+                          </Button>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

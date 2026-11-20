@@ -1,0 +1,203 @@
+import { NextResponse } from "next/server";
+import {
+  getTeamAsync,
+  saveTeamAsync,
+  getPublishedQuestionsAsync,
+  getAllRoundsAsync,
+  getQuestionForParticipant,
+  getCodeDraft,
+  getMasterConfigAsync,
+  appStore,
+} from "@/lib/db-store";
+import { validateSessionAsync } from "@/lib/session-lock";
+import { generateTrackingId } from "@/lib/utils";
+import { siteConfig } from "@/config/site";
+
+export async function POST(req: Request) {
+  try {
+    const config = await getMasterConfigAsync();
+
+    // 1. Check feature toggle
+    if (!config.features.examination) {
+      return NextResponse.json(
+        { success: false, error: "The examination hall is currently closed by event administration." },
+        { status: 403 }
+      );
+    }
+
+    // 2. Check Event Lifecycle Status Gating
+    const eventStatus = config.event.status;
+    if (eventStatus === "ended") {
+      return NextResponse.json(
+        {
+          success: false,
+          code: "EVENT_ENDED",
+          error: "The competition has officially concluded by event administration.",
+        },
+        { status: 403 }
+      );
+    }
+
+    if (eventStatus !== "live" && eventStatus !== "paused") {
+      return NextResponse.json(
+        {
+          success: false,
+          code: "EVENT_NOT_STARTED",
+          error: "The competition has not started yet. Please wait for the event administrator to start.",
+        },
+        { status: 403 }
+      );
+    }
+
+    const body = await req.json();
+    const { teamId, token } = body;
+
+    if (!teamId || !token) {
+      return NextResponse.json(
+        { success: false, error: "Authentication credentials required." },
+        { status: 401 }
+      );
+    }
+
+    const sessionCheck = await validateSessionAsync(teamId, token);
+    if (!sessionCheck.allowed) {
+      return NextResponse.json(
+        { success: false, code: "ALREADY_LOGGED_IN", error: sessionCheck.message },
+        { status: 409 }
+      );
+    }
+
+    const team = await getTeamAsync(teamId);
+    if (!team) {
+      return NextResponse.json(
+        { success: false, error: "Team not found." },
+        { status: 404 }
+      );
+    }
+
+    // Dynamic face verification check
+    if (config.faceRecognition.enabled && config.faceRecognition.mode === "required") {
+      let allVerified = team.members.every((m) => m.verified);
+      if (!allVerified) {
+        // Double-check verification audit records
+        const records = appStore.verifications.get(teamId) || [];
+        if (records.length >= team.members.length && records.every((r) => r.status === "verified")) {
+          team.members.forEach((m) => {
+            m.verified = true;
+          });
+          await saveTeamAsync(team);
+          allVerified = true;
+        }
+      }
+
+      if (!allVerified) {
+        return NextResponse.json(
+          {
+            success: false,
+            error: "All team members must complete biometric face verification before entering the exam.",
+          },
+          { status: 403 }
+        );
+      }
+    }
+
+    const now = Date.now();
+    const durationMinutes = Number(config.event.durationMinutes || config.examination.durationMinutes || 120);
+    const DURATION_MS = durationMinutes * 60 * 1000;
+
+    // Synchronized Global Event Timer Calculation
+    let deadlineAt = 0;
+    if (config.event.examEndAt) {
+      deadlineAt = new Date(config.event.examEndAt).getTime();
+    } else if (config.event.eventStartAt) {
+      deadlineAt = new Date(config.event.eventStartAt).getTime() + DURATION_MS;
+    } else {
+      deadlineAt = now + DURATION_MS;
+    }
+
+    const remainingMs = Math.max(0, deadlineAt - now);
+    const isExpired = remainingMs <= 0;
+
+    if (isExpired) {
+      if (team.examStatus !== "completed" && team.examStatus !== "submitted") {
+        team.examStatus = "timed_out";
+        team.deadlineAt = deadlineAt;
+        await saveTeamAsync(team);
+      }
+
+      return NextResponse.json(
+        {
+          success: false,
+          code: "EVENT_TIMEOUT",
+          error: "The examination time has concluded.",
+          remainingMs: 0,
+        },
+        { status: 403 }
+      );
+    }
+
+    // Update team examination record with synchronized timer
+    if (team.examStatus !== "completed" && team.examStatus !== "submitted") {
+      team.startedAt = config.event.examStartAt ? new Date(config.event.examStartAt).getTime() : (team.startedAt || now);
+      team.deadlineAt = deadlineAt;
+      team.examStatus = "in_progress";
+      await saveTeamAsync(team);
+    }
+
+    const publishedQuestions = await getPublishedQuestionsAsync();
+    const safeQuestions = publishedQuestions.map(getQuestionForParticipant);
+    const allRounds = await getAllRoundsAsync();
+    const activeQuestion = team.activeQuestionId
+      ? safeQuestions.find((q) => q.id === team.activeQuestionId) || safeQuestions[0]
+      : safeQuestions[0];
+    const existingDraft = getCodeDraft(teamId);
+
+    // Dynamic tracking ID based on admin watermark settings
+    const leader = team.members.find((m) => m.isLeader) || team.members[0];
+    const trackingId = generateTrackingId(team.id, leader?.registerNumber || "CANDIDATE", token);
+
+    const timerSettings = config.timerSettings || {
+      totalEventMinutes: durationMinutes,
+      perQuestionMinutes: 30,
+      enablePerQuestionTimer: true,
+      strictRoundLocking: true,
+      strictQuestionLocking: true,
+      autoSubmitOnQuestionExpiry: true,
+    };
+
+    return NextResponse.json({
+      success: true,
+      team,
+      exam: {
+        teamId: team.id,
+        teamName: team.teamName,
+        collegeName: team.collegeName,
+        status: team.examStatus,
+        startedAt: team.startedAt,
+        deadlineAt,
+        remainingMs,
+        isExpired,
+        trackingId,
+        question: activeQuestion,
+        questions: safeQuestions,
+        rounds: allRounds,
+        activeQuestionId: team.activeQuestionId || null,
+        activeQuestionDeadlineAt: team.activeQuestionDeadlineAt || null,
+        completedQuestionIds: team.completedQuestionIds || [],
+        timerSettings,
+        perQuestionMinutes: Number(timerSettings.perQuestionMinutes || 30),
+        latestDraft: existingDraft || {
+          language: "cpp",
+          sourceCode: siteConfig.starterCode.cpp,
+          version: 1,
+        },
+        durationMinutes,
+      },
+    });
+  } catch (err: any) {
+    return NextResponse.json(
+      { success: false, error: err.message || "Failed to retrieve examination session." },
+      { status: 500 }
+    );
+  }
+}

@@ -1,0 +1,208 @@
+"use client";
+
+import React, { useState } from "react";
+import dynamic from "next/dynamic";
+import { siteConfig } from "@/config/site";
+import { Code2, Settings, RotateCcw, Check, Loader2, AlertCircle } from "lucide-react";
+import { Button } from "./ui/button";
+
+// Dynamically import Monaco Editor to avoid SSR window errors
+const Editor = dynamic(() => import("@monaco-editor/react"), {
+  ssr: false,
+  loading: () => (
+    <div className="w-full h-full min-h-[450px] bg-navy-950 flex flex-col items-center justify-center text-slate-400 gap-3">
+      <Loader2 className="w-7 h-7 animate-spin text-cyan-400" />
+      <span className="text-xs font-mono">Loading Monaco Code Environment...</span>
+    </div>
+  ),
+});
+
+interface MonacoEditorProps {
+  language: "cpp" | "java";
+  onLanguageChange: (lang: "cpp" | "java") => void;
+  sourceCode: string;
+  onChange: (value: string) => void;
+  autosaveStatus: "saved" | "saving" | "offline" | "error";
+  readOnly?: boolean;
+  onPasteCode?: (pastedText: string) => void;
+}
+
+export function MonacoEditor({
+  language,
+  onLanguageChange,
+  sourceCode,
+  onChange,
+  autosaveStatus,
+  readOnly = false,
+  onPasteCode,
+}: MonacoEditorProps) {
+  const [fontSize, setFontSize] = useState<number>(14);
+  const [hasMonacoFailed, setHasMonacoFailed] = useState<boolean>(false);
+
+  const handleResetCode = () => {
+    if (confirm("Reset current code to default starter template? Current unsaved edits will be replaced.")) {
+      onChange(siteConfig.starterCode[language]);
+    }
+  };
+
+  const getAutosaveBadge = () => {
+    switch (autosaveStatus) {
+      case "saving":
+        return (
+          <span className="flex items-center gap-1.5 text-xs text-amber-400 bg-amber-500/10 px-2 py-0.5 rounded border border-amber-500/20">
+            <Loader2 className="w-3 h-3 animate-spin" /> Saving...
+          </span>
+        );
+      case "saved":
+        return (
+          <span className="flex items-center gap-1.5 text-xs text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded border border-emerald-500/20">
+            <Check className="w-3 h-3" /> Saved
+          </span>
+        );
+      case "offline":
+        return (
+          <span className="flex items-center gap-1.5 text-xs text-slate-400 bg-slate-800 px-2 py-0.5 rounded border border-slate-700">
+            Offline
+          </span>
+        );
+      case "error":
+        return (
+          <span className="flex items-center gap-1.5 text-xs text-rose-400 bg-rose-500/10 px-2 py-0.5 rounded border border-rose-500/20">
+            <AlertCircle className="w-3 h-3" /> Save Failed
+          </span>
+        );
+    }
+  };
+
+  return (
+    <div className="flex flex-col h-full w-full bg-navy-950 border border-slate-800 rounded-xl overflow-hidden shadow-2xl">
+      {/* Editor Control Toolbar */}
+      <div className="flex flex-wrap items-center justify-between px-4 py-2.5 bg-slate-900/90 border-b border-slate-800 gap-3 select-none">
+        <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2">
+            <Code2 className="w-4 h-4 text-cyan-400" />
+            <span className="text-xs font-semibold uppercase tracking-wider text-slate-300">
+              Language:
+            </span>
+          </div>
+
+          {/* Language Selector */}
+          <div className="inline-flex rounded-lg bg-navy-950 p-1 border border-slate-800">
+            <button
+              type="button"
+              onClick={() => onLanguageChange("cpp")}
+              className={`px-3 py-1 rounded text-xs font-medium transition-all ${
+                language === "cpp"
+                  ? "bg-gradient-to-r from-blue-600 to-cyan-600 text-white shadow-sm"
+                  : "text-slate-400 hover:text-white"
+              }`}
+            >
+              C++ (GCC 15)
+            </button>
+            <button
+              type="button"
+              onClick={() => onLanguageChange("java")}
+              className={`px-3 py-1 rounded text-xs font-medium transition-all ${
+                language === "java"
+                  ? "bg-gradient-to-r from-blue-600 to-cyan-600 text-white shadow-sm"
+                  : "text-slate-400 hover:text-white"
+              }`}
+            >
+              Java (OpenJDK 25)
+            </button>
+          </div>
+        </div>
+
+        {/* Right tools: Font size, Reset, Autosave badge */}
+        <div className="flex items-center gap-3">
+          {getAutosaveBadge()}
+
+          <div className="flex items-center gap-1 text-xs text-slate-400 bg-navy-950 px-2 py-1 rounded border border-slate-800">
+            <span>Font:</span>
+            <button
+              type="button"
+              onClick={() => setFontSize((s) => Math.max(12, s - 1))}
+              className="px-1 hover:text-white"
+            >
+              -
+            </button>
+            <span className="font-mono text-cyan-300">{fontSize}px</span>
+            <button
+              type="button"
+              onClick={() => setFontSize((s) => Math.min(22, s + 1))}
+              className="px-1 hover:text-white"
+            >
+              +
+            </button>
+          </div>
+
+          <button
+            type="button"
+            onClick={handleResetCode}
+            title="Reset code template"
+            className="p-1.5 rounded-lg text-slate-400 hover:text-amber-400 hover:bg-slate-800 transition-colors"
+          >
+            <RotateCcw className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      </div>
+
+      {/* Editor Body */}
+      <div className="relative flex-1 w-full min-h-[400px] overflow-hidden">
+        {!hasMonacoFailed ? (
+          <Editor
+            height="100%"
+            language={language === "cpp" ? "cpp" : "java"}
+            theme="vs-dark"
+            value={sourceCode}
+            onChange={(val) => onChange(val || "")}
+            options={{
+              fontSize,
+              fontFamily: "Fira Code, Menlo, Monaco, 'Courier New', monospace",
+              fontLigatures: true,
+              minimap: { enabled: false },
+              scrollBeyondLastLine: false,
+              automaticLayout: true,
+              tabSize: 4,
+              wordWrap: "on",
+              bracketPairColorization: { enabled: true },
+              formatOnPaste: true,
+              formatOnType: true,
+              readOnly,
+              lineNumbers: "on",
+              renderLineHighlight: "all",
+            }}
+            onMount={(editor) => {
+              try {
+                editor.onDidPaste((e: any) => {
+                  const model = editor.getModel();
+                  if (model && e.range && onPasteCode) {
+                    const text = model.getValueInRange(e.range);
+                    if (text) onPasteCode(text);
+                  }
+                });
+              } catch (err) {}
+            }}
+            loading={
+              <div className="w-full h-full flex items-center justify-center text-xs text-slate-500 font-mono">
+                Initializing Editor...
+              </div>
+            }
+          />
+        ) : (
+          /* Safe Fallback Textarea */
+          <textarea
+            value={sourceCode}
+            onChange={(e) => onChange(e.target.value)}
+            onPaste={(e) => {
+              const text = e.clipboardData?.getData("text");
+              if (text && onPasteCode) onPasteCode(text);
+            }}
+            readOnly={readOnly}
+            className="w-full h-full p-4 font-mono text-sm bg-navy-950 text-slate-100 border-none outline-none resize-none leading-relaxed"
+          />
+        )}
+      </div>
+    </div>
+  );
+}
