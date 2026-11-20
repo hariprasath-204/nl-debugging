@@ -25,6 +25,7 @@ interface MonacoEditorProps {
   autosaveStatus: "saved" | "saving" | "offline" | "error";
   readOnly?: boolean;
   onPasteCode?: (pastedText: string) => void;
+  defaultTemplate?: string;
 }
 
 export function MonacoEditor({
@@ -35,13 +36,14 @@ export function MonacoEditor({
   autosaveStatus,
   readOnly = false,
   onPasteCode,
+  defaultTemplate = "",
 }: MonacoEditorProps) {
   const [fontSize, setFontSize] = useState<number>(14);
   const [hasMonacoFailed, setHasMonacoFailed] = useState<boolean>(false);
 
   const handleResetCode = () => {
-    if (confirm("Reset current code to default starter template? Current unsaved edits will be replaced.")) {
-      onChange(siteConfig.starterCode[language]);
+    if (confirm("Reset current code to starter template? Current unsaved edits will be replaced.")) {
+      onChange(defaultTemplate || "");
     }
   };
 

@@ -12,11 +12,8 @@ export function Navbar() {
   const isExam = pathname?.startsWith("/exam");
   const isAdmin = pathname?.startsWith("/admin");
 
-  const [menuItems, setMenuItems] = useState<WebsiteMenuItem[]>([
-    { id: "m-home", label: "HOME", href: "/", enabled: true, order: 1 },
-    { id: "m-reg", label: "REGISTER TEAM", href: "/register", enabled: true, order: 2 },
-    { id: "m-login", label: "TEAM LOGIN", href: "/login", enabled: true, order: 3 },
-  ]);
+  const [menuItems, setMenuItems] = useState<WebsiteMenuItem[]>([]);
+  const [general, setGeneral] = useState<any>(null);
 
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
@@ -24,21 +21,26 @@ export function Navbar() {
     fetch("/api/config")
       .then((r) => r.json())
       .then((data) => {
-        if (data.success && data.config?.menus) {
-          // Hide Verification and Admin Portal from public navigation (candidates go to verification automatically after login)
-          const visible = data.config.menus.filter(
-            (m: WebsiteMenuItem) =>
-              m.enabled &&
-              m.href !== "/verify" &&
-              !m.href.startsWith("/admin")
-          );
-          if (visible.length > 0) {
-            setMenuItems(
-              visible.map((m: WebsiteMenuItem) => ({
-                ...m,
-                label: m.label.toUpperCase(),
-              }))
+        if (data.success && data.config) {
+          if (data.config.general) {
+            setGeneral(data.config.general);
+          }
+          if (data.config.menus) {
+            // Hide Verification and Admin Portal from public navigation (candidates go to verification automatically after login)
+            const visible = data.config.menus.filter(
+              (m: WebsiteMenuItem) =>
+                m.enabled &&
+                m.href !== "/verify" &&
+                !m.href.startsWith("/admin")
             );
+            if (visible.length > 0) {
+              setMenuItems(
+                visible.map((m: WebsiteMenuItem) => ({
+                  ...m,
+                  label: m.label.toUpperCase(),
+                }))
+              );
+            }
           }
         }
       })
@@ -52,20 +54,44 @@ export function Navbar() {
   return (
     <>
       {/* Owl Post Marquee Banner */}
-      <div className="w-full bg-gradient-to-r from-[#0d101d] via-[#161b2e] to-[#0d101d] border-b border-[#c5a059]/30 py-1.5 px-4 flex items-center gap-3 overflow-hidden text-xs relative z-50">
-        <div className="flex items-center gap-1.5 px-2.5 py-0.5 rounded border border-[#ffd700]/50 bg-[#c5a059]/15 text-[#ffd700] font-cinzel font-bold tracking-wider shrink-0 text-[11px] shadow-[0_0_10px_rgba(255,215,0,0.25)]">
-          <span>🦉</span>
-          <span>OWL POST</span>
-        </div>
-        <div className="owl-ticker-wrap flex-1 overflow-hidden">
-          <div className="owl-ticker-track flex items-center gap-12 font-cinzel text-[#ffd700] text-[11px] font-semibold tracking-wider whitespace-nowrap">
-            <span>DEPARTMENT OF COMPUTER APPLICATIONS • AYYA NADAR JANAKI AMMAL COLLEGE (AUTONOMOUS) ✦</span>
-            <span>NATIONAL LEVEL CODATHAN 2K27 • 3-MEMBER TEAMS • 120 MINUTES • C++ &amp; JAVA ✦</span>
-            <span>DEPARTMENT OF COMPUTER APPLICATIONS • AYYA NADAR JANAKI AMMAL COLLEGE (AUTONOMOUS) ✦</span>
-            <span>NATIONAL LEVEL CODATHAN 2K27 • 3-MEMBER TEAMS • 120 MINUTES • C++ &amp; JAVA ✦</span>
+      {(general?.departmentName || general?.eventName) && (
+        <div className="w-full bg-gradient-to-r from-[#0d101d] via-[#161b2e] to-[#0d101d] border-b border-[#c5a059]/30 py-1.5 px-4 flex items-center gap-3 overflow-hidden text-xs relative z-50">
+          <div className="flex items-center gap-1.5 px-2.5 py-0.5 rounded border border-[#ffd700]/50 bg-[#c5a059]/15 text-[#ffd700] font-cinzel font-bold tracking-wider shrink-0 text-[11px] shadow-[0_0_10px_rgba(255,215,0,0.25)]">
+            <span>🦉</span>
+            <span>OWL POST</span>
+          </div>
+          <div className="owl-ticker-wrap flex-1 overflow-hidden">
+            <div className="owl-ticker-track flex items-center gap-12 font-cinzel text-[#ffd700] text-[11px] font-semibold tracking-wider whitespace-nowrap">
+              {general?.departmentName && (
+                <span>
+                  {general.departmentName.toUpperCase()}
+                  {general?.institutionName ? ` • ${general.institutionName.toUpperCase()}` : ""} ✦
+                </span>
+              )}
+              {general?.eventName && (
+                <span>
+                  {general.eventName.toUpperCase()}
+                  {general?.statTeamSize ? ` • ${general.statTeamSize}-MEMBER TEAMS` : ""}
+                  {general?.statDuration ? ` • ${general.statDuration} MINUTES` : ""} ✦
+                </span>
+              )}
+              {general?.departmentName && (
+                <span>
+                  {general.departmentName.toUpperCase()}
+                  {general?.institutionName ? ` • ${general.institutionName.toUpperCase()}` : ""} ✦
+                </span>
+              )}
+              {general?.eventName && (
+                <span>
+                  {general.eventName.toUpperCase()}
+                  {general?.statTeamSize ? ` • ${general.statTeamSize}-MEMBER TEAMS` : ""}
+                  {general?.statDuration ? ` • ${general.statDuration} MINUTES` : ""} ✦
+                </span>
+              )}
+            </div>
           </div>
         </div>
-      </div>
+      )}
 
       {/* Main Sticky Navbar */}
       <header

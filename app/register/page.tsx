@@ -31,7 +31,8 @@ interface MemberForm {
 export default function RegisterPage() {
   const router = useRouter();
 
-  const [requiredCount, setRequiredCount] = useState<number>(3);
+  const [requiredCount, setRequiredCount] = useState<number>(0);
+  const [eventName, setEventName] = useState<string>("");
   const [isRegistrationClosed, setIsRegistrationClosed] = useState<boolean>(false);
   const [closedMessage, setClosedMessage] = useState<string>("");
 
@@ -40,26 +41,23 @@ export default function RegisterPage() {
   const [department, setDepartment] = useState("");
   const [leaderIndex, setLeaderIndex] = useState<number>(0);
 
-  const [members, setMembers] = useState<MemberForm[]>([
-    { name: "", registerNumber: "", email: "", mobile: "", photoUrl: "" },
-    { name: "", registerNumber: "", email: "", mobile: "", photoUrl: "" },
-    { name: "", registerNumber: "", email: "", mobile: "", photoUrl: "" },
-  ]);
+  const [members, setMembers] = useState<MemberForm[]>([]);
 
   const [uploadingIndex, setUploadingIndex] = useState<number | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [isLoadingConfig, setIsLoadingConfig] = useState<boolean>(true);
 
-  // Dynamically load active event & team size configuration
+  // Dynamically load active event & team size configuration from DB
   useEffect(() => {
     fetch("/api/config")
       .then((r) => r.json())
       .then((data) => {
         if (data.success && data.config) {
           const cfg = data.config;
-          const count = cfg.team?.requiredMembers || 3;
+          const count = cfg.team?.requiredMembers || cfg.team?.minMembers || 0;
           setRequiredCount(count);
+          setEventName(cfg.event?.name || cfg.general?.eventName || "");
 
           if (!cfg.features?.registration) {
             setIsRegistrationClosed(true);
@@ -69,13 +67,16 @@ export default function RegisterPage() {
             setClosedMessage(cfg.features.maintenanceMessage || "Portal under maintenance.");
           }
 
-          setMembers((prev) => {
-            const next = [...prev];
-            while (next.length < count) {
-              next.push({ name: "", registerNumber: "", email: "", mobile: "", photoUrl: "" });
-            }
-            return next.slice(0, count);
-          });
+          if (count > 0) {
+            const initialMembers = Array.from({ length: count }, () => ({
+              name: "",
+              registerNumber: "",
+              email: "",
+              mobile: "",
+              photoUrl: "",
+            }));
+            setMembers(initialMembers);
+          }
         }
       })
       .catch((e) => console.error(e))
@@ -238,7 +239,7 @@ export default function RegisterPage() {
           <span>✦ ENROLMENT PROTOCOL ✦</span>
         </div>
         <h1 className="text-2xl sm:text-4xl font-cinzel font-extrabold text-[#ffd700] drop-shadow-[0_2px_10px_rgba(0,0,0,0.8)]">
-          Register for {siteConfig.name}
+          {eventName ? `Register for ${eventName}` : "Team Registration"}
         </h1>
         <p className="text-xs sm:text-sm text-slate-300 font-sans">
           Current competition rule: Each squad must register exactly <strong className="text-[#ffd700]">{requiredCount} members</strong>. A unique Team ID will be issued upon registration.

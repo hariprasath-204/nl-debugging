@@ -64,7 +64,7 @@ export default function ExamPage() {
 
   // Editor and console state
   const [language, setLanguage] = useState<"cpp" | "java">("cpp");
-  const [sourceCode, setSourceCode] = useState<string>(siteConfig.starterCode.cpp);
+  const [sourceCode, setSourceCode] = useState<string>("");
   const [autosaveStatus, setAutosaveStatus] = useState<"saved" | "saving" | "offline" | "error">("saved");
   const [consoleResult, setConsoleResult] = useState<ExecutionResult | null>(null);
   const [isRunning, setIsRunning] = useState<boolean>(false);
@@ -233,6 +233,13 @@ export default function ExamPage() {
         if (exam.latestDraft?.sourceCode) {
           setLanguage(exam.latestDraft.language || "cpp");
           setSourceCode(exam.latestDraft.sourceCode);
+        } else {
+          const activeQ = exam.activeQuestionId
+            ? (exam.questions?.find((q: Question) => q.id === exam.activeQuestionId) || exam.question)
+            : exam.question || exam.questions?.[0];
+          if (activeQ) {
+            setSourceCode(getStarterTemplate(language || "cpp", activeQ));
+          }
         }
 
         setIsLoading(false);
@@ -387,6 +394,12 @@ export default function ExamPage() {
     [teamId, sessionToken]
   );
 
+  const getStarterTemplate = useCallback((lang: "cpp" | "java", q: Question | null): string => {
+    if (!q) return "";
+    if (q.starterCode?.[lang]) return q.starterCode[lang] || "";
+    return "";
+  }, []);
+
   const handleCodeChange = (newCode: string) => {
     setSourceCode(newCode);
     triggerAutosave(newCode, language);
@@ -395,7 +408,7 @@ export default function ExamPage() {
   const handleLanguageChange = (newLang: "cpp" | "java") => {
     if (newLang !== language) {
       setLanguage(newLang);
-      const template = siteConfig.starterCode[newLang];
+      const template = getStarterTemplate(newLang, question);
       setSourceCode(template);
       triggerAutosave(template, newLang);
     }
@@ -480,11 +493,8 @@ export default function ExamPage() {
       setActiveQuestionDeadlineAt(data.activeQuestionDeadlineAt || 0);
 
       const chosenLang = language || "cpp";
-      if (selectedQ.starterCode?.[chosenLang]) {
-        setSourceCode(selectedQ.starterCode[chosenLang]);
-      } else {
-        setSourceCode(siteConfig.starterCode[chosenLang]);
-      }
+      const template = getStarterTemplate(chosenLang, selectedQ);
+      setSourceCode(template);
     } catch (e: any) {
       modalAlert("Network error selecting mission.", "Connection Error", "error");
     } finally {
@@ -1382,6 +1392,7 @@ export default function ExamPage() {
               onChange={handleCodeChange}
               autosaveStatus={autosaveStatus}
               onPasteCode={handlePasteCode}
+              defaultTemplate={getStarterTemplate(language, question)}
             />
           </div>
 
