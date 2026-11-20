@@ -1,7 +1,6 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import Link from "next/link";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
 import { GeneralSettings } from "@/types";
@@ -118,23 +117,10 @@ export function Footer() {
         )}
       </div>
 
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mt-10 pt-6 border-t border-[#c5a059]/20 flex flex-col sm:flex-row items-center justify-between text-[11px] text-slate-500 gap-4">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mt-10 pt-6 border-t border-[#c5a059]/20 flex items-center justify-center text-[11px] text-slate-500 text-center">
         {general?.footerText && (
           <p className="font-sans">{general.footerText}</p>
         )}
-        <div className="flex items-center gap-4 font-cinzel font-semibold tracking-wider text-[#e7ca7a]">
-          <Link href="/login" className="hover:text-[#ffd700] transition-colors">
-            TEAM LOGIN
-          </Link>
-          <span>•</span>
-          <Link href="/register" className="hover:text-[#ffd700] transition-colors">
-            REGISTRATION
-          </Link>
-          <span>•</span>
-          <Link href="/admin/login" className="hover:text-[#ffd700] transition-colors">
-            ADMIN PORTAL
-          </Link>
-        </div>
       </div>
     </footer>
   );
