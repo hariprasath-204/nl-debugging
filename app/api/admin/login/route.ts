@@ -55,7 +55,7 @@ export async function POST(req: Request) {
         const adminProfile = {
           id: mainRecord?.id || "usr-main-admin",
           name: mainRecord?.name || "Main Administrator",
-          email: "softtech.admin.st@gamil.com",
+          email: "softtech.admin.st@gmail.com",
           role: "Super Admin",
           allowedNavs: ["*"],
           isMainAdmin: true,

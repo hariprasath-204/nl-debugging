@@ -286,7 +286,7 @@ const defaultMasterConfig: MasterEventConfig = {
     {
       id: "usr-main-admin",
       name: "Main Administrator",
-      email: "softtech.admin.st@gamil.com",
+      email: "softtech.admin.st@gmail.com",
       password: "Password123!",
       role: "Super Admin",
       allowedNavs: ["*"],

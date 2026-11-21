@@ -3,12 +3,12 @@
 import React, { useState } from "react";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
-import { Shield, Lock, Mail, ArrowRight, AlertTriangle, KeyRound, Loader2, Sparkles } from "lucide-react";
+import { Shield, Lock, Mail, ArrowRight, AlertTriangle, Loader2, Sparkles } from "lucide-react";
 
 export default function AdminLoginPage() {
   const router = useRouter();
-  const [email, setEmail] = useState("softtech.admin.st@gamil.com");
-  const [password, setPassword] = useState("Password123!");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
 
@@ -87,7 +87,7 @@ export default function AdminLoginPage() {
                 required
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                placeholder="e.g. softtech.admin.st@gamil.com"
+                placeholder="e.g. softtech.admin.st@gmail.com"
                 className="w-full px-3.5 py-2.5 pl-10 rounded-lg bg-[#0c0e15] border border-[#c5a059]/50 text-white text-sm focus:outline-none focus:border-[#ffd700] focus:ring-1 focus:ring-[#ffd700]"
               />
               <Mail className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
@@ -109,20 +109,6 @@ export default function AdminLoginPage() {
                 className="w-full px-3.5 py-2.5 pl-10 rounded-lg bg-[#0c0e15] border border-[#c5a059]/50 text-white text-sm focus:outline-none focus:border-[#ffd700] focus:ring-1 focus:ring-[#ffd700]"
               />
               <Lock className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
-            </div>
-          </div>
-
-          {/* Pre-seeded credentials badge */}
-          <div className="p-3 rounded-xl bg-[#0c0e15] border border-[#c5a059]/30 text-[11px] text-slate-300 space-y-1">
-            <div className="flex items-center gap-1.5 text-[#ffd700] font-cinzel font-bold">
-              <KeyRound className="w-3.5 h-3.5" />
-              <span>Main Super Admin Credentials</span>
-            </div>
-            <div className="font-mono text-xs text-slate-300">
-              ID: <span className="text-[#ffd700]">softtech.admin.st@gamil.com</span>
-            </div>
-            <div className="font-mono text-xs text-slate-300">
-              Password: <span className="text-[#ffd700]">Password123!</span>
             </div>
           </div>
 

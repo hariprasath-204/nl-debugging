@@ -394,7 +394,7 @@ export default function AdminUsersManagementPage() {
               </span>
             </div>
             <div className="text-xs text-slate-300 font-mono mt-0.5">
-              Login ID: <strong className="text-white">softtech.admin.st@gamil.com</strong> | Password: <span className="text-amber-300">Password123!</span>
+              Login ID: <strong className="text-white">softtech.admin.st@gmail.com</strong> | Password: <span className="text-amber-300">Password123!</span>
             </div>
           </div>
         </div>
