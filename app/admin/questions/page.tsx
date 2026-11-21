@@ -36,6 +36,38 @@ interface HiddenCaseItem {
   isHidden: boolean;
 }
 
+const DEFAULT_CPP_STARTER = `#include <iostream>
+#include <vector>
+#include <string>
+#include <algorithm>
+
+using namespace std;
+
+int main() {
+    // Fast I/O for competitive programming
+    ios_base::sync_with_stdio(false);
+    cin.tie(NULL);
+
+    // Enter your code here. Read input from STDIN. Print output to STDOUT
+    
+
+    return 0;
+}`;
+
+const DEFAULT_JAVA_STARTER = `import java.util.*;
+import java.io.*;
+
+public class Main {
+    public static void main(String[] args) {
+        Scanner sc = new Scanner(System.in);
+
+        // Enter your code here. Read input from STDIN. Print output to STDOUT
+        
+
+        sc.close();
+    }
+}`;
+
 export default function QuestionManagementPage() {
   const [questions, setQuestions] = useState<Question[]>([]);
   const [rounds, setRounds] = useState<Round[]>([]);
@@ -52,8 +84,8 @@ export default function QuestionManagementPage() {
   const [description, setDescription] = useState<string>("");
 
   // Only C++ and Java starter codes (C and Python removed per competition spec)
-  const [starterCpp, setStarterCpp] = useState<string>("");
-  const [starterJava, setStarterJava] = useState<string>("");
+  const [starterCpp, setStarterCpp] = useState<string>(DEFAULT_CPP_STARTER);
+  const [starterJava, setStarterJava] = useState<string>(DEFAULT_JAVA_STARTER);
 
   // Points
   const [points, setPoints] = useState<number>(10);
@@ -106,8 +138,8 @@ export default function QuestionManagementPage() {
     setTitle("");
     setDifficulty("Easy");
     setDescription("");
-    setStarterCpp("");
-    setStarterJava("");
+    setStarterCpp(DEFAULT_CPP_STARTER);
+    setStarterJava(DEFAULT_JAVA_STARTER);
     setPoints(10);
     setSampleTestCases([
       { id: "s-1", input: "", expectedOutput: "", explanation: "", isHidden: false },
@@ -129,8 +161,8 @@ export default function QuestionManagementPage() {
     setDifficulty(q.difficulty || "Easy");
     setDescription(q.description || "");
 
-    setStarterCpp(q.starterCode?.cpp || "");
-    setStarterJava(q.starterCode?.java || "");
+    setStarterCpp(q.starterCode?.cpp || DEFAULT_CPP_STARTER);
+    setStarterJava(q.starterCode?.java || DEFAULT_JAVA_STARTER);
     setPoints(q.points || 10);
 
     // Multi sample test cases

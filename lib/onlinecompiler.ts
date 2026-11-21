@@ -10,7 +10,11 @@ export async function executeCodeOnProvider(
   timeoutMs: number = 8000
 ): Promise<ExecutionResult> {
   const isJava = language === "java";
-  const fileName = isJava ? "Main.java" : "main.cpp";
+  let fileName = "main.cpp";
+  if (isJava) {
+    const classMatch = sourceCode.match(/public\s+class\s+([A-Za-z0-9_]+)/);
+    fileName = classMatch ? `${classMatch[1]}.java` : "Main.java";
+  }
   const langKey = isJava ? "java" : "cpp";
 
   const payload = {

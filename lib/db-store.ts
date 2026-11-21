@@ -389,6 +389,40 @@ For each test case:
   timeLimitSec: 2,
   memoryLimitMb: 256,
   supportedLanguages: ["cpp", "java"],
+  starterCode: {
+    cpp: `#include <iostream>
+#include <vector>
+#include <string>
+#include <algorithm>
+
+using namespace std;
+
+int main() {
+    // Fast I/O for competitive programming
+    ios_base::sync_with_stdio(false);
+    cin.tie(NULL);
+
+    // Enter your code here. Read input from STDIN. Print output to STDOUT
+    
+
+    return 0;
+}
+`,
+    java: `import java.util.*;
+import java.io.*;
+
+public class Main {
+    public static void main(String[] args) {
+        Scanner sc = new Scanner(System.in);
+
+        // Enter your code here. Read input from STDIN. Print output to STDOUT
+        
+
+        sc.close();
+    }
+}
+`,
+  },
   published: true,
   createdAt: Date.now(),
   updatedAt: Date.now(),

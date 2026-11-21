@@ -230,16 +230,16 @@ export default function ExamPage() {
         }
 
         // Source code is loaded directly from Firebase Firestore cloud draft
-        if (exam.latestDraft?.sourceCode) {
+        if (exam.latestDraft?.sourceCode && exam.latestDraft.sourceCode.trim().length > 0) {
           setLanguage(exam.latestDraft.language || "cpp");
           setSourceCode(exam.latestDraft.sourceCode);
         } else {
           const activeQ = exam.activeQuestionId
             ? (exam.questions?.find((q: Question) => q.id === exam.activeQuestionId) || exam.question)
             : exam.question || exam.questions?.[0];
-          if (activeQ) {
-            setSourceCode(getStarterTemplate(language || "cpp", activeQ));
-          }
+          const chosenLang = exam.latestDraft?.language || "cpp";
+          setLanguage(chosenLang);
+          setSourceCode(getStarterTemplate(chosenLang, activeQ));
         }
 
         setIsLoading(false);
@@ -394,10 +394,46 @@ export default function ExamPage() {
     [teamId, sessionToken]
   );
 
+  const DEFAULT_STARTER_CODES: Record<"cpp" | "java", string> = {
+    cpp: `#include <iostream>
+#include <vector>
+#include <string>
+#include <algorithm>
+
+using namespace std;
+
+int main() {
+    // Fast I/O for competitive programming
+    ios_base::sync_with_stdio(false);
+    cin.tie(NULL);
+
+    // Enter your code here. Read input from STDIN. Print output to STDOUT
+    
+
+    return 0;
+}
+`,
+    java: `import java.util.*;
+import java.io.*;
+
+public class Main {
+    public static void main(String[] args) {
+        Scanner sc = new Scanner(System.in);
+
+        // Enter your code here. Read input from STDIN. Print output to STDOUT
+        
+
+        sc.close();
+    }
+}
+`,
+  };
+
   const getStarterTemplate = useCallback((lang: "cpp" | "java", q: Question | null): string => {
-    if (!q) return "";
-    if (q.starterCode?.[lang]) return q.starterCode[lang] || "";
-    return "";
+    if (q?.starterCode?.[lang] && q.starterCode[lang].trim().length > 0) {
+      return q.starterCode[lang];
+    }
+    return DEFAULT_STARTER_CODES[lang] || "";
   }, []);
 
   const handleCodeChange = (newCode: string) => {
