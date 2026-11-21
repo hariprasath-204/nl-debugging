@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
+import { motion } from "framer-motion";
 import { GeneralSettings } from "@/types";
 import { LandingBackgroundAnimation } from "@/components/landing-background-animation";
 import {
@@ -285,7 +286,13 @@ export default function HomePage() {
         <section className="relative py-14 px-4 sm:px-6 lg:px-8 border-y border-[#c5a059]/30 bg-[#0c0e15]/90">
           <div className="max-w-6xl mx-auto grid grid-cols-1 md:grid-cols-12 gap-8 items-center">
             {/* Round Logo Crest */}
-            <div className="md:col-span-4 flex flex-col items-center text-center">
+            <motion.div
+              initial={{ opacity: 0, scale: 0.85 }}
+              whileInView={{ opacity: 1, scale: 1 }}
+              viewport={{ once: true, amount: 0.2 }}
+              transition={{ duration: 0.65, ease: [0.22, 1, 0.36, 1] }}
+              className="md:col-span-4 flex flex-col items-center text-center"
+            >
               <div className="relative w-48 h-48 sm:w-56 sm:h-56 rounded-full overflow-hidden border-2 border-[#ffd700] shadow-[0_0_35px_rgba(212,175,55,0.4)]">
                 <Image
                   src="/hp-assets/battle-of-hogwarts-crest.jpg"
@@ -298,14 +305,23 @@ export default function HomePage() {
               <span className="font-cinzel text-xs font-bold text-[#ffd700] tracking-widest uppercase mt-4">
                 Official Championship Crest
               </span>
-            </div>
+            </motion.div>
 
-            {/* Quick Stats Grid from DB */}
+            {/* Quick Stats Grid from DB — Animated one by one on scroll */}
             <div className="md:col-span-8 grid grid-cols-2 sm:grid-cols-4 gap-4">
               {dynamicStats.map((stat, i) => (
-                <div
+                <motion.div
                   key={i}
-                  className="ww-card p-5 text-center flex flex-col items-center justify-center"
+                  initial={{ opacity: 0, y: 35, scale: 0.92 }}
+                  whileInView={{ opacity: 1, y: 0, scale: 1 }}
+                  viewport={{ once: true, amount: 0.2 }}
+                  transition={{
+                    duration: 0.55,
+                    delay: i * 0.12,
+                    ease: [0.22, 1, 0.36, 1],
+                  }}
+                  whileHover={{ y: -4, transition: { duration: 0.2 } }}
+                  className="ww-card p-5 text-center flex flex-col items-center justify-center hover:border-[#ffd700]/70 transition-all duration-300 shadow-lg"
                 >
                   <div className="font-cinzel text-2xl sm:text-3xl font-extrabold text-[#ffd700] drop-shadow-[0_0_12px_rgba(255,215,0,0.5)]">
                     {stat.val}
@@ -320,7 +336,7 @@ export default function HomePage() {
                       {stat.label}
                     </div>
                   )}
-                </div>
+                </motion.div>
               ))}
             </div>
           </div>
@@ -332,7 +348,13 @@ export default function HomePage() {
       {/* ========================================================= */}
       {dynamicFeatures.length > 0 && (
         <section className="py-20 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto w-full">
-          <div className="text-center space-y-3 mb-14">
+          <motion.div
+            initial={{ opacity: 0, y: 30 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true, amount: 0.25 }}
+            transition={{ duration: 0.6, ease: [0.22, 1, 0.36, 1] }}
+            className="text-center space-y-3 mb-14"
+          >
             {general?.featuresBadge && (
               <div className="ww-category-badge">{general.featuresBadge}</div>
             )}
@@ -346,18 +368,38 @@ export default function HomePage() {
                 {general.featuresSubtitle}
               </p>
             )}
-          </div>
+          </motion.div>
 
+          {/* Cards animated one by one on scroll */}
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
             {dynamicFeatures.map((item, idx) => {
               const Icon = featureIcons[idx % featureIcons.length];
               return (
-                <div key={idx} className="ww-card p-6 flex flex-col justify-between group">
-                  <div className="space-y-4">
-                    <div className="w-12 h-12 rounded-lg bg-[#c5a059]/15 border border-[#ffd700]/40 flex items-center justify-center text-[#ffd700] shadow-[0_0_15px_rgba(212,175,55,0.25)] group-hover:scale-110 transition-transform">
+                <motion.div
+                  key={idx}
+                  initial={{ opacity: 0, y: 45, scale: 0.94 }}
+                  whileInView={{ opacity: 1, y: 0, scale: 1 }}
+                  viewport={{ once: true, amount: 0.15 }}
+                  transition={{
+                    duration: 0.65,
+                    delay: idx * 0.15, // One by one stagger animation on scroll: 0s, 0.15s, 0.30s, 0.45s, 0.60s, 0.75s
+                    ease: [0.22, 1, 0.36, 1],
+                  }}
+                  whileHover={{
+                    y: -6,
+                    scale: 1.02,
+                    transition: { duration: 0.25 },
+                  }}
+                  className="ww-card p-6 flex flex-col justify-between group relative overflow-hidden transition-all duration-300 hover:border-[#ffd700] hover:shadow-[0_12px_35px_rgba(255,215,0,0.22)]"
+                >
+                  {/* Subtle golden shimmer overlay on hover */}
+                  <div className="absolute inset-0 bg-gradient-to-br from-[#ffd700]/5 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-500 pointer-events-none rounded-xl" />
+
+                  <div className="space-y-4 relative z-10">
+                    <div className="w-12 h-12 rounded-lg bg-[#c5a059]/15 border border-[#ffd700]/40 flex items-center justify-center text-[#ffd700] shadow-[0_0_15px_rgba(212,175,55,0.25)] group-hover:scale-110 group-hover:bg-[#c5a059]/25 transition-all duration-300">
                       <Icon className="w-6 h-6" />
                     </div>
-                    <h3 className="font-cinzel text-lg font-bold text-[#e7ca7a] tracking-wide">
+                    <h3 className="font-cinzel text-lg font-bold text-[#e7ca7a] tracking-wide group-hover:text-[#ffd700] transition-colors">
                       {item.title}
                     </h3>
                     <p className="text-xs sm:text-sm text-slate-300 font-sans leading-relaxed">
@@ -365,12 +407,12 @@ export default function HomePage() {
                     </p>
                   </div>
                   {item.enforced !== false && (
-                    <div className="mt-4 pt-3 border-t border-[#c5a059]/20 flex items-center text-[11px] font-cinzel font-bold text-[#ffd700] tracking-wider">
+                    <div className="mt-4 pt-3 border-t border-[#c5a059]/20 flex items-center text-[11px] font-cinzel font-bold text-[#ffd700] tracking-wider relative z-10">
                       <span>SYSTEM ENFORCED</span>
-                      <Sparkles className="w-3.5 h-3.5 ml-1.5" />
+                      <Sparkles className="w-3.5 h-3.5 ml-1.5 animate-pulse" />
                     </div>
                   )}
-                </div>
+                </motion.div>
               );
             })}
           </div>
@@ -397,7 +439,13 @@ export default function HomePage() {
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
               {/* Left Mascot from DB */}
               {general?.mascotLeft?.name && (
-                <div className="lg:col-span-3 flex flex-col items-center text-center order-2 lg:order-1">
+                <motion.div
+                  initial={{ opacity: 0, x: -40 }}
+                  whileInView={{ opacity: 1, x: 0 }}
+                  viewport={{ once: true, amount: 0.2 }}
+                  transition={{ duration: 0.65, ease: [0.22, 1, 0.36, 1] }}
+                  className="lg:col-span-3 flex flex-col items-center text-center order-2 lg:order-1"
+                >
                   <div className="relative w-44 h-56 transition-transform hover:scale-105 duration-300">
                     <Image
                       src="/hp-assets/harry-chibi.png"
@@ -415,11 +463,15 @@ export default function HomePage() {
                       &quot;{general.mascotLeft.quote}&quot;
                     </p>
                   )}
-                </div>
+                </motion.div>
               )}
 
               {/* Parchment Scroll Rules Container */}
-              <div
+              <motion.div
+                initial={{ opacity: 0, y: 30, scale: 0.96 }}
+                whileInView={{ opacity: 1, y: 0, scale: 1 }}
+                viewport={{ once: true, amount: 0.2 }}
+                transition={{ duration: 0.6, ease: [0.22, 1, 0.36, 1] }}
                 className={`${
                   general?.mascotLeft?.name && general?.mascotRight?.name
                     ? "lg:col-span-6"
@@ -441,12 +493,19 @@ export default function HomePage() {
 
                 <ul className="space-y-3 font-sans text-xs sm:text-sm text-[#1a1612]">
                   {dynamicRules.map((rule, idx) => (
-                    <li key={idx} className="flex items-start gap-2.5">
+                    <motion.li
+                      key={idx}
+                      initial={{ opacity: 0, x: -15 }}
+                      whileInView={{ opacity: 1, x: 0 }}
+                      viewport={{ once: true, amount: 0.2 }}
+                      transition={{ duration: 0.45, delay: idx * 0.08 }}
+                      className="flex items-start gap-2.5"
+                    >
                       <span className="font-cinzel font-bold text-[#785e2b] shrink-0 text-xs mt-0.5">
                         §{idx + 1}.
                       </span>
                       <span className="leading-relaxed font-medium">{rule}</span>
-                    </li>
+                    </motion.li>
                   ))}
                 </ul>
 
@@ -457,11 +516,17 @@ export default function HomePage() {
                     </span>
                   </div>
                 )}
-              </div>
+              </motion.div>
 
               {/* Right Mascot from DB */}
               {general?.mascotRight?.name && (
-                <div className="lg:col-span-3 flex flex-col items-center text-center order-3">
+                <motion.div
+                  initial={{ opacity: 0, x: 40 }}
+                  whileInView={{ opacity: 1, x: 0 }}
+                  viewport={{ once: true, amount: 0.2 }}
+                  transition={{ duration: 0.65, ease: [0.22, 1, 0.36, 1] }}
+                  className="lg:col-span-3 flex flex-col items-center text-center order-3"
+                >
                   <div className="relative w-44 h-56 transition-transform hover:scale-105 duration-300">
                     <Image
                       src="/hp-assets/hermione-chibi.png"
@@ -479,7 +544,7 @@ export default function HomePage() {
                       &quot;{general.mascotRight.quote}&quot;
                     </p>
                   )}
-                </div>
+                </motion.div>
               )}
             </div>
           </div>
@@ -490,7 +555,13 @@ export default function HomePage() {
       {/* BOTTOM ARENA ENTRY CTA (From DB)                           */}
       {/* ========================================================= */}
       <section className="py-16 px-4 sm:px-6 lg:px-8 text-center bg-[#06070a] border-t border-[#c5a059]/20">
-        <div className="max-w-3xl mx-auto space-y-6">
+        <motion.div
+          initial={{ opacity: 0, y: 30 }}
+          whileInView={{ opacity: 1, y: 0 }}
+          viewport={{ once: true, amount: 0.3 }}
+          transition={{ duration: 0.6, ease: [0.22, 1, 0.36, 1] }}
+          className="max-w-3xl mx-auto space-y-6"
+        >
           {general?.ctaBadge && (
             <div className="ww-category-badge">{general.ctaBadge}</div>
           )}
@@ -524,7 +595,7 @@ export default function HomePage() {
               ENTER ARENA (LOGIN)
             </Link>
           </div>
-        </div>
+        </motion.div>
       </section>
     </div>
   );
