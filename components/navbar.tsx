@@ -15,6 +15,7 @@ export function Navbar() {
   const [menuItems, setMenuItems] = useState<WebsiteMenuItem[]>([]);
   const [general, setGeneral] = useState<any>(null);
   const [isMaintenance, setIsMaintenance] = useState(false);
+  const [isRegistrationOpen, setIsRegistrationOpen] = useState(true);
 
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
@@ -28,6 +29,16 @@ export function Navbar() {
           } else {
             setIsMaintenance(false);
           }
+
+          if (
+            data.config.features?.registration === false ||
+            data.config.event?.status === "registration_closed"
+          ) {
+            setIsRegistrationOpen(false);
+          } else {
+            setIsRegistrationOpen(true);
+          }
+
           if (data.config.general) {
             setGeneral(data.config.general);
           }
@@ -156,6 +167,11 @@ export function Navbar() {
                 <span>🔒</span>
                 <span>MAINTENANCE ACTIVE</span>
               </div>
+            ) : !isRegistrationOpen ? (
+              <div className="flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#121520] border border-[#c5a059]/40 text-[#c5a059] font-cinzel text-xs font-bold select-none">
+                <span>🔒</span>
+                <span>REGISTRATION CLOSED</span>
+              </div>
             ) : (
               <Link
                 href="/register"
@@ -172,6 +188,10 @@ export function Navbar() {
             {isMaintenance ? (
               <span className="px-2 py-1 rounded bg-rose-950/80 border border-rose-600/70 text-rose-300 font-cinzel text-[10px] font-bold">
                 🔒 LOCKED
+              </span>
+            ) : !isRegistrationOpen ? (
+              <span className="px-2 py-1 rounded bg-[#121520] border border-[#c5a059]/40 text-[#c5a059] font-cinzel text-[10px] font-bold">
+                🔒 CLOSED
               </span>
             ) : (
               <Link

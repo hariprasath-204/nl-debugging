@@ -59,12 +59,18 @@ export default function RegisterPage() {
           setRequiredCount(count);
           setEventName(cfg.event?.name || cfg.general?.eventName || "");
 
-          if (!cfg.features?.registration) {
+          if (cfg.features?.registration === false || cfg.event?.status === "registration_closed") {
             setIsRegistrationClosed(true);
-            setClosedMessage("Team registration has been officially closed by event administrators.");
+            setClosedMessage("Team registration for NL- CODATHAN 2k26 has been officially closed by event administrators.");
           } else if (cfg.features?.maintenanceMode) {
             setIsRegistrationClosed(true);
-            setClosedMessage(cfg.features.maintenanceMessage || "Portal under maintenance.");
+            setClosedMessage(
+              (cfg.features.maintenanceMessage || "Portal under maintenance.")
+                .replace(/2K27/g, "2k26")
+                .replace(/2027/g, "2026")
+            );
+          } else {
+            setIsRegistrationClosed(false);
           }
 
           if (count > 0) {
@@ -221,7 +227,7 @@ export default function RegisterPage() {
           <div className="w-12 h-12 rounded-full bg-[#c5a059]/15 border border-[#ffd700]/40 text-[#ffd700] flex items-center justify-center mx-auto shadow-[0_0_15px_rgba(255,215,0,0.3)]">
             <Lock className="w-6 h-6" />
           </div>
-          <h2 className="font-cinzel text-xl font-bold text-[#ffd700]">Registration Closed</h2>
+          <h2 className="font-cinzel text-xl font-bold text-[#ffd700]">NL- CODATHAN 2k26 Registration Closed</h2>
           <p className="text-xs text-slate-300 font-sans leading-relaxed">{closedMessage}</p>
           <Button variant="outline" onClick={() => router.push("/")}>
             Return to Homepage

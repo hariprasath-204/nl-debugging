@@ -337,7 +337,7 @@ const defaultMasterConfig: MasterEventConfig = {
 
 // Initial seed question
 const defaultQuestion: Question = {
-  id: "codathan-2k27-q1",
+  id: "codathan-2k26-q1",
   title: "Optimized Power Grid Route Allocation",
   difficulty: "Medium",
   description: `In the Smart City project of Sivakasi, energy packets need to be routed through a network of substations represented as an array of power requirements. 
@@ -474,9 +474,35 @@ function mergeMasterConfig(base: MasterEventConfig, remote: Partial<MasterEventC
     compiler: { ...base.compiler, ...(remote.compiler || {}) },
     apiKeys: { ...base.apiKeys, ...(remote.apiKeys || {}) },
     watermark: { ...base.watermark, ...(remote.watermark || {}) },
-    features: { ...base.features, ...(remote.features || {}) },
+    features: {
+      ...base.features,
+      ...(remote.features || {}),
+      maintenanceMessage: (
+        remote.features?.maintenanceMessage ||
+        base.features?.maintenanceMessage ||
+        ""
+      )
+        .replace(/2K27/g, "2k26")
+        .replace(/2027/g, "2026"),
+    },
     security: { ...base.security, ...(remote.security || {}) },
-    general: { ...base.general, ...(remote.general || {}) },
+    general: {
+      ...base.general,
+      ...(remote.general || {}),
+      eventName: (remote.general?.eventName || base.general?.eventName || "")
+        .replace(/2K27/g, "2k26")
+        .replace(/2027/g, "2026"),
+      footerText: (remote.general?.footerText || base.general?.footerText || "")
+        .replace(/2K27/g, "2k26")
+        .replace(/2027/g, "2026"),
+      heroDescription: (
+        remote.general?.heroDescription ||
+        base.general?.heroDescription ||
+        ""
+      )
+        .replace(/2K27/g, "2k26")
+        .replace(/2027/g, "2026"),
+    },
     timerSettings: {
       totalEventMinutes: 120,
       perQuestionMinutes: 30,

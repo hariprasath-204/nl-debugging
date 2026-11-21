@@ -21,15 +21,26 @@ import {
 
 export default function HomePage() {
   const [general, setGeneral] = useState<GeneralSettings | null>(null);
+  const [isRegistrationOpen, setIsRegistrationOpen] = useState<boolean>(true);
   const [isLoading, setIsLoading] = useState<boolean>(true);
 
   // Dynamic config fetch from DB via API
   useEffect(() => {
-    fetch("/api/config")
+    fetch("/api/config", { cache: "no-store" })
       .then((r) => r.json())
       .then((data) => {
-        if (data.success && data.config?.general) {
-          setGeneral(data.config.general);
+        if (data.success && data.config) {
+          if (data.config.general) {
+            setGeneral(data.config.general);
+          }
+          if (
+            data.config.features?.registration === false ||
+            data.config.event?.status === "registration_closed"
+          ) {
+            setIsRegistrationOpen(false);
+          } else {
+            setIsRegistrationOpen(true);
+          }
         }
       })
       .catch((err) => console.error("Failed to load dynamic landing config:", err))
@@ -240,14 +251,21 @@ export default function HomePage() {
 
           {/* CALL TO ACTION BUTTONS */}
           <div className="pt-6 flex flex-wrap items-center justify-center gap-4">
-            <Link
-              href="/register"
-              className="btn-ww-primary !text-sm sm:!text-base !py-3.5 sm:!py-4 !px-8 sm:!px-10 rounded-lg shadow-[0_8px_30px_rgba(231,202,122,0.45),0_0_40px_rgba(255,215,0,0.3)] tracking-widest"
-            >
-              <span>⚡</span>
-              <span>ENROL YOUR TEAM NOW</span>
-              <ChevronRight className="w-5 h-5 ml-1" />
-            </Link>
+            {isRegistrationOpen ? (
+              <Link
+                href="/register"
+                className="btn-ww-primary !text-sm sm:!text-base !py-3.5 sm:!py-4 !px-8 sm:!px-10 rounded-lg shadow-[0_8px_30px_rgba(231,202,122,0.45),0_0_40px_rgba(255,215,0,0.3)] tracking-widest"
+              >
+                <span>⚡</span>
+                <span>ENROL YOUR TEAM NOW</span>
+                <ChevronRight className="w-5 h-5 ml-1" />
+              </Link>
+            ) : (
+              <div className="flex items-center gap-2 px-8 py-3.5 sm:py-4 rounded-lg bg-[#121520] border border-[#c5a059]/40 text-[#c5a059] font-cinzel font-bold text-sm sm:text-base tracking-widest select-none shadow-[0_0_20px_rgba(197,160,89,0.2)]">
+                <span>🔒</span>
+                <span>REGISTRATION CLOSED</span>
+              </div>
+            )}
 
             <Link
               href="/login"
@@ -487,12 +505,18 @@ export default function HomePage() {
             </p>
           )}
           <div className="flex flex-wrap items-center justify-center gap-4 pt-2">
-            <Link
-              href="/register"
-              className="btn-ww-primary !py-3.5 !px-8 rounded-lg font-cinzel tracking-wider text-sm"
-            >
-              ENROL TEAM NOW
-            </Link>
+            {isRegistrationOpen ? (
+              <Link
+                href="/register"
+                className="btn-ww-primary !py-3.5 !px-8 rounded-lg font-cinzel tracking-wider text-sm"
+              >
+                ENROL TEAM NOW
+              </Link>
+            ) : (
+              <div className="px-8 py-3.5 rounded-lg font-cinzel tracking-wider text-sm bg-[#121520] border border-[#c5a059]/40 text-[#c5a059] font-bold select-none">
+                🔒 REGISTRATION CLOSED
+              </div>
+            )}
             <Link
               href="/login"
               className="btn-ww-secondary !py-3.5 !px-8 rounded-lg font-cinzel tracking-wider text-sm"

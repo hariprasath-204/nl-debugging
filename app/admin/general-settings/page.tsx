@@ -439,7 +439,7 @@ export default function GeneralSettingsPage() {
                 value={settings.footerText}
                 onChange={(e) => setSettings({ ...settings, footerText: e.target.value })}
                 className="w-full px-3.5 py-2.5 rounded-xl bg-[#06070a] border border-[#c5a059]/40 text-white font-sans text-xs focus:border-[#ffd700] focus:outline-none"
-                placeholder="e.g. © 2027 Department of Computer Applications, ANJAC. All rights reserved."
+                placeholder="e.g. © 2026 Department of Computer Applications, ANJAC. All rights reserved."
               />
             </div>
           </div>
@@ -481,7 +481,7 @@ export default function GeneralSettingsPage() {
                   value={settings.eventDateString || ""}
                   onChange={(e) => setSettings({ ...settings, eventDateString: e.target.value })}
                   className="w-full px-3.5 py-2.5 rounded-xl bg-[#06070a] border border-[#c5a059]/40 text-white font-cinzel font-bold text-xs focus:border-[#ffd700] focus:outline-none"
-                  placeholder="e.g. JANUARY 10, 2027 • 120 MINUTES"
+                  placeholder="e.g. JANUARY 10, 2026 • 120 MINUTES"
                 />
               </div>
 
@@ -494,7 +494,7 @@ export default function GeneralSettingsPage() {
                   value={settings.countdownTargetIso || ""}
                   onChange={(e) => setSettings({ ...settings, countdownTargetIso: e.target.value })}
                   className="w-full px-3.5 py-2.5 rounded-xl bg-[#06070a] border border-[#c5a059]/40 text-[#ffd700] font-mono text-xs focus:border-[#ffd700] focus:outline-none"
-                  placeholder="e.g. 2027-01-10T09:30:00+05:30"
+                  placeholder="e.g. 2026-01-10T09:30:00+05:30"
                 />
                 <p className="text-[10px] text-slate-400 mt-1 font-mono">
                   Format: YYYY-MM-DDTHH:mm:ss+05:30 (drives the 4 countdown boxes)

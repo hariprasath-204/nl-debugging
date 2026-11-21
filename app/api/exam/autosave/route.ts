@@ -27,7 +27,7 @@ export async function POST(req: Request) {
 
     saveCodeDraft({
       teamId,
-      examId: "codathan-2k27",
+      examId: "codathan-2k26",
       language,
       sourceCode,
       version: newVersion,

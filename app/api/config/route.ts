@@ -60,6 +60,21 @@ export async function POST(req: Request) {
           durationMinutes: numDuration,
         } as any;
       }
+
+      // Keep registration feature flag and event status in sync
+      if (section === "features" && typeof data.registration === "boolean") {
+        updatePayload.event = {
+          status: data.registration ? "registration_open" : "registration_closed",
+        } as any;
+      }
+
+      if (section === "event" && data.status) {
+        if (data.status === "registration_closed") {
+          updatePayload.features = { registration: false } as any;
+        } else if (data.status === "registration_open") {
+          updatePayload.features = { registration: true } as any;
+        }
+      }
     } else {
       return NextResponse.json(
         { success: false, error: "Section and configuration payload are required." },
