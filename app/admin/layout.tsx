@@ -33,6 +33,7 @@ import {
   EyeOff,
   FileCode2,
   Cloud,
+  Sliders,
 } from "lucide-react";
 
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
@@ -62,7 +63,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     return null;
   }
 
-  // 27 Complete Working Administrative Menus Categorized
+  // 26 Complete Working Administrative Menus Categorized
   const menuCategories = [
     {
       category: "Event & Setup",
@@ -115,10 +116,9 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
       category: "Platform Control & Logs",
       items: [
         { label: "23. Notification Broadcast", href: "/admin/notifications", icon: Bell },
-        { label: "24. Website Menu Control", href: "/admin/menu-management", icon: Menu },
-        { label: "25. Feature Switches", href: "/admin/feature-management", icon: ToggleLeft },
-        { label: "26. Activity Audit Logs", href: "/admin/activity-logs", icon: History },
-        { label: "27. Admin User Management", href: "/admin/admin-users", icon: UserCog },
+        { label: "24. Website & Feature Control", href: "/admin/feature-management", icon: Sliders },
+        { label: "25. Activity Audit Logs", href: "/admin/activity-logs", icon: History },
+        { label: "26. Admin User Management", href: "/admin/admin-users", icon: UserCog },
       ],
     },
   ];
@@ -130,7 +130,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
 
   return (
     <div className="fixed inset-0 flex flex-row h-screen w-screen bg-[#06070a] overflow-hidden select-none">
-      {/* 27-Menu Left Sidebar with its OWN independent scrollbar */}
+      {/* 26-Menu Left Sidebar with its OWN independent scrollbar */}
       <aside className="w-72 bg-[#0c0e15] border-r border-[#c5a059]/30 p-3 shrink-0 flex flex-col justify-between h-full overflow-y-auto">
         <div className="space-y-4">
           {/* Header */}
@@ -142,7 +142,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
               <span className="font-cinzel font-bold text-xs text-[#ffd700] block tracking-wider">
                 ADMIN CONTROL CENTER
               </span>
-              <span className="text-[10px] text-[#e7ca7a] font-mono block">27 Working Modules</span>
+              <span className="text-[10px] text-[#e7ca7a] font-mono block">26 Working Modules</span>
             </div>
           </div>
 
@@ -152,7 +152,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
               type="text"
               value={searchMenu}
               onChange={(e) => setSearchMenu(e.target.value)}
-              placeholder="Search 27 menu modules..."
+              placeholder="Search 26 menu modules..."
               className="w-full bg-[#06070a] px-2.5 py-1.5 rounded-lg border border-[#c5a059]/30 text-[11px] text-white placeholder:text-slate-500 focus:outline-none focus:border-[#ffd700]"
             />
           </div>
