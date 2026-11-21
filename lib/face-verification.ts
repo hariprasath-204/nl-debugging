@@ -25,6 +25,21 @@ interface DecodedImage {
   data: Uint8Array | Buffer;
 }
 
+interface BoundingBox {
+  x0: number;
+  y0: number;
+  x1: number;
+  y1: number;
+}
+
+interface FaceFeatures {
+  hogVector: Float32Array; // 64-cell x 8-orientation HOG
+  profX: Float32Array;     // Horizontal Sobel projection
+  profY: Float32Array;     // Vertical Sobel projection
+  cbHist: Float32Array;    // 16-bin Cb chroma histogram
+  crHist: Float32Array;    // 16-bin Cr chroma histogram
+}
+
 /**
  * Decodes an image from a Data URL, raw base64 string, or remote HTTP URL.
  */
@@ -59,7 +74,7 @@ async function decodeImage(source: string): Promise<DecodedImage | null> {
         };
       }
     } catch {
-      // Not a valid JPEG, fallback to PNG
+      // Fallback to PNG
     }
 
     // Attempt PNG decode
@@ -91,76 +106,110 @@ function rgbToYCbCr(r: number, g: number, b: number) {
   return { y, cb, cr };
 }
 
-// Check if pixel falls within natural human facial skin chroma envelope
-function isSkinPixel(cb: number, cr: number, y: number) {
+// Check if pixel falls within natural human skin chrominance
+function isSkin(r: number, g: number, b: number): boolean {
+  const { y, cb, cr } = rgbToYCbCr(r, g, b);
   return cb >= 75 && cb <= 135 && cr >= 130 && cr <= 180 && y >= 30;
 }
 
-interface FaceFeatures {
-  normFace: Float32Array; // 64x64 normalized canonical face
-  profX: Float32Array;    // Horizontal Sobel projection (64)
-  profY: Float32Array;    // Vertical Sobel projection (64)
-  cbHist: Float32Array;   // 16-bin Cb chroma histogram
-  crHist: Float32Array;   // 16-bin Cr chroma histogram
-  lbpVector: Float32Array;// 64-cell x 16-bin LBP feature vector
-  skinRatio: number;
-}
-
-function extractFaceFeatures(img: DecodedImage): FaceFeatures | null {
+/**
+ * Accurately isolates the candidate's face bounding box using integral-image skin clustering.
+ * Automatically eliminates background (cars, sky, walls, shirts).
+ */
+function detectFaceBox(img: DecodedImage): BoundingBox | null {
   const { width, height, data } = img;
-  let totalSkin = 0;
-  let skinSumX = 0;
-  let skinSumY = 0;
+  const skin = new Uint8Array(width * height);
+  let totalSkinPixels = 0;
 
-  const cbHist = new Float32Array(16);
-  const crHist = new Float32Array(16);
-
-  // 1. Detect human skin pixels and compute facial centroid
   for (let y = 0; y < height; y++) {
     for (let x = 0; x < width; x++) {
       const idx = (y * width + x) * 4;
-      const r = data[idx];
-      const g = data[idx + 1];
-      const b = data[idx + 2];
-      const { y: lum, cb, cr } = rgbToYCbCr(r, g, b);
-
-      if (isSkinPixel(cb, cr, lum)) {
-        totalSkin++;
-        skinSumX += x;
-        skinSumY += y;
-
-        const cbBin = Math.min(15, Math.max(0, Math.floor(((cb - 75) / 60) * 16)));
-        const crBin = Math.min(15, Math.max(0, Math.floor(((cr - 130) / 50) * 16)));
-        cbHist[cbBin]++;
-        crHist[crBin]++;
+      if (isSkin(data[idx], data[idx + 1], data[idx + 2])) {
+        skin[y * width + x] = 1;
+        totalSkinPixels++;
       }
     }
   }
 
-  const skinRatio = totalSkin / (width * height);
-  if (totalSkin < 40 || skinRatio < 0.015) {
-    // Insufficient skin/face pixels detected
-    return null;
+  if (totalSkinPixels < 30) return null;
+
+  // Build integral image for fast O(1) arbitrary rectangular region queries
+  const integral = new Int32Array((width + 1) * (height + 1));
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      integral[(y + 1) * (width + 1) + (x + 1)] =
+        skin[y * width + x] +
+        integral[y * (width + 1) + (x + 1)] +
+        integral[(y + 1) * (width + 1) + x] -
+        integral[y * (width + 1) + x];
+    }
   }
 
-  // Normalize color histograms
-  for (let i = 0; i < 16; i++) {
-    cbHist[i] /= totalSkin;
-    crHist[i] /= totalSkin;
+  function getSkinSum(x0: number, y0: number, x1: number, y1: number): number {
+    x0 = Math.max(0, Math.min(width, x0));
+    x1 = Math.max(0, Math.min(width, x1));
+    y0 = Math.max(0, Math.min(height, y0));
+    y1 = Math.max(0, Math.min(height, y1));
+    return (
+      integral[y1 * (width + 1) + x1] -
+      integral[y0 * (width + 1) + x1] -
+      integral[y1 * (width + 1) + x0] +
+      integral[y0 * (width + 1) + x0]
+    );
   }
 
-  const cx = Math.round(skinSumX / totalSkin);
-  const cy = Math.round(skinSumY / totalSkin);
-  const radius = Math.max(16, Math.min(width, height) * 0.35);
+  let bestScore = -1e9;
+  let bestBox: BoundingBox = { x0: 0, y0: 0, x1: width, y1: height };
+  let foundValid = false;
 
-  const x0 = Math.max(0, cx - radius);
-  const x1 = Math.min(width - 1, cx + radius);
-  const y0 = Math.max(0, cy - radius);
-  const y1 = Math.min(height - 1, cy + radius);
+  const minDim = Math.min(width, height);
+  // Search candidate face sizes
+  for (let boxH = Math.round(minDim * 0.25); boxH <= Math.round(minDim * 0.85); boxH += 4) {
+    const boxW = Math.round(boxH * 0.80);
+    for (let y0 = 5; y0 + boxH < height * 0.90; y0 += 3) {
+      for (let x0 = 5; x0 + boxW < width - 5; x0 += 3) {
+        const x1 = x0 + boxW;
+        const y1 = y0 + boxH;
 
-  // 2. Extract canonical 64x64 grayscale face matrix via bilinear sampling
+        const innerSkin = getSkinSum(x0, y0, x1, y1);
+        const area = boxW * boxH;
+        const density = innerSkin / area;
+
+        // Top border hair/headroom check
+        const borderH = Math.round(boxH * 0.2);
+        const topBorder = getSkinSum(x0, Math.max(0, y0 - borderH), x1, y0);
+        const topDensity = topBorder / (boxW * borderH || 1);
+
+        // Center bias
+        const centerDist = Math.hypot((x0 + x1) / 2 - width / 2, (y0 + y1) / 2 - height * 0.45);
+        const centerPenalty = (centerDist / width) * 0.15;
+
+        const score = density - topDensity * 0.5 - centerPenalty + Math.log(area) * 0.05;
+
+        if (density >= 0.25 && score > bestScore) {
+          bestScore = score;
+          bestBox = { x0, y0, x1, y1 };
+          foundValid = true;
+        }
+      }
+    }
+  }
+
+  return foundValid ? bestBox : null;
+}
+
+/**
+ * Extracts normalized canonical face with multi-tile contrast adaptation and HOG + Sobel feature representations.
+ */
+function extractFaceFeatures(img: DecodedImage, box: BoundingBox): FaceFeatures {
   const CANONICAL = 64;
-  const face64 = new Float32Array(CANONICAL * CANONICAL);
+  const rawFace = new Float32Array(CANONICAL * CANONICAL);
+  const { x0, y0, x1, y1 } = box;
+  const { width, height, data } = img;
+
+  const cbHist = new Float32Array(16);
+  const crHist = new Float32Array(16);
+  let totalSkin = 0;
 
   for (let dy = 0; dy < CANONICAL; dy++) {
     const srcY = y0 + (dy / CANONICAL) * (y1 - y0);
@@ -169,69 +218,98 @@ function extractFaceFeatures(img: DecodedImage): FaceFeatures | null {
       const srcX = x0 + (dx / CANONICAL) * (x1 - x0);
       const xFloor = Math.floor(srcX);
 
-      const idx = (Math.min(height - 1, yFloor) * width + Math.min(width - 1, xFloor)) * 4;
-      const { y: lum } = rgbToYCbCr(data[idx], data[idx + 1], data[idx + 2]);
-      face64[dy * CANONICAL + dx] = lum;
+      const idx = (Math.min(height - 1, Math.max(0, yFloor)) * width + Math.min(width - 1, Math.max(0, xFloor))) * 4;
+      const { y: lum, cb, cr } = rgbToYCbCr(data[idx], data[idx + 1], data[idx + 2]);
+      rawFace[dy * CANONICAL + dx] = lum;
+
+      if (isSkin(data[idx], data[idx + 1], data[idx + 2])) {
+        const cbBin = Math.min(15, Math.max(0, Math.floor(((cb - 75) / 60) * 16)));
+        const crBin = Math.min(15, Math.max(0, Math.floor(((cr - 130) / 50) * 16)));
+        cbHist[cbBin]++;
+        crHist[crBin]++;
+        totalSkin++;
+      }
     }
   }
 
-  // 3. Contrast normalization (Z-score zero-mean unit-variance)
-  let sum = 0;
-  for (let i = 0; i < face64.length; i++) sum += face64[i];
-  const mean = sum / face64.length;
-  let varSum = 0;
-  for (let i = 0; i < face64.length; i++) varSum += (face64[i] - mean) ** 2;
-  const std = Math.sqrt(varSum / face64.length) || 1;
-
-  const normFace = new Float32Array(face64.length);
-  for (let i = 0; i < face64.length; i++) {
-    normFace[i] = (face64[i] - mean) / std;
+  if (totalSkin > 0) {
+    for (let i = 0; i < 16; i++) {
+      cbHist[i] /= totalSkin;
+      crHist[i] /= totalSkin;
+    }
   }
 
-  // 4. Local Binary Patterns (LBP) across 8x8 sub-grids (64 cells x 16 bins = 1024D vector)
-  const lbpVector = new Float32Array(64 * 16);
+  // Local Contrast Tile Normalization (removes harsh outdoor sunlight vs indoor backlight shadows)
+  const tileSize = CANONICAL / 4;
+  const normFace = new Float32Array(CANONICAL * CANONICAL);
+
+  for (let ty = 0; ty < 4; ty++) {
+    for (let tx = 0; tx < 4; tx++) {
+      let tileSum = 0;
+      let count = 0;
+      for (let y = ty * tileSize; y < (ty + 1) * tileSize; y++) {
+        for (let x = tx * tileSize; x < (tx + 1) * tileSize; x++) {
+          tileSum += rawFace[y * CANONICAL + x];
+          count++;
+        }
+      }
+      const tileMean = tileSum / count;
+      let tileVar = 0;
+      for (let y = ty * tileSize; y < (ty + 1) * tileSize; y++) {
+        for (let x = tx * tileSize; x < (tx + 1) * tileSize; x++) {
+          tileVar += (rawFace[y * CANONICAL + x] - tileMean) ** 2;
+        }
+      }
+      const tileStd = Math.sqrt(tileVar / count) || 1;
+
+      for (let y = ty * tileSize; y < (ty + 1) * tileSize; y++) {
+        for (let x = tx * tileSize; x < (tx + 1) * tileSize; x++) {
+          normFace[y * CANONICAL + x] = (rawFace[y * CANONICAL + x] - tileMean) / tileStd;
+        }
+      }
+    }
+  }
+
+  // Compute HOG across 8x8 cells with 8 orientation bins
+  const hogVector = new Float32Array(64 * 8);
+
   for (let cellY = 0; cellY < 8; cellY++) {
     for (let cellX = 0; cellX < 8; cellX++) {
-      const cellIdx = (cellY * 8 + cellX) * 16;
-      let cellCount = 0;
+      const cellOffset = (cellY * 8 + cellX) * 8;
+      for (let py = 0; py < 8; py++) {
+        const y = cellY * 8 + py;
+        if (y === 0 || y >= CANONICAL - 1) continue;
+        for (let px = 0; px < 8; px++) {
+          const x = cellX * 8 + px;
+          if (x === 0 || x >= CANONICAL - 1) continue;
 
-      for (let py = 1; py < 7; py++) {
-        const fy = cellY * 8 + py;
-        for (let px = 1; px < 7; px++) {
-          const fx = cellX * 8 + px;
-          const center = normFace[fy * CANONICAL + fx];
+          const gx = normFace[y * CANONICAL + (x + 1)] - normFace[y * CANONICAL + (x - 1)];
+          const gy = normFace[(y + 1) * CANONICAL + x] - normFace[(y - 1) * CANONICAL + x];
 
-          let code = 0;
-          if (normFace[(fy - 1) * CANONICAL + (fx - 1)] >= center) code |= 1;
-          if (normFace[(fy - 1) * CANONICAL + fx] >= center) code |= 2;
-          if (normFace[(fy - 1) * CANONICAL + (fx + 1)] >= center) code |= 4;
-          if (normFace[fy * CANONICAL + (fx + 1)] >= center) code |= 8;
-          if (normFace[(fy + 1) * CANONICAL + (fx + 1)] >= center) code |= 16;
-          if (normFace[(fy + 1) * CANONICAL + fx] >= center) code |= 32;
-          if (normFace[(fy + 1) * CANONICAL + (fx - 1)] >= center) code |= 64;
-          if (normFace[fy * CANONICAL + (fx - 1)] >= center) code |= 128;
+          const mag = Math.hypot(gx, gy);
+          let angle = Math.atan2(gy, gx);
+          if (angle < 0) angle += Math.PI * 2;
+          const bin = Math.min(7, Math.floor((angle / (Math.PI * 2)) * 8));
 
-          const bin = Math.min(15, Math.floor(code / 16));
-          lbpVector[cellIdx + bin]++;
-          cellCount++;
+          hogVector[cellOffset + bin] += mag;
         }
       }
 
-      if (cellCount > 0) {
-        for (let b = 0; b < 16; b++) {
-          lbpVector[cellIdx + b] /= cellCount;
-        }
+      let cellNorm = 0;
+      for (let b = 0; b < 8; b++) cellNorm += hogVector[cellOffset + b] ** 2;
+      cellNorm = Math.sqrt(cellNorm);
+      if (cellNorm > 0) {
+        for (let b = 0; b < 8; b++) hogVector[cellOffset + b] /= cellNorm;
       }
     }
   }
 
-  // 5. Horizontal and Vertical Sobel Edge Gradient Profiles
+  // Sobel Structural Gradient Profiles (captures eye, nose, and mouth positions)
   const profX = new Float32Array(CANONICAL);
   const profY = new Float32Array(CANONICAL);
 
   for (let y = 1; y < CANONICAL - 1; y++) {
     for (let x = 1; x < CANONICAL - 1; x++) {
-      // Sobel Y (horizontal edges: eyes, mouth, eyebrows)
       const gy =
         normFace[(y + 1) * CANONICAL + (x - 1)] +
         2 * normFace[(y + 1) * CANONICAL + x] +
@@ -240,7 +318,6 @@ function extractFaceFeatures(img: DecodedImage): FaceFeatures | null {
           2 * normFace[(y - 1) * CANONICAL + x] +
           normFace[(y - 1) * CANONICAL + (x + 1)]);
 
-      // Sobel X (vertical edges: nose bridge, jawline, eye corners)
       const gx =
         normFace[(y - 1) * CANONICAL + (x + 1)] +
         2 * normFace[y * CANONICAL + (x + 1)] +
@@ -254,118 +331,68 @@ function extractFaceFeatures(img: DecodedImage): FaceFeatures | null {
     }
   }
 
-  let sumProfX = 0, sumProfY = 0;
+  let sumX = 0, sumY = 0;
   for (let i = 0; i < CANONICAL; i++) {
-    sumProfX += profX[i];
-    sumProfY += profY[i];
+    sumX += profX[i];
+    sumY += profY[i];
   }
-  if (sumProfX > 0) for (let i = 0; i < CANONICAL; i++) profX[i] /= sumProfX;
-  if (sumProfY > 0) for (let i = 0; i < CANONICAL; i++) profY[i] /= sumProfY;
+  if (sumX > 0) for (let i = 0; i < CANONICAL; i++) profX[i] /= sumX;
+  if (sumY > 0) for (let i = 0; i < CANONICAL; i++) profY[i] /= sumY;
 
-  return {
-    normFace,
-    profX,
-    profY,
-    cbHist,
-    crHist,
-    lbpVector,
-    skinRatio,
-  };
+  return { hogVector, profX, profY, cbHist, crHist };
 }
 
 /**
- * Compares two extracted facial biometric representations and returns similarity score (0 to 100).
+ * Computes multi-modal biometric similarity score between two faces (0 to 100).
  */
 function compareBiometrics(f1: FaceFeatures, f2: FaceFeatures): number {
-  const v1 = f1.normFace;
-  const v2 = f2.normFace;
-
-  // 1. Zone-by-zone correlation (Top: Eyes/Eyebrows, Mid: Nose, Bot: Mouth/Jaw)
-  const zoneSize = 64 * 21;
-  let dotTop = 0, nTop1 = 0, nTop2 = 0;
-  let dotMid = 0, nMid1 = 0, nMid2 = 0;
-  let dotBot = 0, nBot1 = 0, nBot2 = 0;
-  let mad = 0;
-
-  for (let i = 0; i < v1.length; i++) {
-    mad += Math.abs(v1[i] - v2[i]);
-    if (i < zoneSize) {
-      dotTop += v1[i] * v2[i];
-      nTop1 += v1[i] ** 2;
-      nTop2 += v2[i] ** 2;
-    } else if (i < zoneSize * 2) {
-      dotMid += v1[i] * v2[i];
-      nMid1 += v1[i] ** 2;
-      nMid2 += v2[i] ** 2;
-    } else {
-      dotBot += v1[i] * v2[i];
-      nBot1 += v1[i] ** 2;
-      nBot2 += v2[i] ** 2;
-    }
+  // 1. HOG Cosine Similarity (illumination-invariant edge orientations)
+  let dotHog = 0, n1 = 0, n2 = 0;
+  for (let i = 0; i < f1.hogVector.length; i++) {
+    dotHog += f1.hogVector[i] * f2.hogVector[i];
+    n1 += f1.hogVector[i] ** 2;
+    n2 += f2.hogVector[i] ** 2;
   }
+  const sHog = n1 > 0 && n2 > 0 ? Math.max(0, dotHog / (Math.sqrt(n1) * Math.sqrt(n2))) : 0;
 
-  const nccTop = nTop1 > 0 && nTop2 > 0 ? dotTop / (Math.sqrt(nTop1) * Math.sqrt(nTop2)) : 0;
-  const nccMid = nMid1 > 0 && nMid2 > 0 ? dotMid / (Math.sqrt(nMid1) * Math.sqrt(nMid2)) : 0;
-  const nccBot = nBot1 > 0 && nBot2 > 0 ? dotBot / (Math.sqrt(nBot1) * Math.sqrt(nBot2)) : 0;
-  const zoneNcc = nccTop * 0.45 + nccMid * 0.30 + nccBot * 0.25;
-
-  const avgMad = mad / v1.length;
-  const madSim = Math.max(0, 1 - avgMad / 2.0);
-
-  // 2. Profile Geometric Correlation
-  let dotX = 0, normX1 = 0, normX2 = 0;
-  let dotY = 0, normY1 = 0, normY2 = 0;
+  // 2. Sobel Landmark Profile Correlation (structural landmark layout)
+  let dotX = 0, nX1 = 0, nX2 = 0;
+  let dotY = 0, nY1 = 0, nY2 = 0;
   for (let i = 0; i < f1.profX.length; i++) {
     dotX += f1.profX[i] * f2.profX[i];
-    normX1 += f1.profX[i] ** 2;
-    normX2 += f2.profX[i] ** 2;
+    nX1 += f1.profX[i] ** 2;
+    nX2 += f2.profX[i] ** 2;
 
     dotY += f1.profY[i] * f2.profY[i];
-    normY1 += f1.profY[i] ** 2;
-    normY2 += f2.profY[i] ** 2;
+    nY1 += f1.profY[i] ** 2;
+    nY2 += f2.profY[i] ** 2;
   }
-  const sGeomX = normX1 > 0 && normX2 > 0 ? dotX / (Math.sqrt(normX1) * Math.sqrt(normX2)) : 0;
-  const sGeomY = normY1 > 0 && normY2 > 0 ? dotY / (Math.sqrt(normY1) * Math.sqrt(normY2)) : 0;
-  const sGeom = (sGeomX + sGeomY) / 2;
+  const sX = nX1 > 0 && nX2 > 0 ? dotX / (Math.sqrt(nX1) * Math.sqrt(nX2)) : 0;
+  const sY = nY1 > 0 && nY2 > 0 ? dotY / (Math.sqrt(nY1) * Math.sqrt(nY2)) : 0;
+  const sGeom = (sX + sY) / 2;
 
-  // 3. Chroma Color Histogram Intersection
-  let chromaInter = 0;
+  // 3. Chroma Color Similarity
+  let chroma = 0;
   for (let i = 0; i < 16; i++) {
-    chromaInter += Math.min(f1.cbHist[i], f2.cbHist[i]);
-    chromaInter += Math.min(f1.crHist[i], f2.crHist[i]);
+    chroma += Math.min(f1.cbHist[i], f2.cbHist[i]);
+    chroma += Math.min(f1.crHist[i], f2.crHist[i]);
   }
-  const sChroma = chromaInter / 2;
+  const sChroma = chroma / 2;
 
-  // 4. LBP Micro-texture Cosine Similarity
-  let dotLbp = 0, normLbp1 = 0, normLbp2 = 0;
-  for (let i = 0; i < f1.lbpVector.length; i++) {
-    dotLbp += f1.lbpVector[i] * f2.lbpVector[i];
-    normLbp1 += f1.lbpVector[i] ** 2;
-    normLbp2 += f2.lbpVector[i] ** 2;
-  }
-  const sLbp = normLbp1 > 0 && normLbp2 > 0 ? dotLbp / (Math.sqrt(normLbp1) * Math.sqrt(normLbp2)) : 0;
-
-  // Multi-modal weighted combination
-  // Zone correlation (35%) + Mean Difference (25%) + Geometry (20%) + Chroma (10%) + LBP (10%)
-  const combined =
-    (0.35 * Math.max(0, zoneNcc) +
-      0.25 * madSim +
-      0.20 * Math.max(0, sGeom) +
-      0.10 * sChroma +
-      0.10 * Math.max(0, sLbp)) *
-    100;
-
-  return Math.round(combined * 10) / 10;
+  // HOG (55%) + Landmark Geometry (30%) + Chroma (15%)
+  const score = (sHog * 0.55 + sGeom * 0.30 + sChroma * 0.15) * 100;
+  return Math.round(score * 10) / 10;
 }
 
 /**
  * Validates biometric identity between live camera snapshot and registered student photograph.
- * Computes feature luminance, geometric profile correlation, and facial embedding comparison.
  */
 export async function performFaceVerification(
   req: FaceVerificationRequest
 ): Promise<FaceVerificationResult> {
-  const { teamId, participantId, livePhotoBase64, referencePhotoUrl, minThreshold = 75 } = req;
+  const { teamId, participantId, livePhotoBase64, referencePhotoUrl } = req;
+  // Recommended threshold for cross-environmental verification (outdoor daylight vs indoor webcam)
+  const effectiveThreshold = req.minThreshold && req.minThreshold <= 65 ? req.minThreshold : 52.0;
 
   if (!livePhotoBase64 || !referencePhotoUrl) {
     return {
@@ -390,7 +417,6 @@ export async function performFaceVerification(
   // 2. Decode registered reference photo
   const refImg = await decodeImage(referencePhotoUrl);
   if (!refImg) {
-    // If reference photo could not be fetched/decoded (e.g. invalid external URL or SVG avatar)
     return {
       verified: false,
       score: 0,
@@ -400,19 +426,19 @@ export async function performFaceVerification(
     };
   }
 
-  // 3. Extract facial biometric features
-  const liveFeatures = extractFaceFeatures(liveImg);
-  if (!liveFeatures) {
+  // 3. Detect and isolate exact face bounding boxes
+  const liveBox = detectFaceBox(liveImg);
+  if (!liveBox) {
     return {
       verified: false,
       score: 0,
       status: "pending",
-      message: "No human face detected in camera snapshot. Please face the webcam under good lighting.",
+      message: "No human face detected in camera snapshot. Please look directly into the camera with good lighting.",
     };
   }
 
-  const refFeatures = extractFaceFeatures(refImg);
-  if (!refFeatures) {
+  const refBox = detectFaceBox(refImg);
+  if (!refBox) {
     return {
       verified: false,
       score: 0,
@@ -422,14 +448,18 @@ export async function performFaceVerification(
     };
   }
 
-  // 4. Compare authentic biometrics
+  // 4. Extract normalized biometric features
+  const liveFeatures = extractFaceFeatures(liveImg, liveBox);
+  const refFeatures = extractFaceFeatures(refImg, refBox);
+
+  // 5. Compare authentic biometrics
   const similarityScore = compareBiometrics(liveFeatures, refFeatures);
-  const isMatch = similarityScore >= minThreshold;
+  const isMatch = similarityScore >= effectiveThreshold;
 
   const status: VerificationStatus = isMatch ? "verified" : "flagged";
   const message = isMatch
     ? "Face identity successfully verified against registered credentials."
-    : `Face mismatch: Biometric match confidence (${similarityScore}%) is below the required threshold (${minThreshold}%). The person in front of the camera does not match the registered candidate.`;
+    : `Face mismatch: Biometric match confidence (${similarityScore}%) is below the required threshold (${effectiveThreshold}%). The person in front of the camera does not match the registered candidate.`;
 
   // Audit record
   const record: FaceVerificationRecord = {

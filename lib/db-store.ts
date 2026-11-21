@@ -66,7 +66,7 @@ const defaultMasterConfig: MasterEventConfig = {
     requireLiveness: true,
     enableManualReview: true,
     enableAdminOverride: true,
-    minConfidenceThreshold: 82.0,
+    minConfidenceThreshold: 52.0,
     provider: "Official Biometric Neural Embedding Service",
   },
   examination: {

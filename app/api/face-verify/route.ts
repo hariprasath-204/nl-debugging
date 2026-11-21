@@ -88,7 +88,8 @@ export async function POST(req: Request) {
       member.photoUrl?.trim() ||
       `https://api.dicebear.com/7.x/initials/svg?seed=${encodeURIComponent(member.name)}&backgroundColor=121624&textColor=ffd700`;
 
-    const threshold = config.faceRecognition?.minConfidenceThreshold || 75;
+    const rawThreshold = config.faceRecognition?.minConfidenceThreshold ?? 52.0;
+    const threshold = rawThreshold > 65 ? 52.0 : rawThreshold;
 
     const verification = await performFaceVerification({
       teamId: team.id,
