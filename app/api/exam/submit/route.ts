@@ -166,6 +166,41 @@ export async function POST(req: Request) {
     const evaluated = await evaluateSubmission(submission, question);
 
     const qId = body.questionId || team.activeQuestionId || question.id;
+    const qStartedAt = team.activeQuestionStartedAt || team.startedAt || (now - 60000);
+    const qDurationSec = Math.max(1, Math.floor((now - qStartedAt) / 1000));
+    const qMins = Math.floor(qDurationSec / 60);
+    const qSecs = qDurationSec % 60;
+    const qDurationFormatted = `${qMins}m ${qSecs.toString().padStart(2, "0")}s`;
+
+    // Record individual question solve timing on team record
+    if (!team.questionSolveTimes) {
+      team.questionSolveTimes = {};
+    }
+    team.questionSolveTimes[qId] = {
+      questionId: qId,
+      questionTitle: question?.title || "Mission",
+      startedAt: qStartedAt,
+      submittedAt: now,
+      timeTakenSeconds: qDurationSec,
+      timeTakenFormatted: qDurationFormatted,
+      passedCount: evaluated.passedCount || 0,
+      totalTests: evaluated.totalHiddenTests || 0,
+      score: evaluated.score || 0,
+    };
+
+    // Calculate overall finish time
+    const totalDurationSec = Math.max(1, Math.floor((now - (team.startedAt || now)) / 1000));
+    const totalMins = Math.floor(totalDurationSec / 60);
+    const totalSecs = totalDurationSec % 60;
+    team.totalFinishTimeSeconds = totalDurationSec;
+    team.totalFinishTimeFormatted = `${totalMins}m ${totalSecs.toString().padStart(2, "0")}s`;
+
+    // Attach to evaluated submission record
+    evaluated.questionId = qId;
+    evaluated.questionTitle = question?.title || "Mission";
+    evaluated.questionSolveTimeSeconds = qDurationSec;
+    evaluated.questionSolveTimeFormatted = qDurationFormatted;
+
     if (!team.completedQuestionIds) {
       team.completedQuestionIds = [];
     }
@@ -184,8 +219,12 @@ export async function POST(req: Request) {
     // Update team status
     if (isTimeout) {
       team.examStatus = "timed_out";
+      team.finishedAt = now;
     } else {
       team.examStatus = allCompleted ? "completed" : "in_progress";
+      if (allCompleted) {
+        team.finishedAt = now;
+      }
     }
     await saveTeamAsync(team);
 
@@ -225,6 +264,11 @@ export async function POST(req: Request) {
       statusBadge,
       submittedAt: now,
       isTimeout: !!isTimeout,
+      questionId: qId,
+      questionSolveTimeSeconds: qDurationSec,
+      questionSolveTimeFormatted: qDurationFormatted,
+      totalFinishTimeSeconds: totalDurationSec,
+      totalFinishTimeFormatted: team.totalFinishTimeFormatted,
     });
   } catch (err: any) {
     return NextResponse.json(

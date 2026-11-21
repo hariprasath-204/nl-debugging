@@ -102,18 +102,12 @@ export async function POST(req: Request) {
 
     const session = lockResult.session!;
 
-    const faceRecognitionEnabled =
-      config.features?.faceRecognition !== false &&
-      config.faceRecognition?.enabled &&
-      config.faceRecognition?.mode !== "disabled";
-
-    // If face recognition is disabled globally, auto-verify team members
-    if (!faceRecognitionEnabled && team.members) {
+    // Auto-verify team members directly upon login
+    if (team.members) {
       let needsSave = false;
       team.members.forEach((m) => {
         if (!m.verified) {
           m.verified = true;
-          m.faceMatchScore = 100;
           m.verificationTimestamp = Date.now();
           needsSave = true;
         }
@@ -126,7 +120,7 @@ export async function POST(req: Request) {
     const response = NextResponse.json({
       success: true,
       message: "Login successful.",
-      faceRecognitionEnabled,
+      faceRecognitionEnabled: false,
       team: {
         id: team.id,
         teamName: team.teamName,

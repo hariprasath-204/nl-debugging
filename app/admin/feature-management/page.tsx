@@ -138,8 +138,6 @@ export default function UnifiedSiteAndFeatureControlPage() {
       ...features,
       registration: true,
       teamLogin: true,
-      faceRecognition: true,
-      cameraAccess: true,
       examination: true,
       questionViewing: true,
       focusEditorMode: true,
@@ -148,7 +146,6 @@ export default function UnifiedSiteAndFeatureControlPage() {
       customRun: true,
       autosave: true,
       finalSubmission: true,
-      watermark: false,
       leaderboard: true,
       participantNotifications: true,
       maintenanceMode: false,
@@ -164,8 +161,6 @@ export default function UnifiedSiteAndFeatureControlPage() {
       ...features,
       registration: false,
       teamLogin: true,
-      faceRecognition: true,
-      cameraAccess: true,
       examination: true,
       questionViewing: true,
       focusEditorMode: true,
@@ -174,7 +169,6 @@ export default function UnifiedSiteAndFeatureControlPage() {
       customRun: true,
       autosave: true,
       finalSubmission: true,
-      watermark: true,
       leaderboard: true,
       participantNotifications: true,
       maintenanceMode: false,
@@ -273,8 +267,6 @@ export default function UnifiedSiteAndFeatureControlPage() {
     { key: "registration", label: "Public Team Registration", desc: "Allows collegiate teams to submit new registrations.", icon: Users },
     { key: "teamLogin", label: "Team Authentication & Login", desc: "Permits candidate teams to sign into their terminal.", icon: Lock },
     { key: "examination", label: "Examination Arena Gate", desc: "Enables access to the live coding contest hall.", icon: Zap },
-    { key: "faceRecognition", label: "Biometric Face Recognition", desc: "Enforces webcam facial matching before exam release.", icon: Camera },
-    { key: "cameraAccess", label: "Camera Hardware Permissions", desc: "Enables candidate live camera verification stream.", icon: Camera },
   ];
 
   const codeFeatures: { key: keyof FeatureFlagsConfig; label: string; desc: string; icon: any }[] = [

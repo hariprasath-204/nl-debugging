@@ -127,7 +127,6 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
         { label: "4. Registration Settings", href: "/admin/registration-settings", icon: ClipboardList },
         { label: "5. Team Configuration", href: "/admin/team-config", icon: Users },
         { label: "6. Participant Management", href: "/admin/registrations", icon: UserCheck },
-        { label: "7. Face Recognition Settings", href: "/admin/face-recognition", icon: Camera },
       ],
     },
     {
@@ -209,9 +208,9 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   };
 
   return (
-    <div className="fixed inset-0 flex flex-row h-screen w-screen bg-[#06070a] overflow-hidden select-none">
+    <div className="fixed inset-0 flex flex-row h-screen w-screen bg-transparent overflow-hidden select-none">
       {/* Dynamic Left Sidebar with RBAC Filtering */}
-      <aside className="w-72 bg-[#0c0e15] border-r border-[#c5a059]/30 p-3 shrink-0 flex flex-col justify-between h-full overflow-y-auto">
+      <aside className="w-72 bg-[#0c0e15]/90 backdrop-blur-xl border-r border-[#c5a059]/30 p-3 shrink-0 flex flex-col justify-between h-full overflow-y-auto z-10">
         <div className="space-y-4">
           {/* Header */}
           <div className="flex items-center gap-2.5 px-2 py-1.5 border-b border-[#c5a059]/30 shrink-0">
@@ -318,7 +317,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
       </aside>
 
       {/* Main Workspace with its OWN independent right-side scrollbar */}
-      <main className="flex-1 h-full overflow-y-auto p-6 md:p-8 bg-[#06070a]">
+      <main className="flex-1 h-full overflow-y-auto p-6 md:p-8 bg-[#06070a]/70 backdrop-blur-sm z-10">
         {children}
       </main>
     </div>

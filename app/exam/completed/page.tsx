@@ -47,7 +47,7 @@ export default function ExamCompletedPage() {
   const statusBadge = completionData?.statusBadge || "success";
 
   return (
-    <div className="flex-1 flex items-center justify-center py-16 px-4 sm:px-6 lg:px-8 bg-[#06070a]">
+    <div className="flex-1 flex items-center justify-center py-16 px-4 sm:px-6 lg:px-8 bg-transparent">
       <div className="max-w-xl w-full ww-card p-8 sm:p-12 text-center shadow-2xl space-y-6">
         {/* Chibi Harry Celebration Avatar */}
         <div className="relative w-32 h-40 mx-auto [animation:candleFloat_5s_ease-in-out_infinite]">

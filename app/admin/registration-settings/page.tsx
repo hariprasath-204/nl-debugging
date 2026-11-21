@@ -13,6 +13,7 @@ import {
   Sparkles,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { modalAlert } from "@/components/ui/modal-popup";
 import { FeatureFlagsConfig, EventConfig } from "@/types";
 
 export default function RegistrationSettingsPage() {
@@ -54,10 +55,10 @@ export default function RegistrationSettingsPage() {
         setSaveSuccess(true);
         setTimeout(() => setSaveSuccess(false), 3000);
       } else {
-        alert(data.error || "Failed to save registration settings.");
+        modalAlert(data.error || "Failed to save registration settings.", "Save Error", "error");
       }
-    } catch (e) {
-      alert("Failed to save registration settings.");
+    } catch (e: any) {
+      modalAlert(e.message || "Failed to save registration settings.", "Save Error", "error");
     } finally {
       setIsSaving(false);
     }

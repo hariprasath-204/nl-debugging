@@ -20,6 +20,7 @@ import {
   Sparkles,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { modalAlert, modalConfirm } from "@/components/ui/modal-popup";
 import { AdminUser } from "@/types";
 
 // Master reference of all 26 administrative nav modules
@@ -30,7 +31,6 @@ const ALL_MODULES = [
   { id: "/admin/registration-settings", label: "4. Registration Settings", category: "Teams & Identity" },
   { id: "/admin/team-config", label: "5. Team Configuration", category: "Teams & Identity" },
   { id: "/admin/registrations", label: "6. Participant Management", category: "Teams & Identity" },
-  { id: "/admin/face-recognition", label: "7. Face Recognition Settings", category: "Teams & Identity" },
   { id: "/admin/examination-settings", label: "8. Examination Management", category: "Examination & Evaluation" },
   { id: "/admin/rounds", label: "9. Round Setting", category: "Examination & Evaluation" },
   { id: "/admin/questions", label: "10. Question Setting", category: "Examination & Evaluation" },
@@ -265,10 +265,10 @@ export default function AdminUsersManagementPage() {
         );
         setTimeout(() => setSaveSuccess(null), 3500);
       } else {
-        alert(data.error || "Failed to update administrator accounts.");
+        modalAlert(data.error || "Failed to update administrator accounts.", "Save Error", "error");
       }
     } catch (err: any) {
-      alert("Network error: " + err.message);
+      modalAlert("Network error: " + err.message, "Network Error", "error");
     } finally {
       setIsSaving(false);
     }
@@ -276,7 +276,7 @@ export default function AdminUsersManagementPage() {
 
   const handleToggleStatus = async (user: AdminUser) => {
     if (user.email === "softtech.admin.st@gamil.com" || user.email === "softtech.admin.st@gmail.com") {
-      alert("The Main Administrator account cannot be revoked.");
+      modalAlert("The Main Administrator account cannot be revoked.", "Protected Account", "warning");
       return;
     }
 
@@ -299,18 +299,23 @@ export default function AdminUsersManagementPage() {
             : Object.values(data.config.adminUsers || {})
         );
       }
-    } catch (e) {
-      alert("Failed to toggle status.");
+    } catch (e: any) {
+      modalAlert(e.message || "Failed to toggle status.", "Status Error", "error");
     }
   };
 
   const handleDeleteUser = async (user: AdminUser) => {
     if (user.email === "softtech.admin.st@gamil.com" || user.email === "softtech.admin.st@gmail.com") {
-      alert("The Main Administrator account cannot be deleted.");
+      modalAlert("The Main Administrator account cannot be deleted.", "Protected Account", "warning");
       return;
     }
 
-    if (!confirm(`Are you sure you want to delete administrator account ${user.name}?`)) {
+    const ok = await modalConfirm(
+      `Are you sure you want to delete administrator account ${user.name}?`,
+      "Delete Administrator",
+      "warning"
+    );
+    if (!ok) {
       return;
     }
 
@@ -335,8 +340,8 @@ export default function AdminUsersManagementPage() {
         setSaveSuccess(`Deleted administrator ${user.name}.`);
         setTimeout(() => setSaveSuccess(null), 3000);
       }
-    } catch (e) {
-      alert("Failed to delete user.");
+    } catch (e: any) {
+      modalAlert(e.message || "Failed to delete user.", "Delete Error", "error");
     }
   };
 

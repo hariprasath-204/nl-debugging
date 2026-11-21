@@ -75,37 +75,6 @@ export async function POST(req: Request) {
       );
     }
 
-    // Dynamic face verification check
-    const isFaceRequired =
-      config.features?.faceRecognition !== false &&
-      config.faceRecognition?.enabled &&
-      config.faceRecognition?.mode === "required";
-
-    if (isFaceRequired) {
-      let allVerified = team.members.every((m) => m.verified);
-      if (!allVerified) {
-        // Double-check verification audit records
-        const records = appStore.verifications.get(teamId) || [];
-        if (records.length >= team.members.length && records.every((r) => r.status === "verified")) {
-          team.members.forEach((m) => {
-            m.verified = true;
-          });
-          await saveTeamAsync(team);
-          allVerified = true;
-        }
-      }
-
-      if (!allVerified) {
-        return NextResponse.json(
-          {
-            success: false,
-            error: "All team members must complete biometric face verification before entering the exam.",
-          },
-          { status: 403 }
-        );
-      }
-    }
-
     const now = Date.now();
     const durationMinutes = Number(config.event.durationMinutes || config.examination.durationMinutes || 120);
     const DURATION_MS = durationMinutes * 60 * 1000;

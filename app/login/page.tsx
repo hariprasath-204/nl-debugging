@@ -3,7 +3,6 @@
 import React, { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import Image from "next/image";
 import { siteConfig } from "@/config/site";
 import {
   Shield,
@@ -12,8 +11,8 @@ import {
   ArrowRight,
   Lock,
   Loader2,
-  Users,
   Sparkles,
+  KeyRound,
 } from "lucide-react";
 
 export default function LoginPage() {
@@ -107,15 +106,8 @@ export default function LoginPage() {
       localStorage.removeItem("codathan_session_token");
       localStorage.removeItem("codathan_team_data");
 
-      // Seamless Candidate Workflow: If face recognition is disabled or team is already verified, proceed to Instructions
-      const isFaceReq = data.faceRecognitionEnabled !== false;
-      const allVerified = data.team.members?.every((m: any) => m.verified);
-
-      if (!isFaceReq || allVerified) {
-        router.push("/exam/instructions");
-      } else {
-        router.push("/verify");
-      }
+      // Navigate directly to Examination Instructions
+      router.push("/exam/instructions");
     } catch (err: any) {
       setErrorMessage(err.message || "Network error. Please try again.");
       setIsLoading(false);
@@ -123,51 +115,61 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="flex-1 flex items-center justify-center py-16 px-4 sm:px-6 lg:px-8 bg-[#06070a] relative overflow-hidden">
-      {/* Background Ambience */}
-      <div className="absolute inset-0 pointer-events-none overflow-hidden">
-        <div className="ember-particle w-1.5 h-1.5 left-[20%] [animation:emberRise_7s_linear_infinite]" />
-        <div className="ember-particle w-2 h-2 left-[75%] [animation:emberRise_10s_linear_infinite_1s]" />
-      </div>
+    <div className="flex-1 flex flex-col items-center justify-center py-12 px-4 sm:px-6 lg:px-8 bg-transparent relative overflow-hidden min-h-[calc(100vh-80px)]">
+      {/* Main Content Container */}
+      <div className="max-w-xl w-full space-y-6 relative z-10 my-auto">
+        {/* Prestige Header & Branding */}
+        <div className="text-center space-y-3">
+          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#131722]/80 border border-[#c5a059]/30 text-[10px] sm:text-[11px] font-cinzel text-[#ffd700] tracking-wider uppercase backdrop-blur-md">
+            <span>AYYA NADAR JANAKI AMMAL COLLEGE (AUTONOMOUS)</span>
+            <span className="text-slate-500">•</span>
+            <span>DEPT OF MCA</span>
+          </div>
 
-      <div className="max-w-md w-full space-y-6 relative z-10">
-        {/* Branding & Title */}
-        <div className="text-center space-y-2">
-          <Link href="/" className="inline-block">
-            <div className="relative h-14 w-48 mx-auto">
-              <Image
-                src="/hp-assets/codathon-gold-logo.png"
-                alt="NL- CODATHAN 2k26"
-                fill
-                priority
-                sizes="192px"
-                className="object-contain drop-shadow-[0_0_15px_rgba(255,215,0,0.6)]"
-              />
-            </div>
-          </Link>
-          <div className="ww-category-badge mt-2">ARENA ENTRANCE PORTAL</div>
-          <h1 className="text-2xl sm:text-3xl font-cinzel font-bold text-[#ffd700] drop-shadow-[0_2px_10px_rgba(0,0,0,0.8)]">
-            Team Authentication
-          </h1>
-          <p className="text-xs text-slate-400 font-sans">
-            Sign in to access your designated {siteConfig.name} workspace.
-          </p>
+          <div>
+            <h1 className="text-2xl sm:text-3xl font-cinzel font-extrabold text-[#ffd700] tracking-wider drop-shadow-[0_2px_12px_rgba(0,0,0,0.9)]">
+              Candidate Authentication
+            </h1>
+            <p className="text-xs text-slate-300 font-sans mt-1">
+              Battle of Hogwarts Coding Arena • Inter-Collegiate Programming League
+            </p>
+          </div>
+
+            {/* Quick Arena Decree Pills */}
+          <div className="flex flex-wrap items-center justify-center gap-2 pt-1 text-[10px] font-cinzel text-slate-400">
+            <span className="px-2 py-0.5 rounded bg-[#10131e] border border-[#c5a059]/25 text-[#ffd700]">
+              ⚔️ 2-Member Squad
+            </span>
+            <span className="px-2 py-0.5 rounded bg-[#10131e] border border-[#c5a059]/25 text-[#ffd700]">
+              💻 1 PC Enforced
+            </span>
+            <span className="px-2 py-0.5 rounded bg-[#10131e] border border-[#c5a059]/25 text-[#ffd700]">
+              ⏱️ 120-Min Arena
+            </span>
+            <span className="px-2 py-0.5 rounded bg-[#10131e] border border-[#c5a059]/25 text-[#ffd700]">
+              🛡️ Live Session Lock
+            </span>
+          </div>
         </div>
 
         {/* TEAM LOGIN DISABLED BANNER */}
         {isTeamLoginDisabled && (
-          <div className="p-4 rounded-xl bg-amber-950/70 border border-amber-500/50 text-amber-200 text-xs flex items-center gap-3">
+          <div className="p-4 rounded-xl bg-amber-950/80 border border-amber-500/60 text-amber-200 text-xs flex items-center gap-3 shadow-xl">
             <Lock className="w-5 h-5 shrink-0 text-amber-400" />
             <div>
-              <div className="font-cinzel font-bold text-amber-300">CANDIDATE SIGN-IN RESTRICTED</div>
-              <span>Candidate login is temporarily locked by the Event Administrator. Access will open shortly.</span>
+              <div className="font-cinzel font-bold text-amber-300 tracking-wide">
+                CANDIDATE SIGN-IN RESTRICTED
+              </div>
+              <span className="font-sans">
+                Candidate login is temporarily locked by the Event Administrator. Access will open shortly.
+              </span>
             </div>
           </div>
         )}
 
         {/* ALREADY LOGGED IN BANNER */}
         {isAlreadyLoggedInError && (
-          <div className="p-6 rounded-xl bg-[#2a0808]/95 border-2 border-rose-500 shadow-2xl text-center space-y-3">
+          <div className="p-6 rounded-2xl bg-[#2a0808]/95 border-2 border-rose-500 shadow-2xl text-center space-y-3">
             <div className="w-12 h-12 rounded-full bg-rose-600/20 text-rose-300 flex items-center justify-center mx-auto border border-rose-500/40">
               <Laptop className="w-6 h-6" />
             </div>
@@ -184,69 +186,112 @@ export default function LoginPage() {
         )}
 
         {errorMessage && !isAlreadyLoggedInError && (
-          <div className="p-4 rounded-lg bg-rose-950/70 border border-rose-800 text-rose-300 text-xs flex items-center gap-3">
+          <div className="p-4 rounded-xl bg-rose-950/80 border border-rose-800 text-rose-300 text-xs flex items-center gap-3 shadow-xl">
             <AlertTriangle className="w-5 h-5 shrink-0 text-rose-400" />
-            <span>{errorMessage}</span>
+            <span className="font-sans">{errorMessage}</span>
           </div>
         )}
 
-        {/* Login Form (ww-card style) */}
-        <div className="ww-card p-6 sm:p-8 space-y-6">
-          <form onSubmit={handleLogin} className="space-y-4">
-            <div>
-              <label className="block font-cinzel text-xs font-bold text-[#e7ca7a] mb-1.5 tracking-wider">
-                Assigned Team ID *
+        {/* The Grand Arena Gateway Card */}
+        <div className="relative rounded-2xl bg-[#0b0e1cee]/90 border-2 border-[#c5a059]/40 backdrop-blur-2xl p-6 sm:p-8 space-y-6 shadow-[0_25px_60px_rgba(0,0,0,0.95),0_0_40px_rgba(197,160,89,0.18)]">
+          {/* Ornate Gold Filigree Corners */}
+          <span className="absolute top-2.5 left-3 text-[#ffd700]/70 font-cinzel text-xs select-none pointer-events-none">
+            ✦
+          </span>
+          <span className="absolute top-2.5 right-3 text-[#ffd700]/70 font-cinzel text-xs select-none pointer-events-none">
+            ✦
+          </span>
+          <span className="absolute bottom-2.5 left-3 text-[#ffd700]/70 font-cinzel text-xs select-none pointer-events-none">
+            ✦
+          </span>
+          <span className="absolute bottom-2.5 right-3 text-[#ffd700]/70 font-cinzel text-xs select-none pointer-events-none">
+            ✦
+          </span>
+
+          {/* Card Top Title Ornament */}
+          <div className="flex items-center justify-center gap-3 border-b border-[#c5a059]/25 pb-4">
+            <span className="h-[1px] w-12 bg-gradient-to-r from-transparent to-[#ffd700]" />
+            <span className="text-xs font-cinzel font-bold text-[#ffd700] tracking-widest uppercase flex items-center gap-2">
+              <Sparkles className="w-3.5 h-3.5 text-[#ffd700]" />
+              ENTER THE ARENA GATEWAY
+              <Sparkles className="w-3.5 h-3.5 text-[#ffd700]" />
+            </span>
+            <span className="h-[1px] w-12 bg-gradient-to-l from-transparent to-[#ffd700]" />
+          </div>
+
+          <form onSubmit={handleLogin} className="space-y-5">
+            {/* Input 1: Assigned Team ID */}
+            <div className="space-y-1.5">
+              <label className="flex items-center justify-between font-cinzel text-xs font-bold text-[#e7ca7a] tracking-wider">
+                <span className="flex items-center gap-1.5">
+                  <Shield className="w-3.5 h-3.5 text-[#ffd700]" />
+                  ASSIGNED SQUAD ID *
+                </span>
               </label>
-              <input
-                type="text"
-                required
-                value={teamId}
-                onChange={(e) => setTeamId(e.target.value.toUpperCase())}
-                placeholder="e.g. COD26-T01"
-                className="w-full px-3.5 py-2.5 rounded bg-[#0c0e15] border border-[#c5a059]/40 text-white font-mono text-sm uppercase placeholder:normal-case placeholder:font-sans focus:outline-none focus:border-[#ffd700] focus:ring-1 focus:ring-[#ffd700]"
-              />
-              <span className="text-[10px] text-slate-400 mt-1 block">
-                Found on your registration confirmation decree.
+
+              <div className="relative">
+                <input
+                  type="text"
+                  required
+                  value={teamId}
+                  onChange={(e) => setTeamId(e.target.value.toUpperCase())}
+                  placeholder="e.g. COD26-T01"
+                  className="w-full px-4 py-3 rounded-lg text-white font-mono text-sm uppercase placeholder:normal-case placeholder:font-sans bg-[#0c0e15] border border-[#c5a059]/40 hover:border-[#ffd700]/60 focus:outline-none focus:border-[#ffd700] focus:ring-2 focus:ring-[#ffd700]/40 transition-all duration-300"
+                />
+              </div>
+              <span className="text-[10.5px] text-slate-400 font-sans block">
+                Found on your official team registration confirmation decree.
               </span>
             </div>
 
-            <div>
-              <label className="block font-cinzel text-xs font-bold text-[#e7ca7a] mb-1.5 tracking-wider">
-                Leader Email or Register Number *
+            {/* Input 2: Leader Email or Register Number */}
+            <div className="space-y-1.5">
+              <label className="flex items-center justify-between font-cinzel text-xs font-bold text-[#e7ca7a] tracking-wider">
+                <span className="flex items-center gap-1.5">
+                  <KeyRound className="w-3.5 h-3.5 text-[#ffd700]" />
+                  LEADER EMAIL OR REGISTER NUMBER *
+                </span>
               </label>
-              <input
-                type="text"
-                required
-                value={leaderIdentifier}
-                onChange={(e) => setLeaderIdentifier(e.target.value)}
-                placeholder="e.g. 24MCA001 or leader@anjac.ac.in"
-                className="w-full px-3.5 py-2.5 rounded bg-[#0c0e15] border border-[#c5a059]/40 text-white text-sm focus:outline-none focus:border-[#ffd700] focus:ring-1 focus:ring-[#ffd700]"
-              />
+
+              <div className="relative">
+                <input
+                  type="text"
+                  required
+                  value={leaderIdentifier}
+                  onChange={(e) => setLeaderIdentifier(e.target.value)}
+                  placeholder="e.g. 24MCA001 or leader@anjac.ac.in"
+                  className="w-full px-4 py-3 rounded-lg text-white text-sm bg-[#0c0e15] border border-[#c5a059]/40 hover:border-[#ffd700]/60 focus:outline-none focus:border-[#ffd700] focus:ring-2 focus:ring-[#ffd700]/40 transition-all duration-300"
+                />
+              </div>
+              <span className="text-[10.5px] text-slate-400 font-sans block">
+                The registered team leader&apos;s collegiate roll number or registered email.
+              </span>
             </div>
 
             {/* Strict Notice */}
-            <div className="p-3 rounded bg-[#131722] border border-[#c5a059]/25 text-[11px] text-slate-300 flex items-start gap-2">
+            <div className="p-3.5 rounded-xl bg-[#121624] border border-[#c5a059]/30 text-xs text-slate-300 flex items-start gap-3 shadow-inner">
               <Lock className="w-4 h-4 text-[#ffd700] shrink-0 mt-0.5" />
-              <span>
-                <strong className="text-[#ffd700]">Strict Ward:</strong> Logging in binds this computer to your team session. Secondary computers will be blocked.
+              <span className="font-sans leading-relaxed text-[11px]">
+                <strong className="text-[#ffd700] font-cinzel">Strict Ward:</strong> Logging in binds this computer to your team&apos;s active exam session. Secondary computers attempting login will be blocked.
               </span>
             </div>
 
+            {/* Submit Button */}
             <button
               type="submit"
               disabled={isLoading || isTeamLoginDisabled}
-              className={`btn-ww-primary w-full py-3.5 rounded text-xs tracking-widest uppercase flex items-center justify-center gap-2 ${
+              className={`btn-ww-primary w-full py-4 rounded-xl text-xs sm:text-sm tracking-widest uppercase flex items-center justify-center gap-2.5 font-cinzel font-bold shadow-[0_8px_30px_rgba(197,160,89,0.4)] hover:shadow-[0_12px_40px_rgba(255,215,0,0.6)] ${
                 isTeamLoginDisabled ? "opacity-50 cursor-not-allowed" : ""
               }`}
             >
               {isLoading ? (
                 <>
                   <Loader2 className="w-4 h-4 animate-spin" />
-                  <span>Verifying Credentials...</span>
+                  <span>Verifying Squad Credentials...</span>
                 </>
               ) : (
                 <>
-                  <span>AUTHENTICATE &amp; ENTER</span>
+                  <span>AUTHENTICATE &amp; ENTER ARENA</span>
                   <ArrowRight className="w-4 h-4" />
                 </>
               )}
@@ -254,12 +299,18 @@ export default function LoginPage() {
           </form>
 
           {/* Helper links */}
-          <div className="text-center font-cinzel text-xs pt-3 border-t border-[#c5a059]/20 flex items-center justify-between text-[#e7ca7a]">
-            <Link href="/register" className="hover:text-[#ffd700] transition-colors">
-              New Registration
+          <div className="text-center font-cinzel text-xs pt-4 border-t border-[#c5a059]/25 flex items-center justify-between text-[#e7ca7a]">
+            <Link
+              href="/register"
+              className="hover:text-[#ffd700] transition-colors flex items-center gap-1.5"
+            >
+              <span>✦ New Registration</span>
             </Link>
-            <Link href="/admin/login" className="hover:text-[#ffd700] transition-colors">
-              Staff Portal
+            <Link
+              href="/admin/login"
+              className="hover:text-[#ffd700] transition-colors flex items-center gap-1.5"
+            >
+              <span>✦ Staff Portal</span>
             </Link>
           </div>
         </div>

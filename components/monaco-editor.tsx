@@ -2,15 +2,15 @@
 
 import React, { useState } from "react";
 import dynamic from "next/dynamic";
-import { siteConfig } from "@/config/site";
-import { Code2, Settings, RotateCcw, Check, Loader2, AlertCircle } from "lucide-react";
-import { Button } from "./ui/button";
+import { Code2, RotateCcw, Check, Loader2, AlertCircle } from "lucide-react";
+import { normalizeCodeNewlines } from "@/lib/utils";
+import { modalConfirm } from "./ui/modal-popup";
 
 // Dynamically import Monaco Editor to avoid SSR window errors
 const Editor = dynamic(() => import("@monaco-editor/react"), {
   ssr: false,
   loading: () => (
-    <div className="w-full h-full min-h-[450px] bg-navy-950 flex flex-col items-center justify-center text-slate-400 gap-3">
+    <div className="w-full h-full min-h-0 bg-navy-950 flex flex-col items-center justify-center text-slate-400 gap-3">
       <Loader2 className="w-7 h-7 animate-spin text-cyan-400" />
       <span className="text-xs font-mono">Loading Monaco Code Environment...</span>
     </div>
@@ -45,9 +45,14 @@ export function MonacoEditor({
   const [fontSize, setFontSize] = useState<number>(14);
   const [hasMonacoFailed, setHasMonacoFailed] = useState<boolean>(false);
 
-  const handleResetCode = () => {
-    if (confirm("Reset current code to starter template? Current unsaved edits will be replaced.")) {
-      onChange(defaultTemplate || "");
+  const handleResetCode = async () => {
+    const ok = await modalConfirm(
+      "Reset current code to starter template? Current unsaved edits will be replaced.",
+      "Reset Code Template",
+      "warning"
+    );
+    if (ok) {
+      onChange(normalizeCodeNewlines(defaultTemplate || ""));
     }
   };
 
@@ -160,13 +165,13 @@ export function MonacoEditor({
       </div>
 
       {/* Editor Body */}
-      <div className="relative flex-1 w-full min-h-[400px] overflow-hidden">
+      <div className="relative flex-1 w-full min-h-0 overflow-hidden">
         {!hasMonacoFailed ? (
           <Editor
             height="100%"
             language={language === "cpp" ? "cpp" : "java"}
             theme="vs-dark"
-            value={sourceCode}
+            value={normalizeCodeNewlines(sourceCode)}
             onChange={(val) => onChange(val || "")}
             options={{
               fontSize,
@@ -176,7 +181,7 @@ export function MonacoEditor({
               scrollBeyondLastLine: false,
               automaticLayout: true,
               tabSize: 4,
-              wordWrap: "on",
+              wordWrap: "off",
               bracketPairColorization: { enabled: true },
               formatOnPaste: true,
               formatOnType: true,

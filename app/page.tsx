@@ -5,7 +5,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { motion } from "framer-motion";
 import { GeneralSettings } from "@/types";
-import { LandingBackgroundAnimation } from "@/components/landing-background-animation";
+import { HeroSideCharacters } from "@/components/hero-side-characters";
 import {
   Calendar,
   Clock,
@@ -15,8 +15,6 @@ import {
   Code2,
   Award,
   Sparkles,
-  ChevronRight,
-  Flame,
   Loader2,
 } from "lucide-react";
 
@@ -132,10 +130,7 @@ export default function HomePage() {
   }
 
   return (
-    <div className="relative flex flex-col w-full bg-[#06070a] text-slate-200 overflow-hidden">
-      {/* Dynamic Animated Starfield, Floating Runes & Nebulae Background */}
-      <LandingBackgroundAnimation />
-
+    <div className="relative flex flex-col w-full bg-transparent text-slate-200 overflow-hidden">
       {/* ========================================================= */}
       {/* HERO SECTION — DYNAMIC FROM DB                             */}
       {/* ========================================================= */}
@@ -152,6 +147,9 @@ export default function HomePage() {
           justifyContent: "center",
         }}
       >
+        {/* Left & Right Side Space Characters & Dialogue */}
+        <HeroSideCharacters />
+
         <div className="max-w-5xl mx-auto text-center relative z-10 w-full space-y-6">
           {/* Institutional Badge from DB */}
           {(general?.institutionName || general?.departmentName) && (
@@ -249,33 +247,6 @@ export default function HomePage() {
               </div>
             </div>
           )}
-
-          {/* CALL TO ACTION BUTTONS */}
-          <div className="pt-6 flex flex-wrap items-center justify-center gap-4">
-            {isRegistrationOpen ? (
-              <Link
-                href="/register"
-                className="btn-ww-primary !text-sm sm:!text-base !py-3.5 sm:!py-4 !px-8 sm:!px-10 rounded-lg shadow-[0_8px_30px_rgba(231,202,122,0.45),0_0_40px_rgba(255,215,0,0.3)] tracking-widest"
-              >
-                <span>⚡</span>
-                <span>ENROL YOUR TEAM NOW</span>
-                <ChevronRight className="w-5 h-5 ml-1" />
-              </Link>
-            ) : (
-              <div className="flex items-center gap-2 px-8 py-3.5 sm:py-4 rounded-lg bg-[#121520] border border-[#c5a059]/40 text-[#c5a059] font-cinzel font-bold text-sm sm:text-base tracking-widest select-none shadow-[0_0_20px_rgba(197,160,89,0.2)]">
-                <span>🔒</span>
-                <span>REGISTRATION CLOSED</span>
-              </div>
-            )}
-
-            <Link
-              href="/login"
-              className="btn-ww-secondary !text-sm sm:!text-base !py-3.5 sm:!py-4 !px-8 sm:!px-10 rounded-lg text-slate-200 hover:text-white"
-            >
-              <span>TEAM LOGIN</span>
-              <ChevronRight className="w-5 h-5 ml-1 text-[#ffd700]" />
-            </Link>
-          </div>
         </div>
       </section>
 

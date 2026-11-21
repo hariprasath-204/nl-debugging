@@ -2,8 +2,10 @@
 
 import React, { useState, useEffect, useRef, useCallback } from "react";
 import { useRouter } from "next/navigation";
+import Image from "next/image";
 import { siteConfig } from "@/config/site";
 import { MonacoEditor } from "@/components/monaco-editor";
+import { normalizeCodeNewlines } from "@/lib/utils";
 import { ConsolePanel } from "@/components/console-panel";
 import { ExamTimer } from "@/components/exam-timer";
 import { ExecutionResult, Question, Round, TimerSettingsConfig, Announcement } from "@/types";
@@ -20,20 +22,18 @@ import {
   Copy,
   Check,
   Loader2,
-  Crown,
   Lock,
   Unlock,
   Timer,
-  Play,
-  ArrowRight,
   Sparkles,
   Bell,
   X,
-  Radio,
+  Wand2,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useFullscreenGate } from "@/hooks/useFullscreenGate";
 import { modalAlert } from "@/components/ui/modal-popup";
+import { RoundCharacterGuide } from "@/components/round-character-guide";
 
 const MAX_ALLOWED_VIOLATIONS = 3;
 
@@ -49,13 +49,15 @@ export default function ExamPage() {
 
   // Exam session details
   const [deadlineAt, setDeadlineAt] = useState<number>(0);
-  const [trackingId, setTrackingId] = useState<string>("");
   const [question, setQuestion] = useState<Question | null>(null);
   const [questionsList, setQuestionsList] = useState<Question[]>([]);
-  const [activeQuestionIndex, setActiveQuestionIndex] = useState<number>(0);
 
   // Rounds, Question Locks & Dual Timers
   const [roundsList, setRoundsList] = useState<Round[]>([]);
+  const [currentRoundIndex, setCurrentRoundIndex] = useState<number>(0);
+  const [pendingQuestionToConfirm, setPendingQuestionToConfirm] = useState<Question | null>(null);
+  const [showQuestionConfirmModal, setShowQuestionConfirmModal] = useState<boolean>(false);
+  const [isHarryDismissed, setIsHarryDismissed] = useState<boolean>(false);
   const [activeQuestionId, setActiveQuestionId] = useState<string | null>(null);
   const [activeQuestionDeadlineAt, setActiveQuestionDeadlineAt] = useState<number>(0);
   const [completedQuestionIds, setCompletedQuestionIds] = useState<string[]>([]);
@@ -69,9 +71,8 @@ export default function ExamPage() {
   const [consoleResult, setConsoleResult] = useState<ExecutionResult | null>(null);
   const [isRunning, setIsRunning] = useState<boolean>(false);
 
-  // Focus Editor Mode & Question view counter
+  // Focus Editor Mode & Feature flags
   const [isFocusMode, setIsFocusMode] = useState<boolean>(false);
-  const [questionViews, setQuestionViews] = useState<number>(1);
   const [features, setFeatures] = useState<any>(null);
 
   // Submission dialog
@@ -137,7 +138,7 @@ export default function ExamPage() {
           osc.stop(now + idx * 0.15 + 0.35);
         });
       }
-    } catch (e) {}
+    } catch (e) { }
   }, []);
 
   const dismissToast = (id: string) => {
@@ -196,11 +197,32 @@ export default function ExamPage() {
 
         const exam = data.exam;
         setDeadlineAt(exam.deadlineAt);
-        setTrackingId(exam.trackingId);
-        
+        // Reset and track exam state
         // Dynamic Rounds & Timer Settings Loading
         if (Array.isArray(exam.rounds)) {
           setRoundsList(exam.rounds);
+          const sRounds = [...exam.rounds].sort((a: Round, b: Round) => (a.order || 0) - (b.order || 0));
+          let activeIdx = 0;
+          if (data.team?.currentRoundId) {
+            const found = sRounds.findIndex((r) => r.id === data.team.currentRoundId);
+            if (found >= 0) activeIdx = found;
+          } else {
+            const completed = Array.isArray(exam.completedQuestionIds) ? exam.completedQuestionIds : [];
+            for (let i = 0; i < sRounds.length; i++) {
+              const r = sRounds[i];
+              const rQs = (exam.questions || []).filter(
+                (q: Question) => q.roundId === r.id || (!q.roundId && i === 0)
+              );
+              const rDone =
+                rQs.length > 0 &&
+                rQs.every((q: Question) => completed.includes(q.id));
+              if (!rDone) {
+                activeIdx = i;
+                break;
+              }
+            }
+          }
+          setCurrentRoundIndex(activeIdx);
         }
         if (Array.isArray(exam.completedQuestionIds)) {
           setCompletedQuestionIds(exam.completedQuestionIds);
@@ -233,14 +255,14 @@ export default function ExamPage() {
         // Source code is loaded directly from Firebase Firestore cloud draft
         if (exam.latestDraft?.sourceCode && exam.latestDraft.sourceCode.trim().length > 0) {
           setLanguage(exam.latestDraft.language || "cpp");
-          setSourceCode(exam.latestDraft.sourceCode);
+          setSourceCode(normalizeCodeNewlines(exam.latestDraft.sourceCode));
         } else {
           const activeQ = exam.activeQuestionId
             ? (exam.questions?.find((q: Question) => q.id === exam.activeQuestionId) || exam.question)
             : exam.question || exam.questions?.[0];
           const chosenLang = exam.latestDraft?.language || "cpp";
           setLanguage(chosenLang);
-          setSourceCode(getStarterTemplate(chosenLang, activeQ));
+          setSourceCode(normalizeCodeNewlines(getStarterTemplate(chosenLang, activeQ)));
         }
 
         if (exam.features) {
@@ -282,7 +304,7 @@ export default function ExamPage() {
           token: sessionToken,
           eventType,
         }),
-      }).catch(() => {});
+      }).catch(() => { });
     },
     [teamId, sessionToken]
   );
@@ -290,7 +312,6 @@ export default function ExamPage() {
   // Fullscreen gate hook managing two stages and browser security listeners
   const {
     stage,
-    isFullscreen,
     errorMessage: fullscreenError,
     showOverlay,
     enterFullscreen,
@@ -321,7 +342,7 @@ export default function ExamPage() {
             eventType: "tab_focus",
             durationAwaySeconds: awaySecs,
           }),
-        }).catch(() => {});
+        }).catch(() => { });
       }
     };
 
@@ -358,7 +379,7 @@ export default function ExamPage() {
           linesCount: lines,
           charCount: chars,
         }),
-      }).catch(() => {});
+      }).catch(() => { });
     },
     [teamId, sessionToken]
   );
@@ -435,10 +456,13 @@ public class Main {
   };
 
   const getStarterTemplate = useCallback((lang: "cpp" | "java", q: Question | null): string => {
+    let raw = "";
     if (q?.starterCode?.[lang] && q.starterCode[lang].trim().length > 0) {
-      return q.starterCode[lang];
+      raw = q.starterCode[lang];
+    } else {
+      raw = DEFAULT_STARTER_CODES[lang] || "";
     }
-    return DEFAULT_STARTER_CODES[lang] || "";
+    return normalizeCodeNewlines(raw);
   }, []);
 
   const handleCodeChange = (newCode: string) => {
@@ -449,7 +473,7 @@ public class Main {
   const handleLanguageChange = (newLang: "cpp" | "java") => {
     if (newLang !== language) {
       setLanguage(newLang);
-      const template = getStarterTemplate(newLang, question);
+      const template = normalizeCodeNewlines(getStarterTemplate(newLang, question));
       setSourceCode(template);
       triggerAutosave(template, newLang);
     }
@@ -499,17 +523,48 @@ public class Main {
 
   // 4. Toggle Focus Editor Mode
   const toggleFocusMode = () => {
-    setIsFocusMode((prev) => {
-      const next = !prev;
-      if (!next) {
-        // Returned to question view
-        setQuestionViews((v) => v + 1);
-      }
-      return next;
-    });
+    setIsFocusMode((prev) => !prev);
   };
 
-  // Select Mission & Lock Question
+  // Trigger Confirmation Modal before locking question
+  const handleInitiateMissionSelection = (selectedQ: Question) => {
+    setPendingQuestionToConfirm(selectedQ);
+    setShowQuestionConfirmModal(true);
+  };
+
+  // Advance to Next Round (triggers when Hermione popup button is clicked)
+  const handleAdvanceToNextRound = async () => {
+    const sorted =
+      roundsList.length > 0
+        ? [...roundsList].sort((a, b) => (a.order || 0) - (b.order || 0))
+        : [{ id: "round-1", name: "Round 1", order: 1, questionsTarget: 1, createdAt: 0, updatedAt: 0 }];
+
+    const nextIdx = currentRoundIndex + 1;
+    if (nextIdx >= sorted.length) {
+      router.push("/exam/completed");
+      return;
+    }
+
+    const nextRnd = sorted[nextIdx];
+    setCurrentRoundIndex(nextIdx);
+    setIsHarryDismissed(false); // Reset Harry so he dynamically introduces next round!
+
+    try {
+      await fetch("/api/exam/advance-round", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          teamId,
+          token: sessionToken,
+          roundId: nextRnd.id,
+        }),
+      });
+    } catch (e) {
+      console.error("Failed to advance round on server:", e);
+    }
+  };
+
+  // Select Mission & Lock Question (called after confirmation)
   const handleSelectMission = async (selectedQ: Question) => {
     setIsSelectingMission(true);
     try {
@@ -535,7 +590,7 @@ public class Main {
 
       const chosenLang = language || "cpp";
       const template = getStarterTemplate(chosenLang, selectedQ);
-      setSourceCode(template);
+      setSourceCode(normalizeCodeNewlines(template));
     } catch (e: any) {
       modalAlert("Network error selecting mission.", "Connection Error", "error");
     } finally {
@@ -580,6 +635,7 @@ public class Main {
     setCompletedQuestionIds((prev) => (prev.includes(currentQId) ? prev : [...prev, currentQId]));
     setActiveQuestionId(null);
     setActiveQuestionDeadlineAt(0);
+    setIsHarryDismissed(false);
     isQuestionExpiringRef.current = false;
 
     // Dismiss Auto-submission Loading Modal
@@ -628,6 +684,26 @@ public class Main {
       setShowSubmitModal(false);
       setIsSubmittingFinal(false);
 
+      // Record individual question solve timing and cumulative finish time into local teamData
+      if (data.questionId && data.questionSolveTimeFormatted) {
+        setTeamData((prev: any) => {
+          if (!prev) return prev;
+          const qSolveTimes = { ...(prev.questionSolveTimes || {}) };
+          qSolveTimes[data.questionId] = {
+            questionId: data.questionId,
+            questionTitle: question?.title || "Mission",
+            timeTakenFormatted: data.questionSolveTimeFormatted,
+            timeTakenSeconds: data.questionSolveTimeSeconds,
+          };
+          return {
+            ...prev,
+            questionSolveTimes: qSolveTimes,
+            totalFinishTimeFormatted: data.totalFinishTimeFormatted || prev.totalFinishTimeFormatted,
+            totalFinishTimeSeconds: data.totalFinishTimeSeconds || prev.totalFinishTimeSeconds,
+          };
+        });
+      }
+
       const currentQId = activeQuestionId;
       const updatedCompleted = completedQuestionIds.includes(currentQId)
         ? completedQuestionIds
@@ -635,6 +711,7 @@ public class Main {
       setCompletedQuestionIds(updatedCompleted);
       setActiveQuestionId(null);
       setActiveQuestionDeadlineAt(0);
+      setIsHarryDismissed(false);
 
       // Check if all questions across all rounds are finished
       const allDone = questionsList.length > 0 && questionsList.every((q) => updatedCompleted.includes(q.id));
@@ -744,7 +821,7 @@ public class Main {
             });
           }
         }
-      } catch (e) {}
+      } catch (e) { }
     };
 
     const interval = setInterval(checkEventLifecycle, 3500);
@@ -770,11 +847,6 @@ public class Main {
   }
 
   if (initError) {
-    const isVerificationError =
-      initError.toLowerCase().includes("biometric") ||
-      initError.toLowerCase().includes("verification") ||
-      initError.toLowerCase().includes("face");
-
     return (
       <div className="flex-1 flex items-center justify-center p-6 min-h-screen bg-[#06070a]">
         <div className="max-w-md w-full ww-card border border-[#c5a059]/40 rounded-2xl p-8 text-center space-y-5">
@@ -784,15 +856,6 @@ public class Main {
           <h2 className="font-cinzel text-xl font-bold text-white">Access Prohibited</h2>
           <p className="text-xs text-slate-300 leading-relaxed font-sans">{initError}</p>
           <div className="flex flex-col sm:flex-row items-center justify-center gap-3 pt-2">
-            {isVerificationError && (
-              <button
-                type="button"
-                onClick={() => router.push("/verify")}
-                className="btn-ww-primary !py-3 !px-6 text-xs font-cinzel tracking-wider rounded"
-              >
-                Complete Verification
-              </button>
-            )}
             <button
               type="button"
               onClick={() => router.push("/login")}
@@ -1021,135 +1084,299 @@ public class Main {
               </div>
             </div>
 
-            {/* Rounds List with Round-Locking Decrees */}
-            <div className="space-y-8 mt-6 max-w-5xl mx-auto w-full">
-              {(roundsList.length > 0
-                ? roundsList
-                : [
+            {/* Display ONLY Current Round Questions & Round Progression */}
+            {(() => {
+              const sortedRounds =
+                roundsList.length > 0
+                  ? [...roundsList].sort((a, b) => (a.order || 0) - (b.order || 0))
+                  : [
                     { id: "round-1", name: "Round 1", order: 1, questionsTarget: 1, createdAt: 0, updatedAt: 0 },
                     { id: "round-2", name: "Round 2", order: 2, questionsTarget: 1, createdAt: 0, updatedAt: 0 },
-                  ]
-              ).map((rnd, rIdx) => {
-                // Check if this round is locked by previous rounds
-                let isRoundLocked = false;
-                if (rIdx > 0 && timerSettings?.strictRoundLocking !== false) {
-                  const prevRnd = roundsList[rIdx - 1];
-                  if (prevRnd) {
-                    const prevQuestions = questionsList.filter(
-                      (q) => q.roundId === prevRnd.id || (!q.roundId && rIdx === 1)
-                    );
-                    if (
-                      prevQuestions.length > 0 &&
-                      !prevQuestions.every((q) => completedQuestionIds.includes(q.id))
-                    ) {
-                      isRoundLocked = true;
-                    }
-                  }
-                }
+                  ];
+              const safeRoundIndex = Math.min(Math.max(0, currentRoundIndex), sortedRounds.length - 1);
+              const currentRound = sortedRounds[safeRoundIndex] || sortedRounds[0];
+              const roundQuestions = questionsList.filter(
+                (q) => q.roundId === currentRound.id || (!q.roundId && currentRound.order === 1)
+              );
+              const completedInCurrentRound = roundQuestions.filter((q) =>
+                completedQuestionIds.includes(q.id)
+              );
+              const isCurrentRoundFinished =
+                roundQuestions.length > 0 &&
+                roundQuestions.every((q) => completedQuestionIds.includes(q.id));
+              const isLastRound = safeRoundIndex >= sortedRounds.length - 1;
 
-                const roundQuestions = questionsList.filter(
-                  (q) => q.roundId === rnd.id || (!q.roundId && rnd.order === 1)
-                );
+              const getOrdinal = (n: number) => {
+                const s = ["th", "st", "nd", "rd"];
+                const v = n % 100;
+                return n + (s[(v - 20) % 10] || s[v] || s[0]);
+              };
 
-                return (
-                  <div key={rnd.id} className="space-y-3.5">
-                    <div className="flex items-center justify-between border-b border-[#c5a059]/30 pb-2.5">
-                      <h2 className="text-2xl font-extrabold text-white font-cinzel tracking-wide flex items-center gap-2">
+              const harryMessage =
+                completedInCurrentRound.length > 0
+                  ? `${getOrdinal(completedInCurrentRound.length)} question complete! Choose next question.`
+                  : `${currentRound.name || `Round ${currentRound.order}`} Started - Select one question`;
+
+              return (
+                <div className="space-y-6 mt-6 max-w-5xl mx-auto w-full">
+                  {/* Round Header Bar with Progress Indicator */}
+                  <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 border-b border-[#c5a059]/30 pb-3">
+                    <div className="flex items-center gap-3">
+                      <div className="w-10 h-10 rounded-xl bg-[#c5a059]/20 border border-[#ffd700]/40 flex items-center justify-center text-[#ffd700] shadow-[0_0_15px_rgba(255,215,0,0.25)]">
                         <Layers className="w-5 h-5 text-[#ffd700]" />
-                        <span>{rnd.name || `Round ${rnd.order}`}</span>
-                      </h2>
-                      {isRoundLocked ? (
-                        <span className="flex items-center gap-1.5 text-xs text-amber-400/90 bg-amber-950/30 border border-amber-500/40 px-3.5 py-1 rounded-full font-cinzel font-bold">
-                          <Lock className="w-3.5 h-3.5" />
-                          <span>LOCKED • Complete Round {rnd.order - 1} to Unlock</span>
+                      </div>
+                      <div>
+                        <div className="flex items-center gap-2">
+                          <h2 className="text-2xl font-extrabold text-white font-cinzel tracking-wide">
+                            {currentRound.name || `Round ${currentRound.order}`}
+                          </h2>
+                          <span className="text-xs text-slate-400 font-mono">
+                            (Round {safeRoundIndex + 1} of {sortedRounds.length})
+                          </span>
+                        </div>
+                        <p className="text-xs text-slate-400 font-sans">
+                          {isCurrentRoundFinished
+                            ? "All missions in this round have been successfully completed!"
+                            : `Select a mission to begin. Complete all ${roundQuestions.length} missions to unlock the next round.`}
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-2">
+                      {isCurrentRoundFinished ? (
+                        <span className="flex items-center gap-1.5 text-xs text-emerald-300 bg-emerald-950/40 border border-emerald-500/50 px-4 py-1.5 rounded-full font-cinzel font-bold shadow-[0_0_15px_rgba(16,185,129,0.3)]">
+                          <CheckCircle2 className="w-4 h-4 text-emerald-400" />
+                          <span>ROUND COMPLETED</span>
                         </span>
                       ) : (
-                        <span className="flex items-center gap-1.5 text-xs text-[#ffd700] bg-[#c5a059]/20 border border-[#ffd700]/50 px-3.5 py-1 rounded-full font-cinzel font-bold shadow-[0_0_12px_rgba(255,215,0,0.25)]">
-                          <Unlock className="w-3.5 h-3.5" />
+                        <span className="flex items-center gap-1.5 text-xs text-[#ffd700] bg-[#c5a059]/20 border border-[#ffd700]/50 px-4 py-1.5 rounded-full font-cinzel font-bold shadow-[0_0_12px_rgba(255,215,0,0.25)]">
+                          <Unlock className="w-3.5 h-3.5 text-[#ffd700]" />
                           <span>ACTIVE ROUND</span>
                         </span>
                       )}
                     </div>
+                  </div>
 
-                    {roundQuestions.length === 0 ? (
-                      <div className="p-8 rounded-2xl bg-[#0c0e15] border border-[#c5a059]/30 text-center text-xs text-slate-400 font-cinzel">
-                        No missions assigned in this round yet.
-                      </div>
-                    ) : (
-                      <div className="space-y-3.5">
-                        {roundQuestions.map((q) => {
-                          const isDone = completedQuestionIds.includes(q.id);
-                          return (
-                            <div
-                              key={q.id}
-                              className={`p-5 rounded-2xl border transition-all duration-300 flex flex-col sm:flex-row sm:items-center justify-between gap-4 ${
-                                isDone
-                                  ? "bg-[#0a140e] border-emerald-500/40 opacity-90 shadow-md"
-                                  : isRoundLocked
-                                  ? "bg-[#080a10]/60 border-slate-800/80 opacity-50 cursor-not-allowed"
-                                  : "bg-[#0c0e15] border-[#c5a059]/40 hover:border-[#ffd700] hover:shadow-[0_0_25px_rgba(255,215,0,0.18)] transform hover:-translate-y-0.5"
+                  {/* Active Round Questions List */}
+                  {roundQuestions.length === 0 ? (
+                    <div className="p-8 rounded-2xl bg-[#0c0e15] border border-[#c5a059]/30 text-center text-xs text-slate-400 font-cinzel">
+                      No missions assigned in this round yet.
+                    </div>
+                  ) : (
+                    <div className="space-y-3.5">
+                      {roundQuestions.map((q) => {
+                        const isDone = completedQuestionIds.includes(q.id);
+                        return (
+                          <div
+                            key={q.id}
+                            className={`p-5 rounded-2xl border transition-all duration-300 flex flex-col sm:flex-row sm:items-center justify-between gap-4 ${isDone
+                                ? "bg-[#0a140e] border-emerald-500/40 opacity-90 shadow-md"
+                                : "bg-[#0c0e15] border-[#c5a059]/40 hover:border-[#ffd700] hover:shadow-[0_0_25px_rgba(255,215,0,0.18)] transform hover:-translate-y-0.5"
                               }`}
-                            >
-                              <div className="space-y-1.5">
-                                <div className="flex items-center gap-2.5">
-                                  <span className="text-white font-bold text-base font-cinzel tracking-wide">
-                                    {q.title}
-                                  </span>
-                                  <span
-                                    className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold font-cinzel ${
-                                      q.difficulty === "Easy"
-                                        ? "bg-emerald-500/15 text-emerald-400 border border-emerald-500/30"
-                                        : q.difficulty === "Medium"
+                          >
+                            <div className="space-y-1.5">
+                              <div className="flex items-center gap-2.5">
+                                <span className="text-white font-bold text-base font-cinzel tracking-wide">
+                                  {q.title}
+                                </span>
+                                <span
+                                  className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold font-cinzel ${q.difficulty === "Easy"
+                                      ? "bg-emerald-500/15 text-emerald-400 border border-emerald-500/30"
+                                      : q.difficulty === "Medium"
                                         ? "bg-amber-500/15 text-amber-300 border border-amber-500/30"
                                         : "bg-rose-500/15 text-rose-300 border border-rose-500/30"
                                     }`}
-                                  >
-                                    {q.difficulty}
-                                  </span>
-                                </div>
-                                <div className="flex items-center gap-4 text-xs text-slate-400 font-mono">
-                                  <span className="text-[#ffd700] font-bold">{q.points || 10} Points</span>
-                                  <span>•</span>
-                                  <span className="flex items-center gap-1.5 text-slate-300">
-                                    <Timer className="w-3.5 h-3.5 text-[#ffd700]" />
-                                    <span>{timerSettings?.perQuestionMinutes || 30} Minutes Target</span>
-                                  </span>
-                                </div>
+                                >
+                                  {q.difficulty}
+                                </span>
                               </div>
-
-                              <div className="shrink-0">
-                                {isDone ? (
-                                  <span className="px-4 py-2 rounded-lg bg-emerald-500/20 text-emerald-300 border border-emerald-500/60 font-cinzel font-bold text-xs flex items-center gap-1.5 shadow-[0_0_15px_rgba(16,185,129,0.2)]">
-                                    <CheckCircle2 className="w-4 h-4 text-emerald-400" />
-                                    <span>COMPLETED</span>
-                                  </span>
-                                ) : isRoundLocked ? (
-                                  <span className="px-4 py-2 rounded-lg bg-slate-900 border border-slate-700/80 text-slate-500 font-cinzel font-bold text-xs flex items-center gap-1.5">
-                                    <Lock className="w-3.5 h-3.5" />
-                                    <span>LOCKED</span>
-                                  </span>
-                                ) : (
-                                  <Button
-                                    type="button"
-                                    variant="cyan"
-                                    size="md"
-                                    disabled={isSelectingMission}
-                                    onClick={() => handleSelectMission(q)}
-                                    className="px-6 py-2.5 font-cinzel tracking-wider uppercase shadow-lg shadow-[#ffd700]/25 hover:brightness-110 active:scale-[0.98] transition-all"
-                                  >
-                                    START MISSION
-                                  </Button>
-                                )}
+                              <div className="flex items-center gap-4 text-xs text-slate-400 font-mono">
+                                <span className="text-[#ffd700] font-bold">{q.points || 10} Points</span>
+                                <span>•</span>
+                                <span className="flex items-center gap-1.5 text-slate-300">
+                                  <Timer className="w-3.5 h-3.5 text-[#ffd700]" />
+                                  <span>{timerSettings?.perQuestionMinutes || 30} Minutes Target</span>
+                                </span>
                               </div>
                             </div>
-                          );
-                        })}
+
+                            <div className="shrink-0">
+                              {isDone ? (
+                                <span className="px-4 py-2 rounded-lg bg-emerald-500/20 text-emerald-300 border border-emerald-500/60 font-cinzel font-bold text-xs flex items-center gap-1.5 shadow-[0_0_15px_rgba(16,185,129,0.2)]">
+                                  <CheckCircle2 className="w-4 h-4 text-emerald-400" />
+                                  <span>COMPLETED</span>
+                                </span>
+                              ) : (
+                                <Button
+                                  type="button"
+                                  variant="cyan"
+                                  size="md"
+                                  disabled={isSelectingMission}
+                                  onClick={() => handleInitiateMissionSelection(q)}
+                                  className="px-6 py-2.5 font-cinzel tracking-wider uppercase shadow-lg shadow-[#ffd700]/25 hover:brightness-110 active:scale-[0.98] transition-all"
+                                >
+                                  START MISSION
+                                </Button>
+                              )}
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+
+                  {/* Question Selection Lock Confirmation Modal (Styled in Second Image Style) */}
+                  {showQuestionConfirmModal && pendingQuestionToConfirm && (
+                    <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-4 select-none">
+                      <div className="flex flex-col items-center w-full max-w-lg space-y-0 relative animate-modal-pop">
+                        {/* 1. Speech Bubble on Top with Yellow Border */}
+                        <div className="relative w-full p-5 sm:p-6 rounded-2xl bg-[#0b101d]/98 backdrop-blur-xl border-2 border-[#ffd700] shadow-[0_0_40px_rgba(255,215,0,0.35)] text-left space-y-4">
+                          {/* Close Button */}
+                          <button
+                            onClick={() => {
+                              setShowQuestionConfirmModal(false);
+                              setPendingQuestionToConfirm(null);
+                            }}
+                            className="absolute top-3.5 right-3.5 p-1 rounded-full text-slate-400 hover:text-[#ffd700] hover:bg-white/10 transition-colors"
+                            aria-label="Dismiss Modal"
+                          >
+                            <X className="w-4 h-4" />
+                          </button>
+
+                          {/* Character Header Pill */}
+                          <div className="flex items-center gap-2 border-b border-[#ffd700]/25 pb-2.5">
+                            <Wand2 className="w-4 h-4 text-[#ffd700]" />
+                            <span className="font-cinzel font-bold text-xs sm:text-sm tracking-widest text-[#ffd700] uppercase">
+                              Harry Potter
+                            </span>
+                            <span className="text-[10px] font-mono text-slate-400 ml-auto uppercase bg-[#ffd700]/10 border border-[#ffd700]/30 px-2 py-0.5 rounded-full">
+                              Mission Lock Decree
+                            </span>
+                          </div>
+
+                          <div className="space-y-1">
+                            <h3 className="font-cinzel text-lg sm:text-xl font-bold text-white tracking-wide">
+                              Confirm Question Selection
+                            </h3>
+                            <p className="text-xs text-slate-300 font-sans">
+                              Review your chosen problem parameters before locking into this mission.
+                            </p>
+                          </div>
+
+                          {/* Selected Question Details */}
+                          <div className="p-3.5 rounded-xl bg-[#070913] border border-[#c5a059]/30 space-y-2">
+                            <div className="text-white font-cinzel font-bold text-base flex items-center gap-2">
+                              <Sparkles className="w-4 h-4 text-[#ffd700]" />
+                              <span>{pendingQuestionToConfirm.title}</span>
+                            </div>
+                            <div className="flex items-center gap-3 text-xs text-slate-300 font-mono">
+                              <span className="text-[#ffd700] font-bold">{pendingQuestionToConfirm.points || 10} Points</span>
+                              <span>•</span>
+                              <span className="text-slate-400">{pendingQuestionToConfirm.difficulty}</span>
+                              <span>•</span>
+                              <span className="flex items-center gap-1 text-slate-300">
+                                <Timer className="w-3.5 h-3.5 text-[#ffd700]" />
+                                <span>{timerSettings?.perQuestionMinutes || 30} Min Target</span>
+                              </span>
+                            </div>
+                          </div>
+
+                          {/* Strict Lock Warning Notice */}
+                          <div className="p-3 rounded-xl bg-amber-950/40 border border-amber-500/50 flex items-start gap-2.5">
+                            <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
+                            <div className="text-xs text-amber-200/90 leading-relaxed font-sans">
+                              <strong className="text-amber-300 font-cinzel block mb-0.5">Strict Examination Lock:</strong>
+                              Once confirmed, you <strong>cannot move to another question</strong> until you finish and submit this selected question!
+                            </div>
+                          </div>
+
+                          {/* Action Buttons */}
+                          <div className="flex items-center justify-end gap-3 pt-2 border-t border-[#c5a059]/20">
+                            <Button
+                              type="button"
+                              variant="outline"
+                              disabled={isSelectingMission}
+                              onClick={() => {
+                                setShowQuestionConfirmModal(false);
+                                setPendingQuestionToConfirm(null);
+                              }}
+                              className="border-slate-700 text-slate-300 hover:bg-slate-800 font-cinzel !py-2 !px-4 text-xs"
+                            >
+                              Cancel
+                            </Button>
+                            <Button
+                              type="button"
+                              variant="cyan"
+                              loading={isSelectingMission}
+                              onClick={() => {
+                                if (pendingQuestionToConfirm) {
+                                  handleSelectMission(pendingQuestionToConfirm);
+                                  setShowQuestionConfirmModal(false);
+                                  setPendingQuestionToConfirm(null);
+                                }
+                              }}
+                              className="font-cinzel tracking-wider uppercase shadow-[0_0_20px_rgba(255,215,0,0.3)] !bg-gradient-to-r !from-[#c5a059] !to-[#ffd700] !text-black font-bold !py-2 !px-5 text-xs"
+                            >
+                              Confirm &amp; Start Mission
+                            </Button>
+                          </div>
+                        </div>
+
+                        {/* 2. Downward Speech Bubble Triangular Notch pointing to Character */}
+                        <div className="relative flex justify-center -mt-[2px] z-10 pointer-events-none">
+                          <div className="w-0 h-0 border-l-[11px] border-l-transparent border-r-[11px] border-r-transparent border-t-[11px] border-t-[#ffd700]" />
+                        </div>
+
+                        {/* 3. Chibi Character in Center */}
+                        <div className="relative w-28 h-36 sm:w-32 sm:h-40 flex items-center justify-center my-1 pointer-events-none">
+                          <div className="absolute inset-0 rounded-full bg-[#ffd700]/25 blur-2xl animate-pulse" />
+                          <Image
+                            src="/hp-assets/harry-chibi.png"
+                            alt="Harry Potter"
+                            fill
+                            sizes="128px"
+                            className="object-contain drop-shadow-[0_10px_25px_rgba(0,0,0,0.95)]"
+                            priority
+                          />
+                        </div>
+
+                        {/* 4. Bottom Character Role Label */}
+                        <div className="text-center pointer-events-none">
+                          <span className="font-cinzel text-xs font-extrabold tracking-widest text-[#ffd700] uppercase drop-shadow-[0_2px_10px_rgba(255,215,0,0.6)]">
+                            Gryffindor Seeker
+                          </span>
+                        </div>
                       </div>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
+                    </div>
+                  )}
+
+                  {/* Interactive Dynamic Character Guides */}
+                  {/* Hermione (Girl Character) pops up when current round finishes */}
+                  {isCurrentRoundFinished && (
+                    <RoundCharacterGuide
+                      character="hermione"
+                      message={
+                        isLastRound
+                          ? `${currentRound.name || `Round ${currentRound.order}`} Complete! Outstanding brilliance! All tournament rounds have been completed!`
+                          : `${currentRound.name || `Round ${currentRound.order}`} Complete! Splendid performance. Ready to proceed to the next round?`
+                      }
+                      nextRoundButtonLabel={isLastRound ? "FINISH TOURNAMENT" : "GO TO NEXT ROUND"}
+                      onNextRoundClick={handleAdvanceToNextRound}
+                    />
+                  )}
+
+                  {/* Harry (Boy Character) pops up at round start & updates when a question finishes */}
+                  {!isCurrentRoundFinished && !isHarryDismissed && (
+                    <RoundCharacterGuide
+                      character="harry"
+                      message={harryMessage}
+                      autoHideAfterMs={7000}
+                      onHide={() => setIsHarryDismissed(true)}
+                    />
+                  )}
+                </div>
+              );
+            })()}
           </div>
         ) : (
           /* ========================================================
@@ -1204,6 +1431,25 @@ public class Main {
                   <span>LOCKED TO QUESTION</span>
                 </span>
 
+                {/* Solved Question Timings in Nav */}
+                {teamData?.questionSolveTimes && Object.keys(teamData.questionSolveTimes).length > 0 && (
+                  <div className="hidden lg:flex items-center gap-1.5 px-2.5 py-1 rounded bg-[#0c0e15] border border-[#c5a059]/40 text-xs">
+                    <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
+                    <span className="text-[10px] font-cinzel text-[#ffd700] font-bold">Solved:</span>
+                    <div className="flex items-center gap-1">
+                      {Object.values(teamData.questionSolveTimes as Record<string, any>).map((qt: any, i: number) => (
+                        <span
+                          key={qt.questionId || i}
+                          className="px-1.5 py-0.5 rounded bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 font-mono text-[10px] font-bold"
+                          title={`${qt.questionTitle || `Q${i + 1}`}: ${qt.timeTakenFormatted}`}
+                        >
+                          Q{i + 1}: {qt.timeTakenFormatted}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
                 {/* Focus Editor Mode / View Question Toggle Button */}
                 {features?.focusEditorMode !== false && (
                   <Button
@@ -1241,9 +1487,8 @@ public class Main {
                       ? "Final submissions are currently locked by administrators."
                       : "Submit Question Solution"
                   }
-                  className={`shadow-[#ffd700]/20 font-bold ${
-                    features?.finalSubmission === false ? "opacity-50 cursor-not-allowed" : ""
-                  }`}
+                  className={`shadow-[#ffd700]/20 font-bold ${features?.finalSubmission === false ? "opacity-50 cursor-not-allowed" : ""
+                    }`}
                 >
                   <Send className="w-3.5 h-3.5 mr-1.5" />
                   {features?.finalSubmission === false ? "Submissions Locked" : "Submit Solution"}
@@ -1251,386 +1496,429 @@ public class Main {
               </div>
             </div>
 
-      {/* Main Workspace (Split-Screen / Focus Mode) */}
-      <div className="flex-1 flex overflow-hidden relative">
-        {/* Left Panel: Question Workspace */}
-        <div
-          className={`relative h-full overflow-y-auto border-r border-[#c5a059]/30 transition-all duration-300 ${
-            isFocusMode ? "w-0 hidden" : "w-full md:w-[45%] lg:w-[42%]"
-          } bg-[#0c0e15]/95 text-slate-200 p-6 space-y-6 select-text`}
-        >
-          {/* Active Round Mission Indicator / Strict Question Lock Display */}
-          {(() => {
-            const currentRoundQuestions = questionsList.filter(
-              (q) => (question?.roundId ? q.roundId === question.roundId : true)
-            );
-            const currentRoundName =
-              roundsList.find((r) => r.id === question?.roundId)?.name || "Current Round";
-
-            if (timerSettings?.strictQuestionLocking || currentRoundQuestions.length <= 1) {
-              return (
-                <div className="flex items-center justify-between py-2 px-3 rounded-lg bg-[#0c0e15] border border-[#c5a059]/40 relative z-10 shadow-sm">
-                  <div className="flex items-center gap-2 overflow-hidden">
-                    <span className="px-2.5 py-0.5 rounded bg-[#ffd700]/15 text-[#ffd700] border border-[#ffd700]/40 font-cinzel text-xs font-bold shrink-0 flex items-center gap-1.5">
-                      <span className="w-1.5 h-1.5 rounded-full bg-[#ffd700] animate-ping" />
-                      {currentRoundName} Mission
-                    </span>
-                    <span className="text-xs font-cinzel text-slate-300 font-bold truncate">
-                      {question?.title}
-                    </span>
-                  </div>
-                  <div className="flex items-center gap-1 text-[10px] font-cinzel tracking-wider px-2 py-0.5 rounded bg-amber-500/15 text-amber-300 border border-amber-500/40 shrink-0">
-                    <Lock className="w-3 h-3 text-amber-400" />
-                    <span>LOCKED TO MISSION</span>
-                  </div>
-                </div>
-              );
-            }
-
-            return (
-              <div className="flex items-center gap-2 overflow-x-auto pb-2 relative z-10 border-b border-[#c5a059]/30">
-                {currentRoundQuestions.map((q, idx) => {
-                  const isActive = q.id === question?.id;
-                  return (
-                    <button
-                      key={q.id || idx}
-                      type="button"
-                      onClick={() => {
-                        setQuestion(q);
-                        setActiveQuestionId(q.id);
-                      }}
-                      className={`px-3 py-1.5 rounded-lg text-xs font-cinzel font-bold transition-all shrink-0 flex items-center gap-1.5 ${
-                        isActive
-                          ? "bg-[#ffd700] text-[#06070a] shadow-[0_0_12px_rgba(255,215,0,0.4)] ring-1 ring-[#ffd700]"
-                          : "bg-[#0c0e15] text-slate-300 border border-[#c5a059]/30 hover:border-[#ffd700]/50 hover:text-white"
-                      }`}
-                    >
-                      <span>Problem {idx + 1}</span>
-                      <span className="text-[10px] font-mono opacity-80 truncate max-w-[100px]">
-                        {q.title}
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
-            );
-          })()}
-
-          {/* Question Header */}
-          <div className="space-y-2 relative z-10">
-            <div className="flex items-center justify-between">
-              <span className="text-[11px] font-cinzel font-bold uppercase px-2.5 py-0.5 rounded bg-[#c5a059]/15 text-[#ffd700] border border-[#ffd700]/30">
-                {roundsList.find((r) => r.id === question?.roundId)?.name || "Competition"} Mission
-              </span>
-              <span className="text-xs font-semibold px-2 py-0.5 rounded bg-amber-500/15 text-amber-300 border border-amber-500/40 font-cinzel">
-                {question?.difficulty || "Championship Grade"}
-              </span>
-            </div>
-
-            <h1 className="text-xl font-cinzel font-bold text-[#ffd700] tracking-tight">
-              {question?.title}
-            </h1>
-
-            <div className="flex items-center gap-4 text-xs text-slate-400 pt-1 border-b border-[#c5a059]/20 pb-3">
-              <span>Time Limit: {question?.timeLimitSec || 2.0}s</span>
-              <span>•</span>
-              <span>Memory Limit: {question?.memoryLimitMb || 256}MB</span>
-            </div>
-          </div>
-
-          {/* Description */}
-          {features?.questionViewing === false ? (
-            <div className="p-4 rounded-xl bg-amber-950/40 border border-amber-500/40 text-amber-300 text-xs text-center font-cinzel space-y-1">
-              <Lock className="w-5 h-5 mx-auto text-amber-400" />
-              <div className="font-bold">PROBLEM STATEMENT HIDDEN</div>
-              <div className="text-[11px] text-amber-200/80">Question viewing is restricted by competition administrators.</div>
-            </div>
-          ) : (
-            <div className="space-y-2 relative z-10 text-xs sm:text-sm leading-relaxed text-slate-300 whitespace-pre-wrap font-sans">
-              <h3 className="font-cinzel text-xs uppercase font-bold text-[#e7ca7a] tracking-wider">
-                Problem Statement
-              </h3>
-              <p>{question?.description}</p>
-            </div>
-          )}
-
-          {/* Input & Output Format */}
-          <div className="space-y-4 relative z-10 text-xs sm:text-sm">
-            <div>
-              <h3 className="font-cinzel text-xs uppercase font-bold text-[#e7ca7a] tracking-wider mb-1">
-                Input Format
-              </h3>
-              <pre className="p-3 rounded-lg bg-[#06070a] border border-[#c5a059]/30 text-slate-200 font-mono text-xs whitespace-pre-wrap">
-                {question?.inputFormat}
-              </pre>
-            </div>
-
-            <div>
-              <h3 className="font-cinzel text-xs uppercase font-bold text-[#e7ca7a] tracking-wider mb-1">
-                Output Format
-              </h3>
-              <pre className="p-3 rounded-lg bg-[#06070a] border border-[#c5a059]/30 text-slate-200 font-mono text-xs whitespace-pre-wrap">
-                {question?.outputFormat}
-              </pre>
-            </div>
-          </div>
-
-          {/* Constraints */}
-          <div className="space-y-1.5 relative z-10 text-xs">
-            <h3 className="font-cinzel text-xs uppercase font-bold text-[#e7ca7a] tracking-wider mb-2">
-              Constraints
-            </h3>
-            <ul className="list-disc list-inside space-y-1 text-slate-300 font-mono">
-              {question?.constraints?.map((c, i) => (
-                <li key={i}>{c}</li>
-              ))}
-            </ul>
-          </div>
-
-          {/* Sample Test Cases */}
-          <div className="space-y-4 relative z-10">
-            <h3 className="font-cinzel text-xs uppercase font-bold text-[#e7ca7a] tracking-wider">
-              Sample Test Cases
-            </h3>
-
-            {question?.sampleTestCases?.map((tc, idx) => (
+            {/* Main Workspace (Split-Screen / Focus Mode) */}
+            <div className="flex-1 flex overflow-hidden relative">
+              {/* Left Panel: Question Workspace */}
               <div
-                key={tc.id || idx}
-                className="p-4 rounded-xl bg-[#06070a] border border-[#c5a059]/30 space-y-3 shadow-md"
+                className={`relative h-full overflow-y-auto border-r border-[#c5a059]/30 transition-all duration-300 ${isFocusMode ? "w-0 hidden" : "w-full md:w-[45%] lg:w-[42%]"
+                  } bg-[#0c0e15]/95 text-slate-200 p-6 space-y-6 select-text`}
               >
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-cinzel font-bold text-[#ffd700]">
-                    Sample Case {idx + 1}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => copyTestCase(tc.input, idx)}
-                    className="flex items-center gap-1 text-[11px] text-slate-400 hover:text-[#ffd700] transition-colors"
-                  >
-                    {copiedIndex === idx ? (
-                      <>
-                        <Check className="w-3 h-3 text-emerald-400" /> Copied
-                      </>
-                    ) : (
-                      <>
-                        <Copy className="w-3 h-3" /> Copy Stdin
-                      </>
-                    )}
-                  </button>
+                {/* Active Round Mission Indicator / Strict Question Lock Display */}
+                {(() => {
+                  const currentRoundQuestions = questionsList.filter(
+                    (q) => (question?.roundId ? q.roundId === question.roundId : true)
+                  );
+                  const currentRoundName =
+                    roundsList.find((r) => r.id === question?.roundId)?.name || "Current Round";
+
+                  if (timerSettings?.strictQuestionLocking || currentRoundQuestions.length <= 1) {
+                    return (
+                      <div className="flex items-center justify-between py-2 px-3 rounded-lg bg-[#0c0e15] border border-[#c5a059]/40 relative z-10 shadow-sm">
+                        <div className="flex items-center gap-2 overflow-hidden">
+                          <span className="px-2.5 py-0.5 rounded bg-[#ffd700]/15 text-[#ffd700] border border-[#ffd700]/40 font-cinzel text-xs font-bold shrink-0 flex items-center gap-1.5">
+                            <span className="w-1.5 h-1.5 rounded-full bg-[#ffd700] animate-ping" />
+                            {currentRoundName} Mission
+                          </span>
+                          <span className="text-xs font-cinzel text-slate-300 font-bold truncate">
+                            {question?.title}
+                          </span>
+                        </div>
+                        <div className="flex items-center gap-1 text-[10px] font-cinzel tracking-wider px-2 py-0.5 rounded bg-amber-500/15 text-amber-300 border border-amber-500/40 shrink-0">
+                          <Lock className="w-3 h-3 text-amber-400" />
+                          <span>LOCKED TO MISSION</span>
+                        </div>
+                      </div>
+                    );
+                  }
+
+                  return (
+                    <div className="flex items-center gap-2 overflow-x-auto pb-2 relative z-10 border-b border-[#c5a059]/30">
+                      {currentRoundQuestions.map((q, idx) => {
+                        const isActive = q.id === question?.id;
+                        return (
+                          <button
+                            key={q.id || idx}
+                            type="button"
+                            onClick={() => {
+                              setQuestion(q);
+                              setActiveQuestionId(q.id);
+                            }}
+                            className={`px-3 py-1.5 rounded-lg text-xs font-cinzel font-bold transition-all shrink-0 flex items-center gap-1.5 ${isActive
+                                ? "bg-[#ffd700] text-[#06070a] shadow-[0_0_12px_rgba(255,215,0,0.4)] ring-1 ring-[#ffd700]"
+                                : "bg-[#0c0e15] text-slate-300 border border-[#c5a059]/30 hover:border-[#ffd700]/50 hover:text-white"
+                              }`}
+                          >
+                            <span>Problem {idx + 1}</span>
+                            <span className="text-[10px] font-mono opacity-80 truncate max-w-[100px]">
+                              {q.title}
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  );
+                })()}
+
+                {/* Question Header */}
+                <div className="space-y-2 relative z-10">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[11px] font-cinzel font-bold uppercase px-2.5 py-0.5 rounded bg-[#c5a059]/15 text-[#ffd700] border border-[#ffd700]/30">
+                      {roundsList.find((r) => r.id === question?.roundId)?.name || "Competition"} Mission
+                    </span>
+                    <span className="text-xs font-semibold px-2 py-0.5 rounded bg-amber-500/15 text-amber-300 border border-amber-500/40 font-cinzel">
+                      {question?.difficulty || "Championship Grade"}
+                    </span>
+                  </div>
+
+                  <h1 className="text-xl font-cinzel font-bold text-[#ffd700] tracking-tight">
+                    {question?.title}
+                  </h1>
+
+                  <div className="flex items-center gap-4 text-xs text-slate-400 pt-1 border-b border-[#c5a059]/20 pb-3">
+                    <span>Time Limit: {question?.timeLimitSec || 2.0}s</span>
+                    <span>•</span>
+                    <span>Memory Limit: {question?.memoryLimitMb || 256}MB</span>
+                  </div>
                 </div>
 
-                <div>
-                  <span className="text-[11px] text-[#e7ca7a] font-cinzel font-bold block mb-1">Input:</span>
-                  <pre className="p-2 rounded bg-[#0c0e15] border border-[#c5a059]/20 font-mono text-xs text-slate-200 whitespace-pre-wrap">
-                    {tc.input}
-                  </pre>
-                </div>
-
-                <div>
-                  <span className="text-[11px] text-[#e7ca7a] font-cinzel font-bold block mb-1">Expected Output:</span>
-                  <pre className="p-2 rounded bg-[#0c0e15] border border-[#c5a059]/20 font-mono text-xs text-emerald-400 whitespace-pre-wrap">
-                    {tc.expectedOutput}
-                  </pre>
-                </div>
-
-                {tc.explanation && (
-                  <div className="text-xs text-slate-400 pt-1 border-t border-[#c5a059]/20 font-sans">
-                    <strong className="text-[#ffd700] font-cinzel">Explanation: </strong>
-                    {tc.explanation}
+                {/* Description */}
+                {features?.questionViewing === false ? (
+                  <div className="p-4 rounded-xl bg-amber-950/40 border border-amber-500/40 text-amber-300 text-xs text-center font-cinzel space-y-1">
+                    <Lock className="w-5 h-5 mx-auto text-amber-400" />
+                    <div className="font-bold">PROBLEM STATEMENT HIDDEN</div>
+                    <div className="text-[11px] text-amber-200/80">Question viewing is restricted by competition administrators.</div>
+                  </div>
+                ) : (
+                  <div className="space-y-2 relative z-10 text-xs sm:text-sm leading-relaxed text-slate-300 whitespace-pre-wrap font-sans">
+                    <h3 className="font-cinzel text-xs uppercase font-bold text-[#e7ca7a] tracking-wider">
+                      Problem Statement
+                    </h3>
+                    <p>{question?.description}</p>
                   </div>
                 )}
+
+                {/* Input & Output Format */}
+                <div className="space-y-4 relative z-10 text-xs sm:text-sm">
+                  <div>
+                    <h3 className="font-cinzel text-xs uppercase font-bold text-[#e7ca7a] tracking-wider mb-1">
+                      Input Format
+                    </h3>
+                    <pre className="p-3 rounded-lg bg-[#06070a] border border-[#c5a059]/30 text-slate-200 font-mono text-xs whitespace-pre-wrap">
+                      {question?.inputFormat}
+                    </pre>
+                  </div>
+
+                  <div>
+                    <h3 className="font-cinzel text-xs uppercase font-bold text-[#e7ca7a] tracking-wider mb-1">
+                      Output Format
+                    </h3>
+                    <pre className="p-3 rounded-lg bg-[#06070a] border border-[#c5a059]/30 text-slate-200 font-mono text-xs whitespace-pre-wrap">
+                      {question?.outputFormat}
+                    </pre>
+                  </div>
+                </div>
+
+                {/* Constraints */}
+                <div className="space-y-1.5 relative z-10 text-xs">
+                  <h3 className="font-cinzel text-xs uppercase font-bold text-[#e7ca7a] tracking-wider mb-2">
+                    Constraints
+                  </h3>
+                  <ul className="list-disc list-inside space-y-1 text-slate-300 font-mono">
+                    {question?.constraints?.map((c, i) => (
+                      <li key={i}>{c}</li>
+                    ))}
+                  </ul>
+                </div>
+
+                {/* Sample Test Cases */}
+                <div className="space-y-4 relative z-10">
+                  <h3 className="font-cinzel text-xs uppercase font-bold text-[#e7ca7a] tracking-wider">
+                    Sample Test Cases
+                  </h3>
+
+                  {question?.sampleTestCases?.map((tc, idx) => (
+                    <div
+                      key={tc.id || idx}
+                      className="p-4 rounded-xl bg-[#06070a] border border-[#c5a059]/30 space-y-3 shadow-md"
+                    >
+                      <div className="flex items-center justify-between">
+                        <span className="text-xs font-cinzel font-bold text-[#ffd700]">
+                          Sample Case {idx + 1}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => copyTestCase(tc.input, idx)}
+                          className="flex items-center gap-1 text-[11px] text-slate-400 hover:text-[#ffd700] transition-colors"
+                        >
+                          {copiedIndex === idx ? (
+                            <>
+                              <Check className="w-3 h-3 text-emerald-400" /> Copied
+                            </>
+                          ) : (
+                            <>
+                              <Copy className="w-3 h-3" /> Copy Stdin
+                            </>
+                          )}
+                        </button>
+                      </div>
+
+                      <div>
+                        <span className="text-[11px] text-[#e7ca7a] font-cinzel font-bold block mb-1">Input:</span>
+                        <pre className="p-2 rounded bg-[#0c0e15] border border-[#c5a059]/20 font-mono text-xs text-slate-200 whitespace-pre-wrap">
+                          {tc.input}
+                        </pre>
+                      </div>
+
+                      <div>
+                        <span className="text-[11px] text-[#e7ca7a] font-cinzel font-bold block mb-1">Expected Output:</span>
+                        <pre className="p-2 rounded bg-[#0c0e15] border border-[#c5a059]/20 font-mono text-xs text-emerald-400 whitespace-pre-wrap">
+                          {tc.expectedOutput}
+                        </pre>
+                      </div>
+
+                      {tc.explanation && (
+                        <div className="text-xs text-slate-400 pt-1 border-t border-[#c5a059]/20 font-sans">
+                          <strong className="text-[#ffd700] font-cinzel">Explanation: </strong>
+                          {tc.explanation}
+                        </div>
+                      )}
+                    </div>
+                  ))}
+                </div>
               </div>
-            ))}
-          </div>
-        </div>
 
-        {/* Right Panel: Code Editor & Console */}
-        <div
-          className={`flex flex-col h-full ${
-            isFocusMode ? "w-full" : "w-full md:w-[55%] lg:w-[58%]"
-          } transition-all duration-300`}
-        >
-          {/* Top Half: Monaco Editor */}
-          <div className="flex-1 h-[62%] w-full min-h-[300px]">
-            <MonacoEditor
-              language={language}
-              onLanguageChange={handleLanguageChange}
-              sourceCode={sourceCode}
-              onChange={handleCodeChange}
-              autosaveStatus={autosaveStatus}
-              onPasteCode={handlePasteCode}
-              defaultTemplate={getStarterTemplate(language, question)}
-              cppDisabled={features?.cppCompiler === false}
-              javaDisabled={features?.javaCompiler === false}
-            />
-          </div>
+              {/* Right Panel: Code Editor & Console */}
+              <div
+                className={`flex flex-col h-full ${isFocusMode ? "w-full" : "w-full md:w-[55%] lg:w-[58%]"
+                  } transition-all duration-300`}
+              >
+                {/* Top Half: Monaco Editor */}
+                <div className="flex-1 h-[62%] w-full min-h-[300px]">
+                  <MonacoEditor
+                    language={language}
+                    onLanguageChange={handleLanguageChange}
+                    sourceCode={sourceCode}
+                    onChange={handleCodeChange}
+                    autosaveStatus={autosaveStatus}
+                    onPasteCode={handlePasteCode}
+                    defaultTemplate={getStarterTemplate(language, question)}
+                    cppDisabled={features?.cppCompiler === false}
+                    javaDisabled={features?.javaCompiler === false}
+                  />
+                </div>
 
-          {/* Bottom Half: Console & Execution Output */}
-          <div className="h-[38%] w-full min-h-[220px]">
-            <ConsolePanel
-              onRun={handleRunCode}
-              isRunning={isRunning}
-              result={consoleResult}
-              onClear={() => setConsoleResult(null)}
-              disabled={
-                features?.customRun === false ||
-                (language === "cpp" && features?.cppCompiler === false) ||
-                (language === "java" && features?.javaCompiler === false)
-              }
-              disabledReason={
-                (language === "cpp" && features?.cppCompiler === false) ||
-                (language === "java" && features?.javaCompiler === false)
-                  ? `${language.toUpperCase()} compiler is disabled by administrator`
-                  : "Custom run execution is disabled by event administrator"
-              }
-            />
-          </div>
-        </div>
-      </div>
-
-      {/* FINAL SUBMIT CONFIRMATION MODAL */}
-      {showSubmitModal && (
-        <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-4">
-          <div className="max-w-md w-full ww-card p-6 shadow-2xl space-y-5 animate-in fade-in zoom-in-95 duration-150">
-            <div className="text-center space-y-2">
-              <div className="w-12 h-12 rounded-full bg-[#c5a059]/15 border border-[#ffd700]/40 text-[#ffd700] flex items-center justify-center mx-auto shadow-[0_0_15px_rgba(255,215,0,0.3)]">
-                <Crown className="w-6 h-6" />
+                {/* Bottom Half: Console & Execution Output */}
+                <div className="h-[38%] w-full min-h-[220px]">
+                  <ConsolePanel
+                    onRun={handleRunCode}
+                    isRunning={isRunning}
+                    result={consoleResult}
+                    onClear={() => setConsoleResult(null)}
+                    disabled={
+                      features?.customRun === false ||
+                      (language === "cpp" && features?.cppCompiler === false) ||
+                      (language === "java" && features?.javaCompiler === false)
+                    }
+                    disabledReason={
+                      (language === "cpp" && features?.cppCompiler === false) ||
+                        (language === "java" && features?.javaCompiler === false)
+                        ? `${language.toUpperCase()} compiler is disabled by administrator`
+                        : "Custom run execution is disabled by event administrator"
+                    }
+                  />
+                </div>
               </div>
-              <h3 className="font-cinzel text-lg font-bold text-[#ffd700]">Final Solution Submission</h3>
-              <p className="text-xs text-slate-300 leading-relaxed font-sans">
-                Only the registered Team Leader can submit the final solution for <strong>{teamId}</strong>. Once submitted, further edits are locked.
-              </p>
             </div>
 
-            {submitError && (
-              <div className="p-3 rounded-lg bg-rose-950/70 border border-rose-800 text-rose-300 text-xs flex items-center gap-2">
-                <AlertTriangle className="w-4 h-4 shrink-0 text-rose-400" />
-                <span>{submitError}</span>
+            {/* FINAL SUBMIT CONFIRMATION MODAL (Styled in Second Image Style) */}
+            {showSubmitModal && (
+              <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-4 select-none">
+                <div className="flex flex-col items-center w-full max-w-lg space-y-0 relative animate-modal-pop">
+                  {/* 1. Speech Bubble on Top with Yellow Border */}
+                  <div className="relative w-full p-5 sm:p-6 rounded-2xl bg-[#0b101d]/98 backdrop-blur-xl border-2 border-[#ffd700] shadow-[0_0_40px_rgba(255,215,0,0.35)] text-left space-y-4">
+                    {/* Close Button */}
+                    <button
+                      onClick={() => setShowSubmitModal(false)}
+                      className="absolute top-3.5 right-3.5 p-1 rounded-full text-slate-400 hover:text-[#ffd700] hover:bg-white/10 transition-colors"
+                      aria-label="Dismiss Modal"
+                    >
+                      <X className="w-4 h-4" />
+                    </button>
+
+                    {/* Character Header Pill */}
+                    <div className="flex items-center gap-2 border-b border-[#ffd700]/25 pb-2.5">
+                      <Wand2 className="w-4 h-4 text-[#ffd700]" />
+                      <span className="font-cinzel font-bold text-xs sm:text-sm tracking-widest text-[#ffd700] uppercase">
+                        Harry Potter
+                      </span>
+                      <span className="text-[10px] font-mono text-slate-400 ml-auto uppercase bg-[#ffd700]/10 border border-[#ffd700]/30 px-2 py-0.5 rounded-full">
+                        Submission Decree
+                      </span>
+                    </div>
+
+                    <div className="space-y-1">
+                      <h3 className="font-cinzel text-lg sm:text-xl font-bold text-white tracking-wide">
+                        Final Solution Submission
+                      </h3>
+                      <p className="text-xs text-slate-300 font-sans">
+                        Only the registered Team Leader can submit the final solution for <strong>{teamId}</strong>. Once submitted, further edits are locked.
+                      </p>
+                    </div>
+
+                    {submitError && (
+                      <div className="p-3 rounded-lg bg-rose-950/70 border border-rose-800 text-rose-300 text-xs flex items-center gap-2">
+                        <AlertTriangle className="w-4 h-4 shrink-0 text-rose-400" />
+                        <span>{submitError}</span>
+                      </div>
+                    )}
+
+                    <div className="p-3.5 rounded-xl bg-[#0c0e15] border border-[#c5a059]/30 space-y-2 text-xs">
+                      <div className="flex justify-between text-slate-300">
+                        <span className="font-cinzel text-[#e7ca7a]">Selected Language:</span>
+                        <span className="font-mono text-[#ffd700] font-bold uppercase">{language}</span>
+                      </div>
+                      <div className="flex justify-between text-slate-300">
+                        <span className="font-cinzel text-[#e7ca7a]">Source Code Length:</span>
+                        <span className="font-mono text-white">{sourceCode.length} bytes</span>
+                      </div>
+                      <div className="flex justify-between text-slate-300">
+                        <span className="font-cinzel text-[#e7ca7a]">Evaluation Suite:</span>
+                        <span className="text-emerald-400 font-semibold">Hidden Test Suite</span>
+                      </div>
+                    </div>
+
+                    {/* Action Buttons */}
+                    <div className="flex items-center justify-end gap-3 pt-2 border-t border-[#c5a059]/20">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        disabled={isSubmittingFinal}
+                        onClick={() => setShowSubmitModal(false)}
+                        className="border-slate-700 text-slate-300 hover:bg-slate-800 font-cinzel !py-2 !px-4 text-xs"
+                      >
+                        Continue Coding
+                      </Button>
+
+                      <Button
+                        type="button"
+                        variant="cyan"
+                        loading={isSubmittingFinal}
+                        onClick={handleFinalSubmit}
+                        className="font-cinzel tracking-wider uppercase shadow-[0_0_20px_rgba(255,215,0,0.3)] !bg-gradient-to-r !from-[#c5a059] !to-[#ffd700] !text-black font-bold !py-2 !px-5 text-xs"
+                      >
+                        Confirm &amp; Submit Solution
+                      </Button>
+                    </div>
+                  </div>
+
+                  {/* 2. Downward Speech Bubble Triangular Notch pointing to Character */}
+                  <div className="relative flex justify-center -mt-[2px] z-10 pointer-events-none">
+                    <div className="w-0 h-0 border-l-[11px] border-l-transparent border-r-[11px] border-r-transparent border-t-[11px] border-t-[#ffd700]" />
+                  </div>
+
+                  {/* 3. Chibi Character in Center */}
+                  <div className="relative w-28 h-36 sm:w-32 sm:h-40 flex items-center justify-center my-1 pointer-events-none">
+                    <div className="absolute inset-0 rounded-full bg-[#ffd700]/25 blur-2xl animate-pulse" />
+                    <Image
+                      src="/hp-assets/harry-chibi.png"
+                      alt="Harry Potter"
+                      fill
+                      sizes="128px"
+                      className="object-contain drop-shadow-[0_10px_25px_rgba(0,0,0,0.95)]"
+                      priority
+                    />
+                  </div>
+
+                  {/* 4. Bottom Character Role Label */}
+                  <div className="text-center pointer-events-none">
+                    <span className="font-cinzel text-xs font-extrabold tracking-widest text-[#ffd700] uppercase drop-shadow-[0_2px_10px_rgba(255,215,0,0.6)]">
+                      Gryffindor Seeker
+                    </span>
+                  </div>
+                </div>
               </div>
             )}
 
-            <div className="p-4 rounded-xl bg-[#0c0e15] border border-[#c5a059]/30 space-y-2 text-xs">
-              <div className="flex justify-between text-slate-300">
-                <span className="font-cinzel text-[#e7ca7a]">Selected Language:</span>
-                <span className="font-mono text-[#ffd700] font-bold uppercase">{language}</span>
-              </div>
-              <div className="flex justify-between text-slate-300">
-                <span className="font-cinzel text-[#e7ca7a]">Source Code Length:</span>
-                <span className="font-mono text-white">{sourceCode.length} bytes</span>
-              </div>
-              <div className="flex justify-between text-slate-300">
-                <span className="font-cinzel text-[#e7ca7a]">Evaluation Suite:</span>
-                <span className="text-emerald-400 font-semibold">Hidden Test Suite</span>
-              </div>
-            </div>
+            {/* Real-Time Floating Proctor Toast Notifications */}
+            {activeToasts.length > 0 && (
+              <div className="fixed top-16 right-6 z-[9999] flex flex-col gap-3 max-w-md w-full pointer-events-none">
+                {activeToasts.map((toast) => {
+                  const isCritical = toast.priority === "critical";
+                  const isHigh = toast.priority === "high";
 
-            <div className="flex items-center justify-end gap-3 pt-2">
-              <Button
-                type="button"
-                variant="outline"
-                disabled={isSubmittingFinal}
-                onClick={() => setShowSubmitModal(false)}
-              >
-                Continue Coding
-              </Button>
-
-              <Button
-                type="button"
-                variant="cyan"
-                loading={isSubmittingFinal}
-                onClick={handleFinalSubmit}
-                className="shadow-[#ffd700]/25"
-              >
-                Confirm &amp; Submit Solution
-              </Button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Real-Time Floating Proctor Toast Notifications */}
-      {activeToasts.length > 0 && (
-        <div className="fixed top-16 right-6 z-[9999] flex flex-col gap-3 max-w-md w-full pointer-events-none">
-          {activeToasts.map((toast) => {
-            const isCritical = toast.priority === "critical";
-            const isHigh = toast.priority === "high";
-
-            return (
-              <div
-                key={toast.id}
-                className={`pointer-events-auto p-4 rounded-2xl bg-[#0c0e15]/95 backdrop-blur-xl border-2 transition-all transform animate-in fade-in slide-in-from-top-4 duration-300 ${
-                  isCritical
-                    ? "border-rose-500 shadow-[0_0_30px_rgba(244,63,94,0.45)]"
-                    : isHigh
-                    ? "border-[#ffd700] shadow-[0_0_25px_rgba(255,215,0,0.3)]"
-                    : "border-[#c5a059]/60 shadow-[0_0_15px_rgba(197,160,89,0.2)]"
-                }`}
-              >
-                {/* Toast Header */}
-                <div className="flex items-start justify-between gap-3 mb-2">
-                  <div className="flex items-center gap-2">
+                  return (
                     <div
-                      className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${
-                        isCritical
-                          ? "bg-rose-500/20 text-rose-400 border border-rose-500/50 animate-pulse"
-                          : "bg-[#c5a059]/20 text-[#ffd700] border border-[#c5a059]/50"
-                      }`}
-                    >
-                      <Bell className="w-4 h-4" />
-                    </div>
-                    <div>
-                      <span
-                        className={`text-[9px] font-mono font-bold uppercase px-1.5 py-0.5 rounded ${
-                          isCritical
-                            ? "bg-rose-500/20 text-rose-300 border border-rose-500/40"
-                            : isHigh
-                            ? "bg-amber-500/20 text-amber-300 border border-amber-500/40"
-                            : "bg-[#c5a059]/20 text-[#ffd700] border border-[#c5a059]/40"
+                      key={toast.id}
+                      className={`pointer-events-auto p-4 rounded-2xl bg-[#0c0e15]/95 backdrop-blur-xl border-2 transition-all transform animate-in fade-in slide-in-from-top-4 duration-300 ${isCritical
+                          ? "border-rose-500 shadow-[0_0_30px_rgba(244,63,94,0.45)]"
+                          : isHigh
+                            ? "border-[#ffd700] shadow-[0_0_25px_rgba(255,215,0,0.3)]"
+                            : "border-[#c5a059]/60 shadow-[0_0_15px_rgba(197,160,89,0.2)]"
                         }`}
-                      >
-                        {toast.priority.toUpperCase()} PROCTOR NOTICE
-                      </span>
+                    >
+                      {/* Toast Header */}
+                      <div className="flex items-start justify-between gap-3 mb-2">
+                        <div className="flex items-center gap-2">
+                          <div
+                            className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${isCritical
+                                ? "bg-rose-500/20 text-rose-400 border border-rose-500/50 animate-pulse"
+                                : "bg-[#c5a059]/20 text-[#ffd700] border border-[#c5a059]/50"
+                              }`}
+                          >
+                            <Bell className="w-4 h-4" />
+                          </div>
+                          <div>
+                            <span
+                              className={`text-[9px] font-mono font-bold uppercase px-1.5 py-0.5 rounded ${isCritical
+                                  ? "bg-rose-500/20 text-rose-300 border border-rose-500/40"
+                                  : isHigh
+                                    ? "bg-amber-500/20 text-amber-300 border border-amber-500/40"
+                                    : "bg-[#c5a059]/20 text-[#ffd700] border border-[#c5a059]/40"
+                                }`}
+                            >
+                              {toast.priority.toUpperCase()} PROCTOR NOTICE
+                            </span>
+                          </div>
+                        </div>
+
+                        <button
+                          type="button"
+                          onClick={() => dismissToast(toast.id)}
+                          className="text-slate-400 hover:text-white p-1 rounded transition-colors"
+                          title="Dismiss alert"
+                        >
+                          <X className="w-4 h-4" />
+                        </button>
+                      </div>
+
+                      {/* Toast Title */}
+                      <div className="font-cinzel font-bold text-white text-xs mb-1">
+                        {toast.title}
+                      </div>
+
+                      {/* Toast Body */}
+                      <div className="text-[11px] text-slate-200 font-sans leading-relaxed mb-3">
+                        {toast.message}
+                      </div>
+
+                      {/* Toast Footer Action */}
+                      <div className="flex items-center justify-between pt-2 border-t border-white/10">
+                        <span className="text-[9px] text-slate-400 font-mono">
+                          {new Date(toast.createdAt).toLocaleTimeString()}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => dismissToast(toast.id)}
+                          className="px-3 py-1 rounded-lg bg-[#c5a059] hover:bg-[#ffd700] text-black font-bold text-[10px] transition-all flex items-center gap-1 shadow-md"
+                        >
+                          <CheckCircle2 className="w-3 h-3" /> Acknowledge
+                        </button>
+                      </div>
                     </div>
-                  </div>
-
-                  <button
-                    type="button"
-                    onClick={() => dismissToast(toast.id)}
-                    className="text-slate-400 hover:text-white p-1 rounded transition-colors"
-                    title="Dismiss alert"
-                  >
-                    <X className="w-4 h-4" />
-                  </button>
-                </div>
-
-                {/* Toast Title */}
-                <div className="font-cinzel font-bold text-white text-xs mb-1">
-                  {toast.title}
-                </div>
-
-                {/* Toast Body */}
-                <div className="text-[11px] text-slate-200 font-sans leading-relaxed mb-3">
-                  {toast.message}
-                </div>
-
-                {/* Toast Footer Action */}
-                <div className="flex items-center justify-between pt-2 border-t border-white/10">
-                  <span className="text-[9px] text-slate-400 font-mono">
-                    {new Date(toast.createdAt).toLocaleTimeString()}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => dismissToast(toast.id)}
-                    className="px-3 py-1 rounded-lg bg-[#c5a059] hover:bg-[#ffd700] text-black font-bold text-[10px] transition-all flex items-center gap-1 shadow-md"
-                  >
-                    <CheckCircle2 className="w-3 h-3" /> Acknowledge
-                  </button>
-                </div>
+                  );
+                })}
               </div>
-            );
-          })}
-        </div>
-      )}
+            )}
           </>
         )}
       </div>

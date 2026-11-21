@@ -11,6 +11,7 @@ import {
   Loader2,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { modalAlert } from "@/components/ui/modal-popup";
 import { SecurityConfig } from "@/types";
 
 export default function SecuritySettingsPage() {
@@ -46,8 +47,8 @@ export default function SecuritySettingsPage() {
         setSaveSuccess(true);
         setTimeout(() => setSaveSuccess(false), 3000);
       }
-    } catch (e) {
-      alert("Failed to save security settings.");
+    } catch (e: any) {
+      modalAlert(e.message || "Failed to save security settings.", "Save Error", "error");
     }
   };
 

@@ -27,6 +27,7 @@ import {
   addDoc,
   deleteDoc,
 } from "firebase/firestore";
+import { DEFAULT_ROUNDS, DEFAULT_QUESTIONS } from "./default-questions";
 
 // Helper to remove undefined fields which Firestore rejects
 function cleanForFirestore<T>(data: T): any {
@@ -124,8 +125,7 @@ const defaultMasterConfig: MasterEventConfig = {
     { id: "m-home", label: "Home", href: "/", enabled: true, order: 1 },
     { id: "m-reg", label: "Register Team", href: "/register", enabled: true, order: 2 },
     { id: "m-login", label: "Team Login", href: "/login", enabled: true, order: 3 },
-    { id: "m-verify", label: "Verification", href: "/verify", enabled: false, order: 4 },
-    { id: "m-admin", label: "Admin Portal", href: "/admin/dashboard", enabled: false, order: 5 },
+    { id: "m-admin", label: "Admin Portal", href: "/admin/dashboard", enabled: false, order: 4 },
   ],
   features: {
     registration: true,
@@ -227,8 +227,8 @@ const defaultMasterConfig: MasterEventConfig = {
         enforced: true,
       },
       {
-        title: "Webcam Face Verification",
-        desc: "Dual biometric verification against registered student college ID cards.",
+        title: "Secure Team Authentication",
+        desc: "Single-device session lock with collegiate credential validation.",
         enforced: true,
       },
       {
@@ -251,7 +251,7 @@ const defaultMasterConfig: MasterEventConfig = {
     rulesList: [
       "Every team must consist of exactly two (2) currently enrolled college students.",
       "Only ONE shared PC or laptop is permitted per team throughout the 2-hour competition.",
-      "All two registered members must complete individual face identity verification before exam entry.",
+      "All registered team members collaborate exclusively using the designated workstation.",
       "Only the registered Team Leader account can perform the final exam submission.",
       "All teams receive one common algorithmic problem of championship caliber.",
       "Server-authoritative timer: local clock tampering or page reloads will not extend competition time.",
@@ -271,14 +271,14 @@ const defaultMasterConfig: MasterEventConfig = {
     ctaBadge: "ARENA READY",
     ctaTitle: "Are You Ready for NL- CODATHAN 2k26?",
     ctaSubtitle:
-      "Ensure your 2-member squad is registered and has valid college photo IDs ready for facial verification.",
+      "Ensure your 2-member squad is registered and ready to enter the live arena.",
 
     // Footer Decrees
     footerDecrees: [
       "Exactly 2 members per team",
       "Strict 1 PC / Laptop per team",
       "120-minute server countdown",
-      "Biometric face verification",
+      "Team credential authentication",
       "Leader-only final submission",
     ],
   },
@@ -320,7 +320,7 @@ const defaultMasterConfig: MasterEventConfig = {
       email: "proctor.lab@anjac.ac.in",
       password: "Password123!",
       role: "Proctor / Lab Invigilator",
-      allowedNavs: ["/admin/dashboard", "/admin/copy-paste", "/admin/tab-switching", "/admin/sessions", "/admin/face-recognition"],
+      allowedNavs: ["/admin/dashboard", "/admin/copy-paste", "/admin/tab-switching", "/admin/sessions"],
       isActive: true,
       createdAt: Date.now() - 86400000 * 10,
     },
@@ -335,118 +335,10 @@ const defaultMasterConfig: MasterEventConfig = {
   },
 };
 
-// Initial seed question
-const defaultQuestion: Question = {
-  id: "codathan-2k26-q1",
-  title: "Optimized Power Grid Route Allocation",
-  difficulty: "Medium",
-  description: `In the Smart City project of Sivakasi, energy packets need to be routed through a network of substations represented as an array of power requirements. 
-
-You are given an array of $N$ integers representing the energy deficit (negative) or surplus (positive) at each substation. In one operation, you can transfer any positive unit of energy from substation $i$ to an adjacent substation $i+1$ or $i-1$.
-
-Your goal is to determine the minimum number of energy transfer operations required such that every substation has balanced non-negative energy, or return -1 if the total sum of energy is negative and balancing is impossible.
-
-Additionally, output the maximum contiguous subarray sum of energy surplus after balancing.`,
-  constraints: [
-    "1 <= N <= 10^5",
-    "-10^4 <= energy[i] <= 10^4",
-    "Time Limit: 2.0 seconds",
-    "Memory Limit: 256 MB",
-  ],
-  inputFormat: `The first line contains an integer T representing the number of test cases.
-For each test case:
-- The first line contains an integer N.
-- The second line contains N space-separated integers representing the energy levels.`,
-  outputFormat: `For each testcase, print two space-separated integers on a new line:
-1. The minimum transfer operations required (or -1 if impossible)
-2. The maximum contiguous surplus sum.`,
-  sampleTestCases: [
-    {
-      id: "sample-1",
-      input: "2\n5\n1 -2 3 -1 2\n3\n-2 -3 -1",
-      expectedOutput: "3 3\n-1 0",
-      isHidden: false,
-      explanation:
-        "In test case 1, total sum is 3 (>= 0). Moving energy to balance negatives requires 3 transfers. Max contiguous subarray sum after distribution is 3. In test case 2, total sum is negative (-6), so balancing is impossible (-1).",
-    },
-    {
-      id: "sample-2",
-      input: "1\n4\n2 3 -1 4",
-      expectedOutput: "1 8",
-      isHidden: false,
-      explanation: "Sum is 8. Only 1 transfer is required to satisfy substation 2. Max contiguous sum is 8.",
-    },
-  ],
-  hiddenTestCases: [
-    {
-      id: "hidden-1",
-      input: "3\n5\n0 0 0 0 0\n4\n10 -5 -2 1\n6\n-1 2 -1 2 -1 1",
-      expectedOutput: "0 0\n7 4\n3 2",
-      isHidden: true,
-      weight: 100,
-    },
-  ],
-  timeLimitSec: 2,
-  memoryLimitMb: 256,
-  supportedLanguages: ["cpp", "java"],
-  starterCode: {
-    cpp: `#include <iostream>
-#include <vector>
-#include <string>
-#include <algorithm>
-
-using namespace std;
-
-int main() {
-    // Fast I/O for competitive programming
-    ios_base::sync_with_stdio(false);
-    cin.tie(NULL);
-
-    // Enter your code here. Read input from STDIN. Print output to STDOUT
-    
-
-    return 0;
-}
-`,
-    java: `import java.util.*;
-import java.io.*;
-
-public class Main {
-    public static void main(String[] args) {
-        Scanner sc = new Scanner(System.in);
-
-        // Enter your code here. Read input from STDIN. Print output to STDOUT
-        
-
-        sc.close();
-    }
-}
-`,
-  },
-  published: true,
-  createdAt: Date.now(),
-  updatedAt: Date.now(),
-};
-
-// Initial seed rounds
-const defaultRounds: Round[] = [
-  {
-    id: "round-1",
-    name: "Round 1",
-    order: 1,
-    questionsTarget: 1,
-    createdAt: Date.now(),
-    updatedAt: Date.now(),
-  },
-  {
-    id: "round-2",
-    name: "Round 2",
-    order: 2,
-    questionsTarget: 1,
-    createdAt: Date.now(),
-    updatedAt: Date.now(),
-  },
-];
+// Official competition seed rounds & questions
+export const defaultRounds: Round[] = DEFAULT_ROUNDS;
+export const defaultQuestions: Question[] = DEFAULT_QUESTIONS;
+export const defaultQuestion: Question = DEFAULT_QUESTIONS[0];
 
 interface DataStore {
   config: MasterEventConfig;
@@ -466,7 +358,7 @@ export const appStore: DataStore = {
   config: defaultMasterConfig,
   teams: new Map<string, Team>(),
   rounds: new Map<string, Round>(defaultRounds.map((r) => [r.id, r])),
-  questions: new Map<string, Question>([[defaultQuestion.id, defaultQuestion]]),
+  questions: new Map<string, Question>(defaultQuestions.map((q) => [q.id, q])),
   drafts: new Map<string, CodeDraft>(),
   submissions: new Map<string, Submission>(),
   verifications: new Map<string, FaceVerificationRecord[]>(),
@@ -836,20 +728,29 @@ export async function getAllQuestionsAsync(): Promise<Question[]> {
   if (db) {
     try {
       const snap = await getDocs(collection(db, "questions"));
+      const fresh = new Map<string, Question>();
+      const officialIds = new Set(defaultQuestions.map((q) => q.id));
       if (snap.size > 0) {
-        const fresh = new Map<string, Question>();
-        snap.forEach((docSnap) => {
+        for (const docSnap of snap.docs) {
           const q = docSnap.data() as Question;
           if (q && q.id) {
-            fresh.set(q.id, q);
+            if (!officialIds.has(q.id)) {
+              // Purge legacy question not part of the 9 official competition questions
+              await deleteDoc(doc(db, "questions", q.id)).catch(() => {});
+            } else {
+              fresh.set(q.id, q);
+            }
           }
-        });
-        appStore.questions = fresh;
-      } else {
-        // Seed default question into Firestore so it's never empty
-        await setDoc(doc(db, "questions", defaultQuestion.id), cleanForFirestore(defaultQuestion), { merge: true });
-        appStore.questions.set(defaultQuestion.id, defaultQuestion);
+        }
       }
+      // Ensure all 9 official competition questions exist in Firestore
+      for (const dq of defaultQuestions) {
+        if (!fresh.has(dq.id)) {
+          await setDoc(doc(db, "questions", dq.id), cleanForFirestore(dq), { merge: true });
+          fresh.set(dq.id, dq);
+        }
+      }
+      appStore.questions = fresh;
     } catch (e) {
       console.error("Firestore getAllQuestionsAsync error:", e);
     }
@@ -903,19 +804,27 @@ export async function getAllRoundsAsync(): Promise<Round[]> {
   if (db) {
     try {
       const snap = await getDocs(collection(db, "rounds"));
+      const freshRounds = new Map<string, Round>();
+      const officialRoundIds = new Set(defaultRounds.map((r) => r.id));
       if (snap.size > 0) {
-        snap.forEach((docSnap) => {
+        for (const docSnap of snap.docs) {
           const r = docSnap.data() as Round;
           if (r && r.id) {
-            appStore.rounds.set(r.id, r);
+            if (!officialRoundIds.has(r.id)) {
+              // Purge legacy round not in official sequence
+              await deleteDoc(doc(db, "rounds", r.id)).catch(() => {});
+            } else {
+              freshRounds.set(r.id, r);
+            }
           }
-        });
-      } else {
-        for (const dr of defaultRounds) {
-          await setDoc(doc(db, "rounds", dr.id), cleanForFirestore(dr), { merge: true });
-          appStore.rounds.set(dr.id, dr);
         }
       }
+      // Ensure all official default rounds exist with updated target & description
+      for (const dr of defaultRounds) {
+        await setDoc(doc(db, "rounds", dr.id), cleanForFirestore(dr), { merge: true });
+        freshRounds.set(dr.id, { ...(freshRounds.get(dr.id) || {}), ...dr });
+      }
+      appStore.rounds = freshRounds;
     } catch (e) {
       console.error("Firestore getAllRoundsAsync error:", e);
     }

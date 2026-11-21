@@ -332,11 +332,11 @@ export default function CloudinaryStoragePage() {
                 4
               </span>
               <h3 className="font-cinzel font-bold text-white text-xs">
-                Live Webcam Face Verification Auditing
+                Candidate ID Photo Storage &amp; Archival
               </h3>
             </div>
             <p className="text-slate-300 leading-relaxed text-[11px]">
-              In <code className="text-[#ffd700] font-mono">/verify</code>, all registered squad members take live webcam photos before examination gate release. These snapshots are cross-matched against the Cloudinary photo IDs and archived for competition judges.
+              Candidate photographs and collegiate identity cards submitted during team registration are securely archived in Cloudinary cloud storage for competition audit and verification.
             </p>
           </div>
         </div>

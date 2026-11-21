@@ -41,3 +41,12 @@ export function generateTrackingId(teamId: string, participantId: string, sessio
   const shortSession = sessionId.slice(0, 6);
   return `NL- CODATHAN 2k26 | ${teamId} | ${participantId} | #${shortSession}`;
 }
+
+export function normalizeCodeNewlines(code: string | undefined | null): string {
+  if (!code) return "";
+  let clean = code;
+  if (clean.includes("\\n")) {
+    clean = clean.replace(/\\r\\n/g, "\n").replace(/\\n/g, "\n").replace(/\\t/g, "    ");
+  }
+  return clean;
+}

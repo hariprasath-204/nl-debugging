@@ -14,6 +14,7 @@ import {
   Loader2,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { modalAlert } from "@/components/ui/modal-popup";
 
 export default function RegistrationsManagementPage() {
   const [teams, setTeams] = useState<any[]>([]);
@@ -61,8 +62,8 @@ export default function RegistrationsManagementPage() {
           setSelectedTeam(data.team);
         }
       }
-    } catch (e) {
-      alert("Failed to update team status.");
+    } catch (e: any) {
+      modalAlert(e.message || "Failed to update team status.", "Status Error", "error");
     }
   };
 
@@ -175,13 +176,12 @@ export default function RegistrationsManagementPage() {
                 </td>
                 <td className="p-3.5">
                   <span
-                    className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold border ${
-                      team.status === "approved"
-                        ? "bg-emerald-500/10 text-emerald-400 border-emerald-500/30"
-                        : team.status === "rejected"
+                    className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold border ${team.status === "approved"
+                      ? "bg-emerald-500/10 text-emerald-400 border-emerald-500/30"
+                      : team.status === "rejected"
                         ? "bg-rose-500/10 text-rose-400 border-rose-500/30"
                         : "bg-amber-500/10 text-amber-400 border-amber-500/30"
-                    }`}
+                      }`}
                   >
                     {team.status.toUpperCase()}
                   </span>

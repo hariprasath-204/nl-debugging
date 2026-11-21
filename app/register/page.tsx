@@ -211,7 +211,7 @@ export default function RegisterPage() {
 
   if (isLoadingConfig) {
     return (
-      <div className="flex-1 flex items-center justify-center min-h-[50vh] bg-[#06070a]">
+      <div className="flex-1 flex items-center justify-center min-h-[50vh] bg-transparent">
         <div className="relative w-16 h-16 flex items-center justify-center">
           <div className="absolute inset-0 rounded-full border-2 border-dashed border-[#c5a059] animate-spin" />
           <Loader2 className="w-8 h-8 animate-spin text-[#ffd700]" />
@@ -222,7 +222,7 @@ export default function RegisterPage() {
 
   if (isRegistrationClosed) {
     return (
-      <div className="flex-1 flex items-center justify-center p-6 bg-[#06070a]">
+      <div className="flex-1 flex items-center justify-center p-6 bg-transparent">
         <div className="max-w-md w-full ww-card p-8 text-center space-y-4">
           <div className="w-12 h-12 rounded-full bg-[#c5a059]/15 border border-[#ffd700]/40 text-[#ffd700] flex items-center justify-center mx-auto shadow-[0_0_15px_rgba(255,215,0,0.3)]">
             <Lock className="w-6 h-6" />
@@ -238,7 +238,7 @@ export default function RegisterPage() {
   }
 
   return (
-    <div className="py-12 px-4 sm:px-6 lg:px-8 max-w-5xl mx-auto w-full bg-[#06070a] text-slate-200">
+    <div className="py-12 px-4 sm:px-6 lg:px-8 max-w-5xl mx-auto w-full bg-transparent text-slate-200">
       {/* Header */}
       <div className="text-center max-w-2xl mx-auto mb-10 space-y-2">
         <div className="ww-category-badge">

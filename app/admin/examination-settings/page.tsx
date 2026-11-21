@@ -11,6 +11,7 @@ import {
   Loader2,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { modalAlert } from "@/components/ui/modal-popup";
 import { ExaminationConfig } from "@/types";
 
 export default function ExaminationSettingsPage() {
@@ -46,8 +47,8 @@ export default function ExaminationSettingsPage() {
         setSaveSuccess(true);
         setTimeout(() => setSaveSuccess(false), 3000);
       }
-    } catch (e) {
-      alert("Failed to save examination settings.");
+    } catch (e: any) {
+      modalAlert(e.message || "Failed to save examination settings.", "Save Error", "error");
     }
   };
 

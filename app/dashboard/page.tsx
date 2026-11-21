@@ -88,7 +88,7 @@ export default function TeamDashboard() {
 
   if (isLoading || !team) {
     return (
-      <div className="flex-1 flex items-center justify-center min-h-[50vh] bg-[#06070a]">
+      <div className="flex-1 flex items-center justify-center min-h-[50vh] bg-transparent">
         <div className="w-8 h-8 border-2 border-[#ffd700] border-t-transparent rounded-full animate-spin" />
       </div>
     );
@@ -97,7 +97,7 @@ export default function TeamDashboard() {
   const allVerified = team.members?.every((m: any) => m.verified);
 
   return (
-    <div className="py-10 px-4 sm:px-6 lg:px-8 max-w-5xl mx-auto w-full space-y-8 bg-[#06070a] text-slate-200">
+    <div className="py-10 px-4 sm:px-6 lg:px-8 max-w-5xl mx-auto w-full space-y-8 bg-transparent text-slate-200">
       {/* Top Banner (ww-card style) */}
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 p-6 ww-card">
         <div className="space-y-1">
@@ -128,29 +128,16 @@ export default function TeamDashboard() {
 
       {/* Status Indicators Bar */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        {/* Verification Status */}
+        {/* Team Status */}
         <div className="p-5 rounded-xl bg-[#0c0e15] border border-[#c5a059]/30 space-y-2">
           <span className="font-cinzel text-xs text-[#e7ca7a] block font-bold tracking-wider">
-            Biometric Gate
+            Squad Status
           </span>
           <div className="flex items-center gap-2">
-            {allVerified ? (
-              <>
-                <CheckCircle2 className="w-5 h-5 text-emerald-400" />
-                <span className="text-sm font-bold text-emerald-400 font-cinzel">All 3 Verified</span>
-              </>
-            ) : (
-              <>
-                <AlertCircle className="w-5 h-5 text-amber-400" />
-                <span className="text-sm font-bold text-amber-400 font-cinzel">Action Required</span>
-              </>
-            )}
+            <CheckCircle2 className="w-5 h-5 text-emerald-400" />
+            <span className="text-sm font-bold text-emerald-400 font-cinzel">Squad Active</span>
           </div>
-          {!allVerified && (
-            <Link href="/verify" className="text-xs text-[#ffd700] hover:underline block pt-1 font-sans">
-              Complete Face Verification →
-            </Link>
-          )}
+          <p className="text-[11px] text-slate-400 font-sans">Registered for competition.</p>
         </div>
 
         {/* Device Lock Status */}
@@ -223,7 +210,7 @@ export default function TeamDashboard() {
                 <div className="flex items-center gap-1 text-[11px] font-sans">
                   {m.verified ? (
                     <span className="text-emerald-400 flex items-center gap-1 font-semibold">
-                      <CheckCircle2 className="w-3 h-3" /> Biometric Verified
+                      <CheckCircle2 className="w-3 h-3" /> Enrolment Verified
                     </span>
                   ) : (
                     <span className="text-amber-400 font-medium">Pending Verification</span>

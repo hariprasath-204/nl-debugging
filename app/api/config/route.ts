@@ -84,13 +84,6 @@ export async function POST(req: Request) {
         updatePayload.compiler = compilerUpdates;
       }
 
-      // Synchronize watermark feature toggle with watermark sub-object
-      if (section === "features" && typeof data.watermark === "boolean") {
-        updatePayload.watermark = {
-          enabled: data.watermark,
-        } as any;
-      }
-
       // Synchronize exam features with examination sub-object
       if (
         section === "features" &&
@@ -117,13 +110,6 @@ export async function POST(req: Request) {
       }
 
       // Reverse synchronization: when modules are updated directly
-      if (section === "faceRecognition" && typeof data.enabled === "boolean") {
-        const isEnabled = data.enabled && data.mode !== "disabled";
-        updatePayload.features = {
-          faceRecognition: isEnabled,
-        } as any;
-      }
-
       if (section === "compiler") {
         const featUpdates: any = {};
         if (typeof data.cppEnabled === "boolean") featUpdates.cppCompiler = data.cppEnabled;
@@ -131,12 +117,6 @@ export async function POST(req: Request) {
         if (Object.keys(featUpdates).length > 0) {
           updatePayload.features = featUpdates;
         }
-      }
-
-      if (section === "watermark" && typeof data.enabled === "boolean") {
-        updatePayload.features = {
-          watermark: data.enabled,
-        } as any;
       }
 
       if (section === "event" && data.status) {

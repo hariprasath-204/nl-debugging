@@ -43,11 +43,10 @@ export function Navbar() {
             setGeneral(data.config.general);
           }
           if (data.config.menus) {
-            // Hide Verification and Admin Portal from public navigation (candidates go to verification automatically after login)
+            // Hide Admin Portal from public navigation
             const visible = data.config.menus.filter(
               (m: WebsiteMenuItem) =>
                 m.enabled &&
-                m.href !== "/verify" &&
                 !m.href.startsWith("/admin")
             );
             if (visible.length > 0) {
@@ -70,13 +69,9 @@ export function Navbar() {
 
   return (
     <>
-      {/* Owl Post Marquee Banner */}
+      {/* Marquee Announcement Banner */}
       {(general?.departmentName || general?.eventName) && (
-        <div className="w-full bg-gradient-to-r from-[#0d101d] via-[#161b2e] to-[#0d101d] border-b border-[#c5a059]/30 py-1.5 px-4 flex items-center gap-3 overflow-hidden text-xs relative z-50">
-          <div className="flex items-center gap-1.5 px-2.5 py-0.5 rounded border border-[#ffd700]/50 bg-[#c5a059]/15 text-[#ffd700] font-cinzel font-bold tracking-wider shrink-0 text-[11px] shadow-[0_0_10px_rgba(255,215,0,0.25)]">
-            <span>🦉</span>
-            <span>OWL POST</span>
-          </div>
+        <div className="w-full bg-gradient-to-r from-[#0d101d] via-[#161b2e] to-[#0d101d] border-b border-[#c5a059]/30 py-1.5 px-4 flex items-center overflow-hidden text-xs relative z-50">
           <div className="owl-ticker-wrap flex-1 overflow-hidden">
             <div className="owl-ticker-track flex items-center gap-12 font-cinzel text-[#ffd700] text-[11px] font-semibold tracking-wider whitespace-nowrap">
               {general?.departmentName && (

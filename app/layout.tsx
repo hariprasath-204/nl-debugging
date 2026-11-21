@@ -6,6 +6,7 @@ import { Footer } from "@/components/footer";
 import { PageNavigationLoader } from "@/components/page-navigation-loader";
 import { PopupProvider } from "@/components/ui/modal-popup";
 import { SiteMaintenanceGuard } from "@/components/site-maintenance-guard";
+import { GlobalMagicalBackground } from "@/components/global-magical-background";
 import { siteConfig } from "@/config/site";
 
 export const metadata: Metadata = {
@@ -30,14 +31,16 @@ export default function RootLayout({
 }) {
   return (
     <html lang="en" className="dark">
-      <body className="min-h-screen bg-[#06070a] text-slate-100 flex flex-col antialiased selection:bg-[#c5a059] selection:text-[#06070a]">
+      <body className="min-h-screen bg-[#06070a] text-slate-100 flex flex-col antialiased selection:bg-[#c5a059] selection:text-[#06070a] relative">
+        {/* Hogwarts Global Magical Background Animation (All pages except /exam) */}
+        <GlobalMagicalBackground />
         <PopupProvider>
           <Suspense fallback={null}>
             <PageNavigationLoader />
           </Suspense>
           <Navbar />
           <SiteMaintenanceGuard>
-            <main className="flex-1 flex flex-col">{children}</main>
+            <main className="flex-1 flex flex-col relative z-10">{children}</main>
           </SiteMaintenanceGuard>
           <Footer />
         </PopupProvider>

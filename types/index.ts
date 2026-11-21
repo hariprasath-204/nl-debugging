@@ -35,6 +35,18 @@ export interface Participant {
   verificationTimestamp?: number;
 }
 
+export interface QuestionTiming {
+  questionId: string;
+  questionTitle: string;
+  startedAt: number;
+  submittedAt: number;
+  timeTakenSeconds: number;
+  timeTakenFormatted: string; // e.g. "12m 34s"
+  passedCount?: number;
+  totalTests?: number;
+  score?: number;
+}
+
 export interface Team {
   id: string; // e.g. COD27-T01
   teamName: string;
@@ -59,6 +71,10 @@ export interface Team {
   activeQuestionStartedAt?: number;
   activeQuestionDeadlineAt?: number;
   completedQuestionIds?: string[];
+  questionSolveTimes?: Record<string, QuestionTiming>;
+  totalFinishTimeSeconds?: number;
+  totalFinishTimeFormatted?: string;
+  finishedAt?: number;
 }
 
 export interface TeamSession {
@@ -197,6 +213,10 @@ export interface Submission {
   timeTakenFormatted?: string;
   copyPasteCount?: number;
   tabSwitchCount?: number;
+  questionId?: string;
+  questionTitle?: string;
+  questionSolveTimeSeconds?: number;
+  questionSolveTimeFormatted?: string;
   evaluations?: TestCaseResult[];
 }
 
@@ -497,6 +517,7 @@ export interface LeaderboardEntry {
   collegeName: string;
   solved: boolean;
   score: number;
+  netScore?: number;
   testCasesPassed: number;
   totalTestCases: number;
   linesOfCode: number;
@@ -504,8 +525,12 @@ export interface LeaderboardEntry {
   endTime: number;
   timeTakenMinutes: number;
   timeTakenFormatted: string;
+  totalFinishTimeSeconds?: number;
+  totalFinishTimeFormatted?: string;
+  questionTimings?: QuestionTiming[];
   copyPasteCount: number;
   tabSwitchCount: number;
   submittedAt: number;
   language: string;
+  isDisqualified?: boolean;
 }

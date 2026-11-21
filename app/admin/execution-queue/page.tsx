@@ -13,6 +13,7 @@ import {
   Loader2,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { modalAlert } from "@/components/ui/modal-popup";
 
 export default function ExecutionQueuePage() {
   const [stats, setStats] = useState<any>(null);
@@ -58,8 +59,8 @@ export default function ExecutionQueuePage() {
         }),
       });
       setFeatures(updated);
-    } catch (e) {
-      alert("Failed to toggle queue execution state.");
+    } catch (e: any) {
+      modalAlert(e.message || "Failed to toggle queue execution state.", "Queue Error", "error");
     }
   };
 
