@@ -90,7 +90,7 @@ export async function POST(req: Request) {
     }
 
     // Normalize sample & hidden test cases
-    let finalSampleTestCases = Array.isArray(sampleTestCases) && sampleTestCases.length > 0 ? sampleTestCases : [];
+    let finalSampleTestCases = Array.isArray(sampleTestCases) ? sampleTestCases : [];
     if (finalSampleTestCases.length === 0 && (body.visibleInput !== undefined || body.visibleOutput !== undefined)) {
       finalSampleTestCases = [
         {
@@ -102,8 +102,8 @@ export async function POST(req: Request) {
       ];
     }
 
-    let finalHiddenTestCases = Array.isArray(hiddenTestCases) && hiddenTestCases.length > 0 ? hiddenTestCases : [];
-    if (finalHiddenTestCases.length === 0 && (body.hiddenInput !== undefined || body.hiddenOutput !== undefined)) {
+    let finalHiddenTestCases = Array.isArray(hiddenTestCases) ? hiddenTestCases : [];
+    if (finalHiddenTestCases.length === 0 && (body.hiddenInput !== undefined || body.hiddenOutput !== undefined) && (body.hiddenInput || body.hiddenOutput)) {
       finalHiddenTestCases = [
         {
           id: `hidden-${Date.now()}-1`,

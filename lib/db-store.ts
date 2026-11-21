@@ -383,28 +383,7 @@ For each test case:
       input: "3\n5\n0 0 0 0 0\n4\n10 -5 -2 1\n6\n-1 2 -1 2 -1 1",
       expectedOutput: "0 0\n7 4\n3 2",
       isHidden: true,
-      weight: 25,
-    },
-    {
-      id: "hidden-2",
-      input: "2\n6\n5 -3 2 -1 4 -2\n3\n100 -50 -50",
-      expectedOutput: "6 5\n100 0",
-      isHidden: true,
-      weight: 25,
-    },
-    {
-      id: "hidden-3",
-      input: "2\n5\n-10 2 3 4 5\n4\n1 2 3 4",
-      expectedOutput: "10 4\n0 10",
-      isHidden: true,
-      weight: 25,
-    },
-    {
-      id: "hidden-4",
-      input: "1\n7\n1 -1 1 -1 1 -1 0",
-      expectedOutput: "3 1",
-      isHidden: true,
-      weight: 25,
+      weight: 100,
     },
   ],
   timeLimitSec: 2,
@@ -791,12 +770,14 @@ export async function getAllQuestionsAsync(): Promise<Question[]> {
     try {
       const snap = await getDocs(collection(db, "questions"));
       if (snap.size > 0) {
+        const fresh = new Map<string, Question>();
         snap.forEach((docSnap) => {
           const q = docSnap.data() as Question;
           if (q && q.id) {
-            appStore.questions.set(q.id, q);
+            fresh.set(q.id, q);
           }
         });
+        appStore.questions = fresh;
       } else {
         // Seed default question into Firestore so it's never empty
         await setDoc(doc(db, "questions", defaultQuestion.id), cleanForFirestore(defaultQuestion), { merge: true });

@@ -264,25 +264,21 @@ export default function QuestionManagementPage() {
 
     setIsSubmitting(true);
     try {
-      const cleanedSample = sampleTestCases
-        .map((tc, idx) => ({
-          id: tc.id || `sample-${Date.now()}-${idx + 1}`,
-          input: (tc.input || "").trim(),
-          expectedOutput: (tc.expectedOutput || "").trim(),
-          explanation: (tc.explanation || "").trim(),
-          isHidden: false,
-        }))
-        .filter((tc) => tc.input || tc.expectedOutput);
+      const cleanedSample = sampleTestCases.map((tc, idx) => ({
+        id: tc.id || `sample-${Date.now()}-${idx + 1}`,
+        input: tc.input || "",
+        expectedOutput: tc.expectedOutput || "",
+        explanation: tc.explanation || "",
+        isHidden: false,
+      }));
 
-      const cleanedHidden = hiddenTestCases
-        .map((tc, idx) => ({
-          id: tc.id || `hidden-${Date.now()}-${idx + 1}`,
-          input: (tc.input || "").trim(),
-          expectedOutput: (tc.expectedOutput || "").trim(),
-          weight: Number(tc.weight) || 100,
-          isHidden: true,
-        }))
-        .filter((tc) => tc.input || tc.expectedOutput);
+      const cleanedHidden = hiddenTestCases.map((tc, idx) => ({
+        id: tc.id || `hidden-${Date.now()}-${idx + 1}`,
+        input: tc.input || "",
+        expectedOutput: tc.expectedOutput || "",
+        weight: Number(tc.weight) || 100,
+        isHidden: true,
+      }));
 
       const payload: Partial<Question> = {
         id: editingId || undefined,
