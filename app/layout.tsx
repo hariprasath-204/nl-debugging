@@ -5,6 +5,7 @@ import { Navbar } from "@/components/navbar";
 import { Footer } from "@/components/footer";
 import { PageNavigationLoader } from "@/components/page-navigation-loader";
 import { PopupProvider } from "@/components/ui/modal-popup";
+import { SiteMaintenanceGuard } from "@/components/site-maintenance-guard";
 import { siteConfig } from "@/config/site";
 
 export const metadata: Metadata = {
@@ -35,7 +36,9 @@ export default function RootLayout({
             <PageNavigationLoader />
           </Suspense>
           <Navbar />
-          <main className="flex-1 flex flex-col">{children}</main>
+          <SiteMaintenanceGuard>
+            <main className="flex-1 flex flex-col">{children}</main>
+          </SiteMaintenanceGuard>
           <Footer />
         </PopupProvider>
       </body>

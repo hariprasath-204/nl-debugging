@@ -14,14 +14,20 @@ export function Navbar() {
 
   const [menuItems, setMenuItems] = useState<WebsiteMenuItem[]>([]);
   const [general, setGeneral] = useState<any>(null);
+  const [isMaintenance, setIsMaintenance] = useState(false);
 
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   useEffect(() => {
-    fetch("/api/config")
+    fetch("/api/config", { cache: "no-store" })
       .then((r) => r.json())
       .then((data) => {
         if (data.success && data.config) {
+          if (data.config.features?.maintenanceMode) {
+            setIsMaintenance(true);
+          } else {
+            setIsMaintenance(false);
+          }
           if (data.config.general) {
             setGeneral(data.config.general);
           }
@@ -44,7 +50,7 @@ export function Navbar() {
           }
         }
       })
-      .catch(() => {});
+      .catch(() => { });
   }, []);
 
   if (isExam || isAdmin) {
@@ -129,11 +135,10 @@ export function Navbar() {
                 <Link
                   key={link.id || link.href}
                   href={link.href}
-                  className={`font-cinzel text-[13.5px] font-bold tracking-wider relative flex flex-col items-center py-2 px-1 transition-all duration-200 ${
-                    isActive
-                      ? "text-[#ffd700] drop-shadow-[0_0_12px_rgba(255,215,0,0.75)]"
-                      : "text-slate-300 hover:text-[#ffd700] hover:drop-shadow-[0_0_10px_rgba(255,215,0,0.4)]"
-                  }`}
+                  className={`font-cinzel text-[13.5px] font-bold tracking-wider relative flex flex-col items-center py-2 px-1 transition-all duration-200 ${isActive
+                    ? "text-[#ffd700] drop-shadow-[0_0_12px_rgba(255,215,0,0.75)]"
+                    : "text-slate-300 hover:text-[#ffd700] hover:drop-shadow-[0_0_10px_rgba(255,215,0,0.4)]"
+                    }`}
                 >
                   <span>{link.label}</span>
                   {isActive && (
@@ -146,23 +151,36 @@ export function Navbar() {
 
           {/* Right Action Badge / Button */}
           <div className="hidden sm:flex items-center gap-3">
-            <Link
-              href="/register"
-              className="btn-ww-primary !py-2.5 !px-5 !text-xs !tracking-wider rounded shadow-[0_0_20px_rgba(197,160,89,0.4)]"
-            >
-              <span>⚡</span>
-              <span>ENROL TEAM</span>
-            </Link>
+            {isMaintenance ? (
+              <div className="flex items-center gap-2 px-3.5 py-1.5 rounded-lg bg-rose-950/80 border border-rose-600/70 text-rose-300 font-cinzel text-xs font-bold shadow-[0_0_15px_rgba(225,29,72,0.3)] animate-pulse">
+                <span>🔒</span>
+                <span>MAINTENANCE ACTIVE</span>
+              </div>
+            ) : (
+              <Link
+                href="/register"
+                className="btn-ww-primary !py-2.5 !px-5 !text-xs !tracking-wider rounded shadow-[0_0_20px_rgba(197,160,89,0.4)]"
+              >
+                <span>⚡</span>
+                <span>ENROL TEAM</span>
+              </Link>
+            )}
           </div>
 
           {/* Mobile Menu Toggle Button */}
           <div className="flex lg:hidden items-center gap-2">
-            <Link
-              href="/register"
-              className="btn-ww-primary !py-2 !px-3 !text-[11px] rounded"
-            >
-              ENROL
-            </Link>
+            {isMaintenance ? (
+              <span className="px-2 py-1 rounded bg-rose-950/80 border border-rose-600/70 text-rose-300 font-cinzel text-[10px] font-bold">
+                🔒 LOCKED
+              </span>
+            ) : (
+              <Link
+                href="/register"
+                className="btn-ww-primary !py-2 !px-3 !text-[11px] rounded"
+              >
+                ENROL
+              </Link>
+            )}
             <button
               onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
               className="p-2 rounded border border-[#ffd700]/50 bg-[#ffd700]/10 text-[#ffd700] text-lg hover:bg-[#ffd700]/20 transition-colors"
@@ -183,11 +201,10 @@ export function Navbar() {
                   key={link.id || link.href}
                   href={link.href}
                   onClick={() => setMobileMenuOpen(false)}
-                  className={`block px-4 py-2.5 rounded font-cinzel text-sm font-bold tracking-wider transition-all ${
-                    isActive
-                      ? "bg-[#c5a059]/20 text-[#ffd700] border-l-4 border-[#ffd700]"
-                      : "text-slate-300 hover:text-[#ffd700] hover:bg-slate-800/40"
-                  }`}
+                  className={`block px-4 py-2.5 rounded font-cinzel text-sm font-bold tracking-wider transition-all ${isActive
+                    ? "bg-[#c5a059]/20 text-[#ffd700] border-l-4 border-[#ffd700]"
+                    : "text-slate-300 hover:text-[#ffd700] hover:bg-slate-800/40"
+                    }`}
                 >
                   {link.label}
                 </Link>

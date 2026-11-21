@@ -2,13 +2,23 @@ import { NextResponse } from "next/server";
 import { getMasterConfigAsync, updateMasterConfig } from "@/lib/db-store";
 import { MasterEventConfig } from "@/types";
 
+export const dynamic = "force-dynamic";
+export const revalidate = 0;
+
 export async function GET() {
   try {
     const config = await getMasterConfigAsync();
-    return NextResponse.json({
-      success: true,
-      config,
-    });
+    return NextResponse.json(
+      {
+        success: true,
+        config,
+      },
+      {
+        headers: {
+          "Cache-Control": "no-store, no-cache, must-revalidate, proxy-revalidate",
+        },
+      }
+    );
   } catch (err: any) {
     return NextResponse.json(
       { success: false, error: err.message || "Failed to load configuration." },
