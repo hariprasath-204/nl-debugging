@@ -275,7 +275,7 @@ const defaultMasterConfig: MasterEventConfig = {
 
     // Footer Decrees
     footerDecrees: [
-      "Exactly 3 members per team",
+      "Exactly 2 members per team",
       "Strict 1 PC / Laptop per team",
       "120-minute server countdown",
       "Biometric face verification",
@@ -284,28 +284,43 @@ const defaultMasterConfig: MasterEventConfig = {
   },
   adminUsers: [
     {
-      id: "usr-1",
-      name: "Dr. P. Murugesan",
-      email: "hod.mca@anjac.ac.in",
+      id: "usr-main-admin",
+      name: "Main Administrator",
+      email: "softtech.admin.st@gamil.com",
+      password: "Password123!",
       role: "Super Admin",
+      allowedNavs: ["*"],
       isActive: true,
       createdAt: Date.now() - 86400000 * 30,
-      lastLogin: Date.now() - 1800000,
+      lastLogin: Date.now(),
     },
     {
-      id: "usr-2",
-      name: "Prof. S. Karthik",
-      email: "karthik.mca@anjac.ac.in",
-      role: "Event Admin",
+      id: "usr-question-lead",
+      name: "Question & Algorithm Lead",
+      email: "questions.lead@anjac.ac.in",
+      password: "Password123!",
+      role: "Question Manager",
+      allowedNavs: ["/admin/dashboard", "/admin/questions", "/admin/rounds", "/admin/testcase-results"],
       isActive: true,
       createdAt: Date.now() - 86400000 * 20,
-      lastLogin: Date.now() - 7200000,
     },
     {
-      id: "usr-3",
-      name: "Lab Coordinator A",
-      email: "lab.support@anjac.ac.in",
-      role: "Technical Support",
+      id: "usr-event-coordinator",
+      name: "Event & Timer Coordinator",
+      email: "event.coordinator@anjac.ac.in",
+      password: "Password123!",
+      role: "Event Admin",
+      allowedNavs: ["/admin/dashboard", "/admin/event", "/admin/timer-settings", "/admin/notifications"],
+      isActive: true,
+      createdAt: Date.now() - 86400000 * 15,
+    },
+    {
+      id: "usr-proctor-invigilator",
+      name: "Lab Proctor / Invigilator",
+      email: "proctor.lab@anjac.ac.in",
+      password: "Password123!",
+      role: "Proctor / Lab Invigilator",
+      allowedNavs: ["/admin/dashboard", "/admin/copy-paste", "/admin/tab-switching", "/admin/sessions", "/admin/face-recognition"],
       isActive: true,
       createdAt: Date.now() - 86400000 * 10,
     },
@@ -482,6 +497,11 @@ function mergeMasterConfig(base: MasterEventConfig, remote: Partial<MasterEventC
       : remote.announcements && typeof remote.announcements === "object"
       ? (Object.values(remote.announcements) as any)
       : base.announcements,
+    adminUsers: Array.isArray(remote.adminUsers)
+      ? remote.adminUsers
+      : remote.adminUsers && typeof remote.adminUsers === "object"
+      ? (Object.values(remote.adminUsers) as any)
+      : base.adminUsers,
   };
 }
 

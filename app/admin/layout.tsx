@@ -22,9 +22,6 @@ import {
   Laptop,
   Trophy,
   Bell,
-  Menu,
-  ToggleLeft,
-  Activity,
   History,
   UserCog,
   Settings,
@@ -34,12 +31,25 @@ import {
   FileCode2,
   Cloud,
   Sliders,
+  Shield,
+  ShieldCheck,
+  Crown,
 } from "lucide-react";
+
+interface CurrentAdminUser {
+  id: string;
+  name: string;
+  email: string;
+  role: string;
+  allowedNavs?: string[];
+  isMainAdmin?: boolean;
+}
 
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
   const [isAuthorized, setIsAuthorized] = useState<boolean>(false);
+  const [currentUser, setCurrentUser] = useState<CurrentAdminUser | null>(null);
   const [searchMenu, setSearchMenu] = useState<string>("");
 
   useEffect(() => {
@@ -50,9 +60,47 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     const auth = sessionStorage.getItem("codathan_admin_auth");
     if (!auth) {
       router.push("/admin/login");
-    } else {
-      setIsAuthorized(true);
+      return;
     }
+
+    // Load admin user profile
+    const userStr =
+      sessionStorage.getItem("codathan_admin_user") ||
+      localStorage.getItem("codathan_admin_user");
+    if (userStr) {
+      try {
+        const parsed: CurrentAdminUser = JSON.parse(userStr);
+        setCurrentUser(parsed);
+
+        // RBAC Route Protection:
+        // Super Admin / Main Admin has access to all routes ("*")
+        const isSuperAdmin =
+          parsed.isMainAdmin ||
+          parsed.role === "Super Admin" ||
+          parsed.allowedNavs?.includes("*");
+
+        if (!isSuperAdmin) {
+          const allowed = parsed.allowedNavs || ["/admin/dashboard"];
+          // Always allow dashboard and login
+          const isAllowed =
+            pathname === "/admin/dashboard" ||
+            pathname === "/admin/login" ||
+            allowed.some((nav) => pathname === nav || pathname.startsWith(nav + "/"));
+
+          if (!isAllowed) {
+            // Redirect to their first allowed menu or dashboard
+            const fallback =
+              allowed.find((n) => n !== "*") || "/admin/dashboard";
+            router.replace(fallback);
+            return;
+          }
+        }
+      } catch (err) {
+        console.error("Failed to parse admin profile:", err);
+      }
+    }
+
+    setIsAuthorized(true);
   }, [pathname, router]);
 
   if (pathname === "/admin/login") {
@@ -64,7 +112,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   }
 
   // 26 Complete Working Administrative Menus Categorized
-  const menuCategories = [
+  const allMenuCategories = [
     {
       category: "Event & Setup",
       items: [
@@ -123,28 +171,91 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     },
   ];
 
+  // RBAC Menu Filtering:
+  // If Super Admin or Main Admin -> view all 26 modules.
+  // Otherwise -> filter items strictly matching allowedNavs. Overview is always allowed.
+  const isSuperAdmin =
+    !currentUser ||
+    currentUser.isMainAdmin ||
+    currentUser.role === "Super Admin" ||
+    currentUser.allowedNavs?.includes("*");
+
+  const allowedNavSet = new Set(currentUser?.allowedNavs || ["/admin/dashboard"]);
+
+  const menuCategories = allMenuCategories
+    .map((group) => {
+      const allowedItems = group.items.filter((item) => {
+        if (isSuperAdmin) return true;
+        if (item.href === "/admin/dashboard") return true;
+        return allowedNavSet.has(item.href);
+      });
+      return {
+        ...group,
+        items: allowedItems,
+      };
+    })
+    .filter((group) => group.items.length > 0);
+
+  const totalVisibleModules = menuCategories.reduce(
+    (acc, group) => acc + group.items.length,
+    0
+  );
+
   const handleLogout = () => {
     sessionStorage.removeItem("codathan_admin_auth");
+    sessionStorage.removeItem("codathan_admin_user");
+    localStorage.removeItem("codathan_admin_user");
     router.push("/admin/login");
   };
 
   return (
     <div className="fixed inset-0 flex flex-row h-screen w-screen bg-[#06070a] overflow-hidden select-none">
-      {/* 26-Menu Left Sidebar with its OWN independent scrollbar */}
+      {/* Dynamic Left Sidebar with RBAC Filtering */}
       <aside className="w-72 bg-[#0c0e15] border-r border-[#c5a059]/30 p-3 shrink-0 flex flex-col justify-between h-full overflow-y-auto">
         <div className="space-y-4">
           {/* Header */}
           <div className="flex items-center gap-2.5 px-2 py-1.5 border-b border-[#c5a059]/30 shrink-0">
             <div className="w-8 h-8 rounded-lg bg-[#c5a059]/20 border border-[#ffd700]/40 text-[#ffd700] flex items-center justify-center font-bold">
-              <Settings className="w-4 h-4" />
+              {isSuperAdmin ? (
+                <Crown className="w-4 h-4 text-[#ffd700]" />
+              ) : (
+                <ShieldCheck className="w-4 h-4 text-cyan-400" />
+              )}
             </div>
-            <div>
-              <span className="font-cinzel font-bold text-xs text-[#ffd700] block tracking-wider">
-                ADMIN CONTROL CENTER
+            <div className="min-w-0 flex-1">
+              <span className="font-cinzel font-bold text-xs text-[#ffd700] block tracking-wider truncate">
+                {isSuperAdmin ? "ADMIN CONTROL CENTER" : "STAFF CONTROL PORTAL"}
               </span>
-              <span className="text-[10px] text-[#e7ca7a] font-mono block">26 Working Modules</span>
+              <span className="text-[10px] text-[#e7ca7a] font-mono block">
+                {isSuperAdmin
+                  ? "26 Working Modules (Full Access)"
+                  : `${totalVisibleModules} Permitted Modules`}
+              </span>
             </div>
           </div>
+
+          {/* Current Staff User Card */}
+          {currentUser && (
+            <div className="px-2 py-2 rounded-lg bg-[#121520] border border-[#c5a059]/30 space-y-1">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-bold text-white truncate max-w-[150px]">
+                  {currentUser.name}
+                </span>
+                <span
+                  className={`text-[9px] px-1.5 py-0.5 rounded font-mono font-bold uppercase ${
+                    isSuperAdmin
+                      ? "bg-[#ffd700]/20 text-[#ffd700] border border-[#ffd700]/40"
+                      : "bg-cyan-500/20 text-cyan-300 border border-cyan-500/30"
+                  }`}
+                >
+                  {currentUser.role}
+                </span>
+              </div>
+              <div className="text-[10px] text-slate-400 font-mono truncate">
+                {currentUser.email}
+              </div>
+            </div>
+          )}
 
           {/* Quick Menu Filter */}
           <div className="px-1 shrink-0">
@@ -152,7 +263,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
               type="text"
               value={searchMenu}
               onChange={(e) => setSearchMenu(e.target.value)}
-              placeholder="Search 26 menu modules..."
+              placeholder={`Search ${totalVisibleModules} modules...`}
               className="w-full bg-[#06070a] px-2.5 py-1.5 rounded-lg border border-[#c5a059]/30 text-[11px] text-white placeholder:text-slate-500 focus:outline-none focus:border-[#ffd700]"
             />
           </div>
@@ -178,11 +289,10 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
                         <Link
                           key={item.href}
                           href={item.href}
-                          className={`flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg text-xs font-medium transition-colors ${
-                            isActive
-                              ? "bg-[#c5a059]/25 text-[#ffd700] border border-[#ffd700]/50 shadow-[0_0_10px_rgba(255,215,0,0.2)] font-semibold"
-                              : "text-slate-400 hover:text-[#ffd700] hover:bg-[#c5a059]/10"
-                          }`}
+                          className={`flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg text-xs font-medium transition-colors ${isActive
+                            ? "bg-[#c5a059]/25 text-[#ffd700] border border-[#ffd700]/50 shadow-[0_0_10px_rgba(255,215,0,0.2)] font-semibold"
+                            : "text-slate-400 hover:text-[#ffd700] hover:bg-[#c5a059]/10"
+                            }`}
                         >
                           <Icon className="w-3.5 h-3.5 shrink-0 text-[#ffd700]" />
                           <span className="truncate">{item.label}</span>
@@ -197,12 +307,12 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
         </div>
 
         {/* Footer Logout */}
-        <div className="pt-4 mt-6 border-t border-[#c5a059]/20 shrink-0">
+        <div className="pt-4 mt-6 border-t border-[#c5a059]/20 shrink-0 space-y-2">
           <button
             onClick={handleLogout}
             className="flex items-center gap-2 w-full px-2.5 py-1.5 rounded-lg text-xs font-semibold text-rose-400 hover:bg-rose-500/10 transition-colors"
           >
-            <LogOut className="w-4 h-4" /> Exit Admin Center
+            <LogOut className="w-4 h-4" /> Sign Out Portal
           </button>
         </div>
       </aside>

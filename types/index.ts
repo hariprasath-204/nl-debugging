@@ -434,7 +434,9 @@ export interface AdminUser {
   id: string;
   name: string;
   email: string;
-  role: AdminRole;
+  password?: string;
+  role: AdminRole | string;
+  allowedNavs?: string[];
   isActive: boolean;
   createdAt: number;
   lastLogin?: number;
