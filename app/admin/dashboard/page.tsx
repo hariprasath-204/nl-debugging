@@ -142,7 +142,7 @@ export default function AdminDashboardPage() {
           <p className="text-xs text-slate-400 font-sans">
             Logged in as <strong className="text-white">{currentUser?.name || "Administrator"}</strong> (
             <span className="text-[#ffd700]">{currentUser?.role || "Staff"}</span>) •{" "}
-            {siteConfig.name} ({siteConfig.institution})
+            {data?.eventName || siteConfig.name} ({data?.institution || siteConfig.institution})
           </p>
         </div>
 
@@ -164,7 +164,7 @@ export default function AdminDashboardPage() {
             <div className="p-5 ww-card space-y-1">
               <span className="font-cinzel text-xs text-[#e7ca7a] font-bold">Question Vault</span>
               <div className="text-3xl font-extrabold text-[#ffd700] font-mono">
-                {data?.totalQuestions || 6}
+                {data?.totalQuestions ?? 0}
               </div>
               <span className="text-[11px] text-[#c5a059]">Active Coding Problems</span>
             </div>
@@ -172,7 +172,7 @@ export default function AdminDashboardPage() {
             <div className="p-5 ww-card space-y-1">
               <span className="font-cinzel text-xs text-[#e7ca7a] font-bold">Competition Rounds</span>
               <div className="text-3xl font-extrabold text-cyan-400 font-mono">
-                {data?.totalRounds || 2}
+                {data?.totalRounds ?? 0}
               </div>
               <span className="text-[11px] text-slate-400">Sequential Stages</span>
             </div>
@@ -180,7 +180,7 @@ export default function AdminDashboardPage() {
             <div className="p-5 ww-card space-y-1">
               <span className="font-cinzel text-xs text-[#e7ca7a] font-bold">Total Test Cases</span>
               <div className="text-3xl font-extrabold text-emerald-400 font-mono">
-                {data?.totalTestCases || 18}
+                {data?.totalTestCases ?? 0}
               </div>
               <span className="text-[11px] text-slate-400">Sample &amp; Hidden Tests</span>
             </div>
@@ -188,7 +188,7 @@ export default function AdminDashboardPage() {
             <div className="p-5 ww-card space-y-1">
               <span className="font-cinzel text-xs text-[#e7ca7a] font-bold">Submissions Logged</span>
               <div className="text-3xl font-extrabold text-amber-400 font-mono">
-                {data?.totalSubmissions || 0}
+                {data?.totalSubmissions ?? 0}
               </div>
               <span className="text-[11px] text-slate-400">Awaiting Evaluation</span>
             </div>
@@ -257,7 +257,9 @@ export default function AdminDashboardPage() {
 
             <div className="p-5 ww-card space-y-1">
               <span className="font-cinzel text-xs text-[#e7ca7a] font-bold">Examination Duration</span>
-              <div className="text-3xl font-extrabold text-[#ffd700] font-mono">120m</div>
+              <div className="text-3xl font-extrabold text-[#ffd700] font-mono">
+                {data?.durationMinutes ? `${data.durationMinutes}m` : "120m"}
+              </div>
               <span className="text-[11px] text-[#c5a059]">Strict Countdown</span>
             </div>
 
@@ -266,7 +268,7 @@ export default function AdminDashboardPage() {
               <div className="text-3xl font-extrabold text-white font-mono">
                 {data?.totalTeams || 0}
               </div>
-              <span className="text-[11px] text-slate-400">Target: 34 Teams</span>
+              <span className="text-[11px] text-slate-400">Target: {data?.targetTeams || "34+"}</span>
             </div>
 
             <div className="p-5 ww-card space-y-1">
@@ -423,7 +425,7 @@ export default function AdminDashboardPage() {
               <div className="text-3xl font-extrabold text-[#ffd700] font-mono">
                 {data?.totalTeams || 0}
               </div>
-              <span className="text-[11px] text-[#c5a059]">Target: 34 Teams</span>
+              <span className="text-[11px] text-[#c5a059]">Target: {data?.targetTeams || "34+"}</span>
             </div>
 
             <div className="p-5 ww-card space-y-1">

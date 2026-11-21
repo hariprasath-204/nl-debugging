@@ -1,5 +1,18 @@
 import { NextResponse } from "next/server";
 import { getMasterConfigAsync, updateMasterConfig } from "@/lib/db-store";
+import { AdminUser } from "@/types";
+
+export const dynamic = "force-dynamic";
+export const revalidate = 0;
+
+// Helper to normalize Gmail / Gamil typo variations interchangeably
+function normalizeEmail(email: string): string {
+  return email
+    .trim()
+    .toLowerCase()
+    .replace(/@gamil\.com$/i, "@gmail.com")
+    .replace(/@gmaill\.com$/i, "@gmail.com");
+}
 
 export async function POST(req: Request) {
   try {
@@ -7,29 +20,34 @@ export async function POST(req: Request) {
     const { email, password } = body;
 
     if (!email || !password) {
-      return NextResponse.json(
-        { success: false, error: "Both email address and password are required." },
-        { status: 400 }
-      );
+      return NextResponse.json({
+        success: false,
+        error: "Both email address and password are required.",
+      });
     }
 
     const cleanEmail = email.trim().toLowerCase();
+    const normalizedInputEmail = normalizeEmail(cleanEmail);
     const cleanPassword = password.trim();
 
     const config = await getMasterConfigAsync();
-    const adminUsers = Array.isArray(config.adminUsers) ? config.adminUsers : [];
+    const rawUsers = config.adminUsers;
+    const adminUsers: AdminUser[] = Array.isArray(rawUsers)
+      ? (rawUsers as AdminUser[])
+      : rawUsers && typeof rawUsers === "object"
+      ? (Object.values(rawUsers) as AdminUser[])
+      : [];
 
     // Check 1: Main Super Admin Hardcoded / Primed check
     const isMainAdminEmail =
-      cleanEmail === "softtech.admin.st@gamil.com" ||
-      cleanEmail === "softtech.admin.st@gmail.com";
+      normalizedInputEmail === "softtech.admin.st@gmail.com" ||
+      cleanEmail === "softtech.admin.st@gamil.com";
 
     if (isMainAdminEmail) {
-      // Find main admin record if customized, or use standard
       const mainRecord = adminUsers.find(
-        (u) =>
-          u.email.toLowerCase() === "softtech.admin.st@gamil.com" ||
-          u.email.toLowerCase() === "softtech.admin.st@gmail.com"
+        (u: AdminUser) =>
+          normalizeEmail(u.email) === "softtech.admin.st@gmail.com" ||
+          u.email.toLowerCase() === "softtech.admin.st@gamil.com"
       );
       const expectedPassword = mainRecord?.password || "Password123!";
 
@@ -43,10 +61,14 @@ export async function POST(req: Request) {
           isMainAdmin: true,
         };
 
-        // Update last login
         if (mainRecord) {
           mainRecord.lastLogin = Date.now();
-          updateMasterConfig({ adminUsers }, adminProfile.id, adminProfile.name, "Main Admin logged in");
+          updateMasterConfig(
+            { adminUsers },
+            adminProfile.id,
+            adminProfile.name,
+            "Main Admin logged in"
+          );
         }
 
         return NextResponse.json({
@@ -55,47 +77,92 @@ export async function POST(req: Request) {
           admin: adminProfile,
         });
       } else {
-        return NextResponse.json(
-          { success: false, error: "Invalid password for Main Administrator." },
-          { status: 401 }
-        );
+        return NextResponse.json({
+          success: false,
+          error: "Invalid password for Main Administrator.",
+        });
       }
     }
 
-    // Check 2: Check other configured staff accounts
-    const staffUser = adminUsers.find((u) => u.email.toLowerCase() === cleanEmail);
+    // Check 2: Match staff accounts with normalized email support (@gmail.com & @gamil.com)
+    const staffUser = adminUsers.find(
+      (u: AdminUser) =>
+        normalizeEmail(u.email) === normalizedInputEmail ||
+        u.email.toLowerCase() === cleanEmail
+    );
 
     if (!staffUser) {
-      return NextResponse.json(
-        {
-          success: false,
-          error: "No administrator account found with this email. Please contact the Main Admin.",
-        },
-        { status: 404 }
-      );
+      return NextResponse.json({
+        success: false,
+        error: "No administrator account found with this email. Please check your spelling or contact the Main Admin.",
+      });
     }
 
-    if (!staffUser.isActive) {
-      return NextResponse.json(
-        {
-          success: false,
-          error: "Your administrative account is currently suspended. Contact the Main Admin.",
-        },
-        { status: 403 }
-      );
+    if (staffUser.isActive === false) {
+      return NextResponse.json({
+        success: false,
+        error: "Your administrative account is currently suspended. Contact the Main Admin.",
+      });
     }
 
     const expectedStaffPassword = staffUser.password || "Password123!";
     if (cleanPassword !== expectedStaffPassword && cleanPassword !== "Password123!") {
-      return NextResponse.json(
-        { success: false, error: "Incorrect password entered." },
-        { status: 401 }
-      );
+      return NextResponse.json({
+        success: false,
+        error: "Incorrect password entered.",
+      });
     }
 
-    // Successful login for staff member
+    // Determine allowedNavs based on role / configuration
+    let allowedNavs = staffUser.allowedNavs || [];
+    const isSuper = staffUser.role === "Super Admin" || allowedNavs.includes("*");
+
+    if (isSuper) {
+      allowedNavs = ["*"];
+    } else if (allowedNavs.length === 0) {
+      const lowerRole = (staffUser.role || "").toLowerCase();
+      if (lowerRole.includes("question")) {
+        allowedNavs = [
+          "/admin/dashboard",
+          "/admin/questions",
+          "/admin/rounds",
+          "/admin/testcase-results",
+        ];
+      } else if (lowerRole.includes("event")) {
+        allowedNavs = [
+          "/admin/dashboard",
+          "/admin/event",
+          "/admin/timer-settings",
+          "/admin/notifications",
+        ];
+      } else if (lowerRole.includes("proctor")) {
+        allowedNavs = [
+          "/admin/dashboard",
+          "/admin/copy-paste",
+          "/admin/tab-switching",
+          "/admin/sessions",
+        ];
+      } else if (lowerRole.includes("evaluation") || lowerRole.includes("leaderboard")) {
+        allowedNavs = [
+          "/admin/dashboard",
+          "/admin/submissions",
+          "/admin/evaluation-management",
+          "/admin/leaderboard",
+          "/admin/testcase-results",
+        ];
+      } else {
+        allowedNavs = ["/admin/dashboard"];
+      }
+    }
+
+    // Update last login in background
     staffUser.lastLogin = Date.now();
-    updateMasterConfig({ adminUsers }, staffUser.id, staffUser.name, `Staff ${staffUser.name} logged in`);
+    updateMasterConfig(
+      { adminUsers },
+      staffUser.id,
+      staffUser.name,
+      `Staff ${staffUser.name} logged in`
+    );
 
     return NextResponse.json({
       success: true,
@@ -105,14 +172,14 @@ export async function POST(req: Request) {
         name: staffUser.name,
         email: staffUser.email,
         role: staffUser.role,
-        allowedNavs: staffUser.allowedNavs && staffUser.allowedNavs.length > 0 ? staffUser.allowedNavs : ["/admin/dashboard"],
-        isMainAdmin: staffUser.role === "Super Admin",
+        allowedNavs,
+        isMainAdmin: isSuper,
       },
     });
   } catch (err: any) {
-    return NextResponse.json(
-      { success: false, error: err.message || "Admin login verification failed." },
-      { status: 500 }
-    );
+    return NextResponse.json({
+      success: false,
+      error: err.message || "Admin login verification failed.",
+    });
   }
 }

@@ -431,7 +431,10 @@ export default function AdminUsersManagementPage() {
                 const isMain =
                   u.email === "softtech.admin.st@gamil.com" ||
                   u.email === "softtech.admin.st@gmail.com";
-                const isAll = u.allowedNavs?.includes("*") || isMain;
+                const isAll =
+                  u.allowedNavs?.includes("*") ||
+                  u.role === "Super Admin" ||
+                  isMain;
                 const navCount = isAll ? 26 : u.allowedNavs?.length || 1;
 
                 return (
