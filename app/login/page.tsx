@@ -176,7 +176,7 @@ export default function LoginPage() {
                 required
                 value={teamId}
                 onChange={(e) => setTeamId(e.target.value.toUpperCase())}
-                placeholder="e.g. COD27-T01"
+                placeholder="e.g. COD26-T01"
                 className="w-full px-3.5 py-2.5 rounded bg-[#0c0e15] border border-[#c5a059]/40 text-white font-mono text-sm uppercase placeholder:normal-case placeholder:font-sans focus:outline-none focus:border-[#ffd700] focus:ring-1 focus:ring-[#ffd700]"
               />
               <span className="text-[10px] text-slate-400 mt-1 block">
@@ -234,27 +234,6 @@ export default function LoginPage() {
               Staff Portal
             </Link>
           </div>
-        </div>
-
-        {/* Quick-Fill Sample Credentials Card for Testing */}
-        <div className="p-4 rounded-xl bg-[#0c0e15]/90 border border-[#c5a059]/30 text-xs text-slate-400 space-y-2">
-          <span className="font-cinzel text-xs font-bold text-[#ffd700] block">
-            Approved Squad (Sample Demo):
-          </span>
-          <div className="flex items-center justify-between bg-[#131722] p-2 rounded border border-[#c5a059]/20 font-mono text-[11px] text-[#e7ca7a]">
-            <span>Team ID: COD27-T01</span>
-            <span>Leader Reg: 24MCA001</span>
-          </div>
-          <button
-            type="button"
-            onClick={() => {
-              setTeamId("COD27-T01");
-              setLeaderIdentifier("24MCA001");
-            }}
-            className="text-[11px] text-[#ffd700] hover:underline cursor-pointer font-cinzel font-semibold"
-          >
-            ✦ Click to auto-fill sample squad credentials
-          </button>
         </div>
       </div>
     </div>
