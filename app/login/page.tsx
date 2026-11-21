@@ -36,30 +36,11 @@ export default function LoginPage() {
     }
     setDeviceId(id);
 
-    // If candidate has an existing active session token, verify and seamlessly redirect
-    const savedTeamId = sessionStorage.getItem("codathan_team_id") || localStorage.getItem("codathan_team_id");
-    const savedToken = sessionStorage.getItem("codathan_session_token") || localStorage.getItem("codathan_session_token");
-
-    if (savedTeamId && savedToken) {
-      fetch("/api/auth/verify-session", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ teamId: savedTeamId, token: savedToken }),
-      })
-        .then((r) => r.json())
-        .then((data) => {
-          if (data.success && data.team) {
-            const allVerified = data.team.members?.every((m: any) => m.verified);
-            if (allVerified) {
-              router.push("/exam/instructions");
-            } else {
-              router.push("/verify");
-            }
-          }
-        })
-        .catch(() => {});
-    }
-  }, [router]);
+    // Clean any legacy persistent candidate tokens so the login form is always presented
+    localStorage.removeItem("codathan_team_id");
+    localStorage.removeItem("codathan_session_token");
+    localStorage.removeItem("codathan_team_data");
+  }, []);
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -106,11 +87,11 @@ export default function LoginPage() {
         return;
       }
 
-      // Store authenticated team session tokens only (authoritative data is kept in Firebase)
+      // Store authenticated team session in sessionStorage for active browser lifecycle
       sessionStorage.setItem("codathan_team_id", data.team.id);
       sessionStorage.setItem("codathan_session_token", data.team.sessionToken);
-      localStorage.setItem("codathan_team_id", data.team.id);
-      localStorage.setItem("codathan_session_token", data.team.sessionToken);
+      localStorage.removeItem("codathan_team_id");
+      localStorage.removeItem("codathan_session_token");
       localStorage.removeItem("codathan_team_data");
 
       // Seamless Candidate Workflow: If already verified, go directly to Instructions; otherwise to Verification

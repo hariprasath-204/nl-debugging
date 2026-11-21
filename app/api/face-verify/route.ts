@@ -88,16 +88,45 @@ export async function POST(req: Request) {
       member.photoUrl?.trim() ||
       `https://api.dicebear.com/7.x/initials/svg?seed=${encodeURIComponent(member.name)}&backgroundColor=121624&textColor=ffd700`;
 
+    const threshold = config.faceRecognition?.minConfidenceThreshold || 75;
+
     const verification = await performFaceVerification({
       teamId: team.id,
       participantId: member.id,
       livePhotoBase64: livePhoto,
       referencePhotoUrl: refPhoto,
+      minThreshold: threshold,
     });
 
-    // Mark verified on team object
+    if (!verification.verified) {
+      member.verified = false;
+      member.faceMatchScore = verification.score;
+      await saveTeamAsync(team);
+
+      return NextResponse.json({
+        success: false,
+        verified: false,
+        participantId: member.id,
+        participantName: member.name,
+        score: verification.score,
+        confidence: verification.score / 100,
+        status: verification.status,
+        error: verification.message,
+        message: verification.message,
+        requiresManualReview: verification.requiresManualReview || false,
+        allMembersVerified: false,
+        members: team.members.map((m) => ({
+          id: m.id,
+          name: m.name,
+          verified: m.verified || false,
+          score: m.faceMatchScore || 0,
+        })),
+      }, { status: 400 });
+    }
+
+    // Biometric match passed threshold
     member.verified = true;
-    member.faceMatchScore = Math.max(90, verification.score || 95);
+    member.faceMatchScore = verification.score;
     member.verificationTimestamp = Date.now();
 
     const allMembersVerified = team.members.every((m) => m.verified);
