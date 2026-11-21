@@ -10,13 +10,23 @@ interface ConsolePanelProps {
   isRunning: boolean;
   result: ExecutionResult | null;
   onClear: () => void;
+  disabled?: boolean;
+  disabledReason?: string;
 }
 
-export function ConsolePanel({ onRun, isRunning, result, onClear }: ConsolePanelProps) {
+export function ConsolePanel({
+  onRun,
+  isRunning,
+  result,
+  onClear,
+  disabled = false,
+  disabledReason,
+}: ConsolePanelProps) {
   const [activeTab, setActiveTab] = useState<"input" | "output">("output");
   const [customInput, setCustomInput] = useState<string>("");
 
   const handleRunClick = () => {
+    if (disabled) return;
     setActiveTab("output");
     onRun(customInput);
   };
@@ -116,10 +126,11 @@ export function ConsolePanel({ onRun, isRunning, result, onClear }: ConsolePanel
             variant="cyan"
             size="sm"
             onClick={handleRunClick}
-            disabled={isRunning}
-            className="shadow-[#ffd700]/20"
+            disabled={isRunning || disabled}
+            title={disabled ? (disabledReason || "Run is disabled by administrator") : "Run Code"}
+            className={`shadow-[#ffd700]/20 ${disabled ? "opacity-50 cursor-not-allowed" : ""}`}
           >
-            <Play className="w-3.5 h-3.5 mr-1.5 fill-current" /> Run Code
+            <Play className="w-3.5 h-3.5 mr-1.5 fill-current" /> {disabled ? "Run Disabled" : "Run Code"}
           </Button>
 
           <button

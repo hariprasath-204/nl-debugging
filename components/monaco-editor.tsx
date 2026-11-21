@@ -26,6 +26,8 @@ interface MonacoEditorProps {
   readOnly?: boolean;
   onPasteCode?: (pastedText: string) => void;
   defaultTemplate?: string;
+  cppDisabled?: boolean;
+  javaDisabled?: boolean;
 }
 
 export function MonacoEditor({
@@ -37,6 +39,8 @@ export function MonacoEditor({
   readOnly = false,
   onPasteCode,
   defaultTemplate = "",
+  cppDisabled = false,
+  javaDisabled = false,
 }: MonacoEditorProps) {
   const [fontSize, setFontSize] = useState<number>(14);
   const [hasMonacoFailed, setHasMonacoFailed] = useState<boolean>(false);
@@ -92,25 +96,31 @@ export function MonacoEditor({
           <div className="inline-flex rounded-lg bg-navy-950 p-1 border border-slate-800">
             <button
               type="button"
-              onClick={() => onLanguageChange("cpp")}
+              disabled={cppDisabled}
+              onClick={() => !cppDisabled && onLanguageChange("cpp")}
               className={`px-3 py-1 rounded text-xs font-medium transition-all ${
-                language === "cpp"
+                cppDisabled
+                  ? "opacity-40 cursor-not-allowed text-slate-500 line-through"
+                  : language === "cpp"
                   ? "bg-gradient-to-r from-blue-600 to-cyan-600 text-white shadow-sm"
                   : "text-slate-400 hover:text-white"
               }`}
             >
-              C++ (GCC 15)
+              C++ (GCC 15) {cppDisabled ? "(Disabled)" : ""}
             </button>
             <button
               type="button"
-              onClick={() => onLanguageChange("java")}
+              disabled={javaDisabled}
+              onClick={() => !javaDisabled && onLanguageChange("java")}
               className={`px-3 py-1 rounded text-xs font-medium transition-all ${
-                language === "java"
+                javaDisabled
+                  ? "opacity-40 cursor-not-allowed text-slate-500 line-through"
+                  : language === "java"
                   ? "bg-gradient-to-r from-blue-600 to-cyan-600 text-white shadow-sm"
                   : "text-slate-400 hover:text-white"
               }`}
             >
-              Java (OpenJDK 25)
+              Java (OpenJDK 25) {javaDisabled ? "(Disabled)" : ""}
             </button>
           </div>
         </div>

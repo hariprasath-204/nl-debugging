@@ -50,7 +50,12 @@ export async function POST(req: Request) {
     }
 
     // If face recognition is disabled by admin, mark verified automatically
-    if (!config.faceRecognition?.enabled || config.faceRecognition?.mode === "disabled") {
+    const isFaceDisabled =
+      config.features?.faceRecognition === false ||
+      !config.faceRecognition?.enabled ||
+      config.faceRecognition?.mode === "disabled";
+
+    if (isFaceDisabled) {
       member.verified = true;
       member.faceMatchScore = 100;
       member.verificationTimestamp = Date.now();

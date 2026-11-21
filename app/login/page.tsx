@@ -24,6 +24,7 @@ export default function LoginPage() {
   const [isLoading, setIsLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [isAlreadyLoggedInError, setIsAlreadyLoggedInError] = useState(false);
+  const [isTeamLoginDisabled, setIsTeamLoginDisabled] = useState(false);
 
   // Generate or read stable browser device fingerprint
   const [deviceId, setDeviceId] = useState<string>("");
@@ -40,6 +41,18 @@ export default function LoginPage() {
     localStorage.removeItem("codathan_team_id");
     localStorage.removeItem("codathan_session_token");
     localStorage.removeItem("codathan_team_data");
+
+    // Check if team login is globally enabled via config
+    fetch("/api/config")
+      .then((r) => r.json())
+      .then((data) => {
+        if (data.success && data.config?.features) {
+          if (data.config.features.teamLogin === false) {
+            setIsTeamLoginDisabled(true);
+          }
+        }
+      })
+      .catch((e) => console.error("Config check error:", e));
   }, []);
 
   const handleLogin = async (e: React.FormEvent) => {
@@ -94,9 +107,11 @@ export default function LoginPage() {
       localStorage.removeItem("codathan_session_token");
       localStorage.removeItem("codathan_team_data");
 
-      // Seamless Candidate Workflow: If already verified, go directly to Instructions; otherwise to Verification
+      // Seamless Candidate Workflow: If face recognition is disabled or team is already verified, proceed to Instructions
+      const isFaceReq = data.faceRecognitionEnabled !== false;
       const allVerified = data.team.members?.every((m: any) => m.verified);
-      if (allVerified) {
+
+      if (!isFaceReq || allVerified) {
         router.push("/exam/instructions");
       } else {
         router.push("/verify");
@@ -138,6 +153,17 @@ export default function LoginPage() {
             Sign in to access your designated {siteConfig.name} workspace.
           </p>
         </div>
+
+        {/* TEAM LOGIN DISABLED BANNER */}
+        {isTeamLoginDisabled && (
+          <div className="p-4 rounded-xl bg-amber-950/70 border border-amber-500/50 text-amber-200 text-xs flex items-center gap-3">
+            <Lock className="w-5 h-5 shrink-0 text-amber-400" />
+            <div>
+              <div className="font-cinzel font-bold text-amber-300">CANDIDATE SIGN-IN RESTRICTED</div>
+              <span>Candidate login is temporarily locked by the Event Administrator. Access will open shortly.</span>
+            </div>
+          </div>
+        )}
 
         {/* ALREADY LOGGED IN BANNER */}
         {isAlreadyLoggedInError && (
@@ -208,8 +234,10 @@ export default function LoginPage() {
 
             <button
               type="submit"
-              disabled={isLoading}
-              className="btn-ww-primary w-full py-3.5 rounded text-xs tracking-widest uppercase flex items-center justify-center gap-2"
+              disabled={isLoading || isTeamLoginDisabled}
+              className={`btn-ww-primary w-full py-3.5 rounded text-xs tracking-widest uppercase flex items-center justify-center gap-2 ${
+                isTeamLoginDisabled ? "opacity-50 cursor-not-allowed" : ""
+              }`}
             >
               {isLoading ? (
                 <>

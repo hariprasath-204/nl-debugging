@@ -68,6 +68,77 @@ export async function POST(req: Request) {
         } as any;
       }
 
+      // Synchronize faceRecognition feature toggle with faceRecognition sub-object
+      if (section === "features" && typeof data.faceRecognition === "boolean") {
+        updatePayload.faceRecognition = {
+          enabled: data.faceRecognition,
+          mode: data.faceRecognition ? "required" : "disabled",
+        } as any;
+      }
+
+      // Synchronize compilers feature toggle with compiler sub-object
+      if (section === "features" && (typeof data.cppCompiler === "boolean" || typeof data.javaCompiler === "boolean")) {
+        const compilerUpdates: any = {};
+        if (typeof data.cppCompiler === "boolean") compilerUpdates.cppEnabled = data.cppCompiler;
+        if (typeof data.javaCompiler === "boolean") compilerUpdates.javaEnabled = data.javaCompiler;
+        updatePayload.compiler = compilerUpdates;
+      }
+
+      // Synchronize watermark feature toggle with watermark sub-object
+      if (section === "features" && typeof data.watermark === "boolean") {
+        updatePayload.watermark = {
+          enabled: data.watermark,
+        } as any;
+      }
+
+      // Synchronize exam features with examination sub-object
+      if (
+        section === "features" &&
+        (typeof data.customRun === "boolean" ||
+          typeof data.focusEditorMode === "boolean" ||
+          typeof data.autosave === "boolean" ||
+          typeof data.questionViewing === "boolean")
+      ) {
+        const examUpdates: any = {};
+        if (typeof data.customRun === "boolean") {
+          examUpdates.allowMultipleCustomRun = data.customRun;
+          examUpdates.enableCustomInput = data.customRun;
+        }
+        if (typeof data.focusEditorMode === "boolean") {
+          examUpdates.enableFocusEditorMode = data.focusEditorMode;
+        }
+        if (typeof data.autosave === "boolean") {
+          examUpdates.enableAutosave = data.autosave;
+        }
+        if (typeof data.questionViewing === "boolean") {
+          examUpdates.allowQuestionViewing = data.questionViewing;
+        }
+        updatePayload.examination = examUpdates;
+      }
+
+      // Reverse synchronization: when modules are updated directly
+      if (section === "faceRecognition" && typeof data.enabled === "boolean") {
+        const isEnabled = data.enabled && data.mode !== "disabled";
+        updatePayload.features = {
+          faceRecognition: isEnabled,
+        } as any;
+      }
+
+      if (section === "compiler") {
+        const featUpdates: any = {};
+        if (typeof data.cppEnabled === "boolean") featUpdates.cppCompiler = data.cppEnabled;
+        if (typeof data.javaEnabled === "boolean") featUpdates.javaCompiler = data.javaEnabled;
+        if (Object.keys(featUpdates).length > 0) {
+          updatePayload.features = featUpdates;
+        }
+      }
+
+      if (section === "watermark" && typeof data.enabled === "boolean") {
+        updatePayload.features = {
+          watermark: data.enabled,
+        } as any;
+      }
+
       if (section === "event" && data.status) {
         if (data.status === "registration_closed") {
           updatePayload.features = { registration: false } as any;

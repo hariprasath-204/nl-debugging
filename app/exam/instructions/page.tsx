@@ -25,6 +25,7 @@ export default function InstructionsPage() {
   const [acknowledged, setAcknowledged] = useState(false);
   const [durationMinutes, setDurationMinutes] = useState<number>(120);
   const [isNavigating, setIsNavigating] = useState(false);
+  const [isExamGateOpen, setIsExamGateOpen] = useState(true);
 
   useEffect(() => {
     const teamId = sessionStorage.getItem("codathan_team_id") || localStorage.getItem("codathan_team_id");
@@ -38,8 +39,13 @@ export default function InstructionsPage() {
     fetch("/api/exam/status")
       .then((r) => r.json())
       .then((data) => {
-        if (data.success && data.durationMinutes) {
-          setDurationMinutes(data.durationMinutes);
+        if (data.success) {
+          if (data.durationMinutes) {
+            setDurationMinutes(data.durationMinutes);
+          }
+          if (data.isExamGateOpen === false) {
+            setIsExamGateOpen(false);
+          }
         }
       })
       .catch(() => {});
@@ -51,6 +57,11 @@ export default function InstructionsPage() {
       const res = await fetch("/api/exam/status");
       const data = await res.json();
       if (data.success) {
+        if (data.isExamGateOpen === false) {
+          setIsExamGateOpen(false);
+          setIsNavigating(false);
+          return;
+        }
         if (data.isEnded) {
           router.push("/exam/ended");
           return;
@@ -180,11 +191,19 @@ export default function InstructionsPage() {
 
           <button
             type="button"
-            disabled={!acknowledged || isNavigating}
+            disabled={!acknowledged || isNavigating || !isExamGateOpen}
             onClick={handleProceed}
-            className="btn-ww-primary w-full sm:w-auto !py-3.5 !px-8 rounded-lg !text-xs font-cinzel tracking-wider disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+            className={`btn-ww-primary w-full sm:w-auto !py-3.5 !px-8 rounded-lg !text-xs font-cinzel tracking-wider disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2 ${
+              !isExamGateOpen ? "!bg-rose-950/60 !border-rose-500/50 !text-rose-300" : ""
+            }`}
           >
-            <span>{isNavigating ? "VERIFYING HALL STATE..." : "ENTER EXAMINATION HALL"}</span>
+            <span>
+              {!isExamGateOpen
+                ? "EXAMINATION ARENA LOCKED"
+                : isNavigating
+                ? "VERIFYING HALL STATE..."
+                : "ENTER EXAMINATION HALL"}
+            </span>
             <ArrowRight className="w-4 h-4 ml-1" />
           </button>
         </div>

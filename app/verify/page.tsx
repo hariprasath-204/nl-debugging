@@ -61,9 +61,16 @@ export default function FaceVerificationPage() {
       .then((data) => {
         if (data.success && data.config) {
           const faceCfg = data.config.faceRecognition;
-          if (!faceCfg.enabled || faceCfg.mode === "disabled") {
+          const features = data.config.features;
+          const isFaceDisabled =
+            features?.faceRecognition === false ||
+            !faceCfg?.enabled ||
+            faceCfg?.mode === "disabled";
+          if (isFaceDisabled) {
             setIsFaceDisabledByAdmin(true);
             setAllDone(true);
+            router.replace("/exam/instructions");
+            return;
           }
         }
       })

@@ -58,12 +58,17 @@ export async function GET(req: Request) {
       );
     }
 
+    const notificationsAllowed = config.features?.participantNotifications !== false;
+    const finalAnnouncements = notificationsAllowed ? teamAnnouncements : [];
+
     return NextResponse.json({
       success: true,
       eventStatus: config.event.status,
       isLive: config.event.status === "live",
       isPaused: config.event.status === "paused",
       isEnded: config.event.status === "ended",
+      isExamGateOpen: config.features?.examination !== false,
+      features: config.features,
       durationMinutes,
       examStartAt: config.event.examStartAt,
       examEndAt: config.event.examEndAt,
@@ -72,7 +77,7 @@ export async function GET(req: Request) {
       remainingMs,
       isExpired,
       teamExamStatus,
-      announcements: teamAnnouncements,
+      announcements: finalAnnouncements,
     });
   } catch (err: any) {
     return NextResponse.json(

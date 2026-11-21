@@ -76,7 +76,12 @@ export async function POST(req: Request) {
     }
 
     // Dynamic face verification check
-    if (config.faceRecognition.enabled && config.faceRecognition.mode === "required") {
+    const isFaceRequired =
+      config.features?.faceRecognition !== false &&
+      config.faceRecognition?.enabled &&
+      config.faceRecognition?.mode === "required";
+
+    if (isFaceRequired) {
       let allVerified = team.members.every((m) => m.verified);
       if (!allVerified) {
         // Double-check verification audit records
@@ -192,6 +197,7 @@ export async function POST(req: Request) {
           version: 1,
         },
         durationMinutes,
+        features: config.features,
       },
     });
   } catch (err: any) {

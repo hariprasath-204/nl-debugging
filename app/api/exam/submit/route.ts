@@ -49,6 +49,30 @@ export async function POST(req: Request) {
       );
     }
 
+    const config = await getMasterConfigAsync();
+
+    // Check if examination arena is locked
+    if (!isTimeout && config.features?.examination === false) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: "The examination arena is currently locked by event administrators.",
+        },
+        { status: 403 }
+      );
+    }
+
+    // Check if final submission is locked
+    if (!isTimeout && config.features?.finalSubmission === false) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: "Final solution submissions are currently disabled by event administrators.",
+        },
+        { status: 403 }
+      );
+    }
+
     // Leader-only permission check (skip only if automatic timeout flush)
     const leader = team.members.find((m) => m.isLeader);
     if (!isTimeout && memberId && leader && leader.id !== memberId) {

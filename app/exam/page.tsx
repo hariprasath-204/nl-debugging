@@ -72,6 +72,7 @@ export default function ExamPage() {
   // Focus Editor Mode & Question view counter
   const [isFocusMode, setIsFocusMode] = useState<boolean>(false);
   const [questionViews, setQuestionViews] = useState<number>(1);
+  const [features, setFeatures] = useState<any>(null);
 
   // Submission dialog
   const [showSubmitModal, setShowSubmitModal] = useState<boolean>(false);
@@ -242,6 +243,10 @@ export default function ExamPage() {
           setSourceCode(getStarterTemplate(chosenLang, activeQ));
         }
 
+        if (exam.features) {
+          setFeatures(exam.features);
+        }
+
         setIsLoading(false);
       } catch (err: any) {
         setInitError(err.message || "Failed to connect to examination server.");
@@ -361,7 +366,7 @@ export default function ExamPage() {
   // 2. Debounced Continuous Autosave
   const triggerAutosave = useCallback(
     (code: string, lang: "cpp" | "java") => {
-      if (!teamId || !sessionToken) return;
+      if (!teamId || !sessionToken || features?.autosave === false) return;
       setAutosaveStatus("saving");
 
       if (autosaveTimeoutRef.current) {
@@ -704,6 +709,13 @@ public class Main {
         const res = await fetch(`/api/exam/status?teamId=${teamId}`);
         const data = await res.json();
         if (data.success) {
+          if (data.features) {
+            setFeatures(data.features);
+          }
+          if (data.isExamGateOpen === false) {
+            setInitError("The examination arena is currently locked by event administrators.");
+            return;
+          }
           if (data.isEnded) {
             router.push("/exam/ended");
             return;
@@ -1193,25 +1205,27 @@ public class Main {
                 </span>
 
                 {/* Focus Editor Mode / View Question Toggle Button */}
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={toggleFocusMode}
-                  className="text-xs"
-                >
-                  {isFocusMode ? (
-                    <>
-                      <Minimize2 className="w-3.5 h-3.5 mr-1.5 text-[#ffd700]" />
-                      <span>Split Screen</span>
-                    </>
-                  ) : (
-                    <>
-                      <Maximize2 className="w-3.5 h-3.5 mr-1.5 text-[#ffd700]" />
-                      <span>Focus Editor</span>
-                    </>
-                  )}
-                </Button>
+                {features?.focusEditorMode !== false && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={toggleFocusMode}
+                    className="text-xs"
+                  >
+                    {isFocusMode ? (
+                      <>
+                        <Minimize2 className="w-3.5 h-3.5 mr-1.5 text-[#ffd700]" />
+                        <span>Split Screen</span>
+                      </>
+                    ) : (
+                      <>
+                        <Maximize2 className="w-3.5 h-3.5 mr-1.5 text-[#ffd700]" />
+                        <span>Focus Editor</span>
+                      </>
+                    )}
+                  </Button>
+                )}
               </div>
 
               {/* Right: Submit Question Solution Button */}
@@ -1220,10 +1234,19 @@ public class Main {
                   type="button"
                   variant="cyan"
                   size="sm"
+                  disabled={features?.finalSubmission === false}
                   onClick={() => setShowSubmitModal(true)}
-                  className="shadow-[#ffd700]/20 font-bold"
+                  title={
+                    features?.finalSubmission === false
+                      ? "Final submissions are currently locked by administrators."
+                      : "Submit Question Solution"
+                  }
+                  className={`shadow-[#ffd700]/20 font-bold ${
+                    features?.finalSubmission === false ? "opacity-50 cursor-not-allowed" : ""
+                  }`}
                 >
-                  <Send className="w-3.5 h-3.5 mr-1.5" /> Submit Solution
+                  <Send className="w-3.5 h-3.5 mr-1.5" />
+                  {features?.finalSubmission === false ? "Submissions Locked" : "Submit Solution"}
                 </Button>
               </div>
             </div>
@@ -1316,12 +1339,20 @@ public class Main {
           </div>
 
           {/* Description */}
-          <div className="space-y-2 relative z-10 text-xs sm:text-sm leading-relaxed text-slate-300 whitespace-pre-wrap font-sans">
-            <h3 className="font-cinzel text-xs uppercase font-bold text-[#e7ca7a] tracking-wider">
-              Problem Statement
-            </h3>
-            <p>{question?.description}</p>
-          </div>
+          {features?.questionViewing === false ? (
+            <div className="p-4 rounded-xl bg-amber-950/40 border border-amber-500/40 text-amber-300 text-xs text-center font-cinzel space-y-1">
+              <Lock className="w-5 h-5 mx-auto text-amber-400" />
+              <div className="font-bold">PROBLEM STATEMENT HIDDEN</div>
+              <div className="text-[11px] text-amber-200/80">Question viewing is restricted by competition administrators.</div>
+            </div>
+          ) : (
+            <div className="space-y-2 relative z-10 text-xs sm:text-sm leading-relaxed text-slate-300 whitespace-pre-wrap font-sans">
+              <h3 className="font-cinzel text-xs uppercase font-bold text-[#e7ca7a] tracking-wider">
+                Problem Statement
+              </h3>
+              <p>{question?.description}</p>
+            </div>
+          )}
 
           {/* Input & Output Format */}
           <div className="space-y-4 relative z-10 text-xs sm:text-sm">
@@ -1429,6 +1460,8 @@ public class Main {
               autosaveStatus={autosaveStatus}
               onPasteCode={handlePasteCode}
               defaultTemplate={getStarterTemplate(language, question)}
+              cppDisabled={features?.cppCompiler === false}
+              javaDisabled={features?.javaCompiler === false}
             />
           </div>
 
@@ -1439,6 +1472,17 @@ public class Main {
               isRunning={isRunning}
               result={consoleResult}
               onClear={() => setConsoleResult(null)}
+              disabled={
+                features?.customRun === false ||
+                (language === "cpp" && features?.cppCompiler === false) ||
+                (language === "java" && features?.javaCompiler === false)
+              }
+              disabledReason={
+                (language === "cpp" && features?.cppCompiler === false) ||
+                (language === "java" && features?.javaCompiler === false)
+                  ? `${language.toUpperCase()} compiler is disabled by administrator`
+                  : "Custom run execution is disabled by event administrator"
+              }
             />
           </div>
         </div>

@@ -1,9 +1,23 @@
 import { NextResponse } from "next/server";
-import { getTeamAsync } from "@/lib/db-store";
+import { getTeamAsync, saveTeamAsync, getMasterConfigAsync } from "@/lib/db-store";
 import { acquireOrResumeSessionAsync } from "@/lib/session-lock";
 
 export async function POST(req: Request) {
   try {
+    const config = await getMasterConfigAsync();
+
+    // Check if team login is disabled by administrator
+    if (config.features?.teamLogin === false) {
+      return NextResponse.json(
+        {
+          success: false,
+          code: "LOGIN_DISABLED",
+          error: "Candidate team login is currently paused by event administrators. Please wait for announcement.",
+        },
+        { status: 403 }
+      );
+    }
+
     const body = await req.json();
     const { teamId, leaderIdentifier, deviceId } = body;
 
@@ -88,9 +102,31 @@ export async function POST(req: Request) {
 
     const session = lockResult.session!;
 
+    const faceRecognitionEnabled =
+      config.features?.faceRecognition !== false &&
+      config.faceRecognition?.enabled &&
+      config.faceRecognition?.mode !== "disabled";
+
+    // If face recognition is disabled globally, auto-verify team members
+    if (!faceRecognitionEnabled && team.members) {
+      let needsSave = false;
+      team.members.forEach((m) => {
+        if (!m.verified) {
+          m.verified = true;
+          m.faceMatchScore = 100;
+          m.verificationTimestamp = Date.now();
+          needsSave = true;
+        }
+      });
+      if (needsSave) {
+        await saveTeamAsync(team);
+      }
+    }
+
     const response = NextResponse.json({
       success: true,
       message: "Login successful.",
+      faceRecognitionEnabled,
       team: {
         id: team.id,
         teamName: team.teamName,

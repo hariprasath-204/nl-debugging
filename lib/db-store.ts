@@ -477,27 +477,60 @@ export const appStore: DataStore = {
 globalForStore.appStore = appStore;
 
 function mergeMasterConfig(base: MasterEventConfig, remote: Partial<MasterEventConfig>): MasterEventConfig {
+  const mergedFeatures = {
+    ...base.features,
+    ...(remote.features || {}),
+    maintenanceMessage: (
+      remote.features?.maintenanceMessage ||
+      base.features?.maintenanceMessage ||
+      ""
+    )
+      .replace(/2K27/g, "2k26")
+      .replace(/2027/g, "2026"),
+  };
+
+  const mergedFaceRecognition = {
+    ...base.faceRecognition,
+    ...(remote.faceRecognition || {}),
+  };
+  // Harmonize face recognition with feature toggle
+  if (mergedFeatures.faceRecognition === false) {
+    mergedFaceRecognition.enabled = false;
+    mergedFaceRecognition.mode = "disabled";
+  } else if (remote.faceRecognition && (remote.faceRecognition.enabled === false || remote.faceRecognition.mode === "disabled")) {
+    mergedFeatures.faceRecognition = false;
+  }
+
+  const mergedCompiler = {
+    ...base.compiler,
+    ...(remote.compiler || {}),
+  };
+  if (typeof mergedFeatures.cppCompiler === "boolean") {
+    mergedCompiler.cppEnabled = mergedFeatures.cppCompiler;
+  }
+  if (typeof mergedFeatures.javaCompiler === "boolean") {
+    mergedCompiler.javaEnabled = mergedFeatures.javaCompiler;
+  }
+
+  const mergedWatermark = {
+    ...base.watermark,
+    ...(remote.watermark || {}),
+  };
+  if (typeof mergedFeatures.watermark === "boolean") {
+    mergedWatermark.enabled = mergedFeatures.watermark;
+  }
+
   return {
     ...base,
     ...remote,
     event: { ...base.event, ...(remote.event || {}) },
     team: { ...base.team, ...(remote.team || {}) },
-    faceRecognition: { ...base.faceRecognition, ...(remote.faceRecognition || {}) },
+    faceRecognition: mergedFaceRecognition,
     examination: { ...base.examination, ...(remote.examination || {}) },
-    compiler: { ...base.compiler, ...(remote.compiler || {}) },
+    compiler: mergedCompiler,
     apiKeys: { ...base.apiKeys, ...(remote.apiKeys || {}) },
-    watermark: { ...base.watermark, ...(remote.watermark || {}) },
-    features: {
-      ...base.features,
-      ...(remote.features || {}),
-      maintenanceMessage: (
-        remote.features?.maintenanceMessage ||
-        base.features?.maintenanceMessage ||
-        ""
-      )
-        .replace(/2K27/g, "2k26")
-        .replace(/2027/g, "2026"),
-    },
+    watermark: mergedWatermark,
+    features: mergedFeatures,
     security: { ...base.security, ...(remote.security || {}) },
     general: {
       ...base.general,
