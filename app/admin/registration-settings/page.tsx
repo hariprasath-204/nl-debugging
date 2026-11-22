@@ -106,7 +106,7 @@ export default function RegistrationSettingsPage() {
             Registration Portal Settings
           </h1>
           <p className="text-xs text-slate-400 font-sans">
-            Open, pause, or close public team registrations for NL- CODATHAN 2k26.
+            Open, pause, or close public team registrations for NATIONAL LEVEL CODATHAN 2k26.
           </p>
         </div>
 

@@ -422,7 +422,7 @@ export default function UnifiedSiteAndFeatureControlPage() {
                   rows={2}
                   value={features.maintenanceMessage || ""}
                   onChange={(e) => setFeatures({ ...features, maintenanceMessage: e.target.value })}
-                  placeholder="The NL- CODATHAN 2k26 Portal is undergoing scheduled server updates. Please stand by."
+                  placeholder="The NATIONAL LEVEL CODATHAN 2k26 Portal is undergoing scheduled server updates. Please stand by."
                   className="w-full px-3 py-2 rounded-lg bg-[#06070a] border border-rose-700 text-white text-xs font-sans focus:outline-none"
                 />
                 <button

@@ -69,7 +69,7 @@ export default function ConfirmationPage() {
             Registration Decree Confirmed!
           </h2>
           <p className="text-xs sm:text-sm text-slate-300 font-sans max-w-md">
-            &quot;Your team is officially recorded in the Great Registry of NL- CODATHAN 2k26. Harry &amp; Hermione wish you clean compilations!&quot;
+            &quot;Your team is officially recorded in the Great Registry of NATIONAL LEVEL CODATHAN 2k26. Harry &amp; Hermione wish you clean compilations!&quot;
           </p>
         </div>
       </div>
@@ -145,14 +145,13 @@ export default function ConfirmationPage() {
         {/* Registered Members List */}
         <div className="space-y-3">
           <h3 className="font-cinzel text-xs font-bold text-[#1a1612] uppercase tracking-wider flex items-center gap-2">
-            <Users className="w-4 h-4 text-[#785e2b]" /> Registered Triad Members (Exact 3)
+            <Users className="w-4 h-4 text-[#785e2b]" /> Registered Duo Members (Exact 2)
           </h3>
 
           <div className="divide-y divide-[#8c6d3b]/30 rounded-lg bg-[#f7efdc] border border-[#8c6d3b]/40 overflow-hidden">
             {(teamData?.members || [
               { name: "Arun Kumar S", registerNumber: "24MCA001", isLeader: true },
               { name: "Bala Subramanian M", registerNumber: "24MCA002", isLeader: false },
-              { name: "Chitra Devi P", registerNumber: "24MCA003", isLeader: false },
             ]).map((member: any, i: number) => (
               <div key={i} className="p-3 flex items-center justify-between text-xs sm:text-sm">
                 <div className="flex items-center gap-2.5">
@@ -181,7 +180,7 @@ export default function ConfirmationPage() {
         <div className="p-4 rounded-lg bg-[#f0e4cc] border border-[#8c6d3b]/50 text-xs text-[#2d2419] space-y-1">
           <p className="font-cinzel font-bold text-[#1a1612]">Examination Protocols:</p>
           <p>1. Present this receipt or your <strong>Team ID ({teamData?.id || "COD27-T01"})</strong> at the PG Lab desk.</p>
-          <p>2. All 3 members must sit together at the designated computer and complete webcam face verification.</p>
+          <p>2. Both 2 registered members must sit together at the designated computer.</p>
           <p>3. Only 1 PC per team is allowed. Multi-device logins will trigger immediate disqualification wards.</p>
         </div>
 

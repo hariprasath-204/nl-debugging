@@ -101,7 +101,7 @@ export default function RegistrationsManagementPage() {
         <div>
           <h1 className="text-2xl font-extrabold text-white">Registration Management</h1>
           <p className="text-xs text-slate-400">
-            Review student registrations, verify 3-member team compositions, and approve eligibility.
+            Review student registrations, verify 2-member team compositions, and approve eligibility.
           </p>
         </div>
 

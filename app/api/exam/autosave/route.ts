@@ -15,7 +15,7 @@ export async function POST(req: Request) {
     }
 
     const sessionCheck = validateSession(teamId, token);
-    if (!sessionCheck.allowed) {
+    if (!sessionCheck.allowed && sessionCheck.reason === "ALREADY_LOGGED_IN") {
       return NextResponse.json(
         { success: false, code: "ALREADY_LOGGED_IN", error: sessionCheck.message },
         { status: 409 }

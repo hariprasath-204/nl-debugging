@@ -173,13 +173,13 @@ export default function TeamDashboard() {
         </div>
       </div>
 
-      {/* Three Members Showcase */}
+      {/* Two Members Showcase */}
       <div className="space-y-4">
         <h3 className="font-cinzel text-sm font-bold text-[#ffd700] uppercase tracking-wider flex items-center gap-2">
-          <Users className="w-4 h-4 text-[#ffd700]" /> Registered Triad Roster
+          <Users className="w-4 h-4 text-[#ffd700]" /> Registered Duo Squad (2 Members)
         </h3>
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
           {team.members.map((m: any, idx: number) => (
             <div
               key={idx}

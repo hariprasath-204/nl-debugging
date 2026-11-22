@@ -30,7 +30,17 @@ export default function HomePage() {
       .then((data) => {
         if (data.success && data.config) {
           if (data.config.general) {
-            setGeneral(data.config.general);
+            const g = { ...data.config.general };
+            if (g.eventName) {
+              g.eventName = g.eventName.replace(/\bNL\s*-\s*/gi, "NATIONAL LEVEL ").replace(/\bNL\s+/gi, "NATIONAL LEVEL ");
+            }
+            if (g.heroDescription) {
+              g.heroDescription = g.heroDescription.replace(/\bNL\s*-\s*/gi, "NATIONAL LEVEL ").replace(/\bNL\s+/gi, "NATIONAL LEVEL ");
+            }
+            if (g.ctaTitle) {
+              g.ctaTitle = g.ctaTitle.replace(/\bNL\s*-\s*/gi, "NATIONAL LEVEL ").replace(/\bNL\s+/gi, "NATIONAL LEVEL ");
+            }
+            setGeneral(g);
           }
           if (
             data.config.features?.registration === false ||

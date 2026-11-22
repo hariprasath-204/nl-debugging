@@ -6,6 +6,7 @@ import {
   getAllQuestionsAsync,
   evaluateSubmission,
   getCodeDraft,
+  saveCodeDraft,
   getMasterConfigAsync,
 } from "@/lib/db-store";
 import { validateSessionAsync } from "@/lib/session-lock";
@@ -146,6 +147,17 @@ export async function POST(req: Request) {
       );
     }
 
+    // Permanently persist final submitted code into code drafts
+    saveCodeDraft({
+      teamId: team.id,
+      examId: "codathan-2k26",
+      language: langToSubmit,
+      sourceCode: codeToSubmit,
+      version: (draft?.version || 0) + 1,
+      updatedAt: now,
+      savedBySessionId: token,
+    });
+
     const submissionId = generateSubmissionId();
     const submission: Submission = {
       id: submissionId,
@@ -234,19 +246,19 @@ export async function POST(req: Request) {
       : "SUBMISSION RECEIVED SUCCESSFULLY!";
     let participantMessage = isTimeout
       ? "Your examination timer concluded. Your latest code draft has been recorded securely in the archives."
-      : "Your submission has been recorded successfully. Thank you for participating in NL- CODATHAN 2k26.";
+      : "Your submission has been recorded successfully. Thank you for participating in NATIONAL LEVEL CODATHAN 2k26.";
     let statusBadge: "success" | "pending" | "review" = isTimeout ? "review" : "success";
 
     if (!isTimeout) {
       if (evaluated.allPassed) {
         participantHeading = "TASK COMPLETED SUCCESSFULLY!";
         participantMessage =
-          "Congratulations! Your solution has successfully passed all test cases. Your submission has been recorded successfully. Thank you for participating in NL- CODATHAN 2k26.";
+          "Congratulations! Your solution has successfully passed all test cases. Your submission has been recorded successfully. Thank you for participating in NATIONAL LEVEL CODATHAN 2k26.";
         statusBadge = "success";
       } else if (evaluated.status === "completed") {
         participantHeading = "SUBMISSION RECEIVED SUCCESSFULLY!";
         participantMessage =
-          "Your solution has been evaluated and recorded. Thank you for participating in NL- CODATHAN 2k26.";
+          "Your solution has been evaluated and recorded. Thank you for participating in NATIONAL LEVEL CODATHAN 2k26.";
         statusBadge = "success";
       } else {
         participantHeading = "SUBMISSION UNDER REVIEW";

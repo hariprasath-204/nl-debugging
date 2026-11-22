@@ -37,7 +37,7 @@ function cleanForFirestore<T>(data: T): any {
 // Default Master Configuration
 const defaultMasterConfig: MasterEventConfig = {
   event: {
-    name: "NL- CODATHAN 2k26",
+    name: "NATIONAL LEVEL CODATHAN 2k26",
     description: "National Level Collegiate Coding Championship",
     date: "2026-12-10",
     registrationOpenAt: "2026-11-01T09:00:00",
@@ -71,7 +71,7 @@ const defaultMasterConfig: MasterEventConfig = {
     provider: "Official Biometric Neural Embedding Service",
   },
   examination: {
-    title: "NL- CODATHAN 2k26 Grand Finals",
+    title: "NATIONAL LEVEL CODATHAN 2k26 Grand Finals",
     description: "Algorithmic Problem Solving & Optimization Network",
     durationMinutes: 120,
     allowCodeEditingAfterSubmit: false,
@@ -144,12 +144,12 @@ const defaultMasterConfig: MasterEventConfig = {
     leaderboard: true,
     participantNotifications: true,
     maintenanceMode: false,
-    maintenanceMessage: "The NL- CODATHAN 2k26 Portal is undergoing scheduled server updates. Please stand by.",
+    maintenanceMessage: "The NATIONAL LEVEL CODATHAN 2k26 Portal is undergoing scheduled server updates. Please stand by.",
   },
   announcements: [
     {
       id: "ann-1",
-      title: "Welcome to NL- CODATHAN 2k26",
+      title: "Welcome to NATIONAL LEVEL CODATHAN 2k26",
       message: "Teams must ensure both members verify identity before entering the examination terminal.",
       priority: "high",
       target: "all",
@@ -174,7 +174,7 @@ const defaultMasterConfig: MasterEventConfig = {
     adminSessionTimeoutMinutes: 120,
   },
   general: {
-    eventName: "NL- CODATHAN 2k26",
+    eventName: "NATIONAL LEVEL CODATHAN 2k26",
     institutionName: "Ayya Nadar Janaki Ammal College (Autonomous)",
     departmentName: "Department of Computer Applications (MCA)",
     location: "Sivakasi - 626124, Tamil Nadu, India",
@@ -189,7 +189,7 @@ const defaultMasterConfig: MasterEventConfig = {
     eventDateString: "DECEMBER 10, 2026 • 120 MINUTES",
     countdownTargetIso: "2026-12-10T09:30:00+05:30",
     heroDescription:
-      "Welcome to the official NL- CODATHAN 2k26 examination and competitive programming arena. Two-member teams battle on a single computer under strict live biometric scrutiny.",
+      "Welcome to the official NATIONAL LEVEL CODATHAN 2k26 examination and competitive programming arena. Two-member teams battle on a single computer under strict live biometric scrutiny.",
     countdownTitle: "✦ THE GREAT TOURNAMENT COMMENCES IN ✦",
 
     // Quick Stats Defaults
@@ -269,7 +269,7 @@ const defaultMasterConfig: MasterEventConfig = {
 
     // Arena Ready CTA
     ctaBadge: "ARENA READY",
-    ctaTitle: "Are You Ready for NL- CODATHAN 2k26?",
+    ctaTitle: "Are You Ready for NATIONAL LEVEL CODATHAN 2k26?",
     ctaSubtitle:
       "Ensure your 2-member squad is registered and ready to enter the live arena.",
 
@@ -528,6 +528,29 @@ export async function getMasterConfigAsync(): Promise<MasterEventConfig> {
       console.error("Firestore getMasterConfigAsync error:", e);
     }
   }
+
+  // Normalize all legacy NL- prefixes to NATIONAL LEVEL
+  const normalizeNl = (s?: string): string =>
+    s ? s.replace(/\bNL\s*-\s*/gi, "NATIONAL LEVEL ").replace(/\bNL\s+/gi, "NATIONAL LEVEL ") : "";
+
+  if (appStore.config.general) {
+    if (appStore.config.general.eventName) {
+      appStore.config.general.eventName = normalizeNl(appStore.config.general.eventName) || "NATIONAL LEVEL CODATHAN 2k26";
+    }
+    if (appStore.config.general.heroDescription) {
+      appStore.config.general.heroDescription = normalizeNl(appStore.config.general.heroDescription);
+    }
+    if (appStore.config.general.ctaTitle) {
+      appStore.config.general.ctaTitle = normalizeNl(appStore.config.general.ctaTitle);
+    }
+  }
+  if (appStore.config.event?.name) {
+    appStore.config.event.name = normalizeNl(appStore.config.event.name) || "NATIONAL LEVEL CODATHAN 2k26";
+  }
+  if (appStore.config.examination?.title) {
+    appStore.config.examination.title = normalizeNl(appStore.config.examination.title) || "NATIONAL LEVEL CODATHAN 2k26 Grand Finals";
+  }
+
   if (!Array.isArray(appStore.config.announcements)) {
     if (appStore.config.announcements && typeof appStore.config.announcements === "object") {
       appStore.config.announcements = Object.values(appStore.config.announcements);

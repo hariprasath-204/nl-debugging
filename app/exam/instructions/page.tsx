@@ -77,8 +77,8 @@ export default function InstructionsPage() {
 
   const instructions = [
     {
-      title: "Triad Squad & Collaboration",
-      desc: "Each team consists of exactly 3 registered members. All three members must collaborate exclusively using this designated computer.",
+      title: "Duo Squad & Collaboration",
+      desc: "Each team consists of exactly 2 registered members. Both members must collaborate exclusively using this designated computer.",
     },
     {
       title: "Strict Single-Device Ward",
@@ -89,8 +89,8 @@ export default function InstructionsPage() {
       desc: "The countdown is maintained strictly by the backend server. Page refreshes, network drops, or local system clock edits will not alter the deadline.",
     },
     {
-      title: "Continuous Autosave Protection",
-      desc: "Your source code is debounced and continuously backed up to the database. In case of unexpected interruption, your work will be restored upon re-opening.",
+      title: "Manual Code Save & Final Submission",
+      desc: "Save your solution draft at any time using the Save Code button in the editor. When submitting the solution, your final code is automatically saved and evaluated.",
     },
     {
       title: "Squad Leader Final Submission",
@@ -178,7 +178,7 @@ export default function InstructionsPage() {
             )}
           </div>
           <span className="text-xs sm:text-sm text-slate-200 leading-relaxed font-sans">
-            I and my two team members have read, understood, and solemnly agree to adhere to all the rules of <strong className="text-[#ffd700]">{siteConfig.name}</strong>. We confirm that we are using only this designated computer and understand that violations will lead to instant disqualification.
+            Both registered team members have read, understood, and solemnly agree to adhere to all the rules of <strong className="text-[#ffd700]">{siteConfig.name}</strong>. We confirm that we are using only this designated computer and understand that violations will lead to instant disqualification.
           </span>
         </label>
 

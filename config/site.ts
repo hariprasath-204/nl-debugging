@@ -1,5 +1,5 @@
 export const siteConfig = {
-  name: "NL- CODATHAN 2k26",
+  name: "NATIONAL LEVEL CODATHAN 2k26",
   edition: "2k26",
   tagline: "National Level Collegiate Coding Championship",
   institution: "Ayya Nadar Janaki Ammal College (Autonomous)",

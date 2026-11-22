@@ -2,7 +2,7 @@
 
 import React, { useState } from "react";
 import dynamic from "next/dynamic";
-import { Code2, RotateCcw, Check, Loader2, AlertCircle } from "lucide-react";
+import { Code2, RotateCcw, Check, Loader2, AlertCircle, Save } from "lucide-react";
 import { normalizeCodeNewlines } from "@/lib/utils";
 import { modalConfirm } from "./ui/modal-popup";
 
@@ -22,7 +22,8 @@ interface MonacoEditorProps {
   onLanguageChange: (lang: "cpp" | "java") => void;
   sourceCode: string;
   onChange: (value: string) => void;
-  autosaveStatus: "saved" | "saving" | "offline" | "error";
+  autosaveStatus: "saved" | "saving" | "offline" | "error" | "unsaved";
+  onSave?: () => void;
   readOnly?: boolean;
   onPasteCode?: (pastedText: string) => void;
   defaultTemplate?: string;
@@ -36,6 +37,7 @@ export function MonacoEditor({
   sourceCode,
   onChange,
   autosaveStatus,
+  onSave,
   readOnly = false,
   onPasteCode,
   defaultTemplate = "",
@@ -53,35 +55,6 @@ export function MonacoEditor({
     );
     if (ok) {
       onChange(normalizeCodeNewlines(defaultTemplate || ""));
-    }
-  };
-
-  const getAutosaveBadge = () => {
-    switch (autosaveStatus) {
-      case "saving":
-        return (
-          <span className="flex items-center gap-1.5 text-xs text-amber-400 bg-amber-500/10 px-2 py-0.5 rounded border border-amber-500/20">
-            <Loader2 className="w-3 h-3 animate-spin" /> Saving...
-          </span>
-        );
-      case "saved":
-        return (
-          <span className="flex items-center gap-1.5 text-xs text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded border border-emerald-500/20">
-            <Check className="w-3 h-3" /> Saved
-          </span>
-        );
-      case "offline":
-        return (
-          <span className="flex items-center gap-1.5 text-xs text-slate-400 bg-slate-800 px-2 py-0.5 rounded border border-slate-700">
-            Offline
-          </span>
-        );
-      case "error":
-        return (
-          <span className="flex items-center gap-1.5 text-xs text-rose-400 bg-rose-500/10 px-2 py-0.5 rounded border border-rose-500/20">
-            <AlertCircle className="w-3 h-3" /> Save Failed
-          </span>
-        );
     }
   };
 
@@ -130,9 +103,41 @@ export function MonacoEditor({
           </div>
         </div>
 
-        {/* Right tools: Font size, Reset, Autosave badge */}
+        {/* Right tools: Single Save Button, Font size, Reset */}
         <div className="flex items-center gap-3">
-          {getAutosaveBadge()}
+          {/* Single Save Code Button */}
+          {onSave && (
+            <button
+              type="button"
+              onClick={onSave}
+              disabled={autosaveStatus === "saving" || readOnly}
+              title="Save current code to server"
+              className={`flex items-center gap-1.5 px-3 py-1 rounded text-xs font-semibold font-cinzel transition-all shadow-sm ${
+                autosaveStatus === "saving"
+                  ? "bg-amber-600/30 text-amber-300 border border-amber-500/40 cursor-wait"
+                  : autosaveStatus === "saved"
+                  ? "bg-emerald-950/70 text-emerald-300 border border-emerald-500/50 hover:bg-emerald-900/80"
+                  : "bg-gradient-to-r from-[#c5a059] to-[#ffd700] text-black font-bold hover:brightness-110 active:scale-95"
+              }`}
+            >
+              {autosaveStatus === "saving" ? (
+                <>
+                  <Loader2 className="w-3.5 h-3.5 animate-spin text-amber-300" />
+                  <span>SAVING...</span>
+                </>
+              ) : autosaveStatus === "saved" ? (
+                <>
+                  <Check className="w-3.5 h-3.5 text-emerald-400" />
+                  <span>SAVED</span>
+                </>
+              ) : (
+                <>
+                  <Save className="w-3.5 h-3.5" />
+                  <span>SAVE CODE</span>
+                </>
+              )}
+            </button>
+          )}
 
           <div className="flex items-center gap-1 text-xs text-slate-400 bg-navy-950 px-2 py-1 rounded border border-slate-800">
             <span>Font:</span>

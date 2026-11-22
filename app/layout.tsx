@@ -10,9 +10,9 @@ import { GlobalMagicalBackground } from "@/components/global-magical-background"
 import { siteConfig } from "@/config/site";
 
 export const metadata: Metadata = {
-  title: "NL- CODATHAN 2k26",
+  title: "NATIONAL LEVEL CODATHAN 2k26",
   description:
-    "NL- CODATHAN 2k26 - National Level Coding Championship organized by Department of Computer Applications, Ayya Nadar Janaki Ammal College, Sivakasi.",
+    "NATIONAL LEVEL CODATHAN 2k26 - National Level Coding Championship organized by Department of Computer Applications, Ayya Nadar Janaki Ammal College, Sivakasi.",
   icons: {
     icon: [
       { url: "/icon.png" },

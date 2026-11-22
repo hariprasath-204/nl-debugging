@@ -20,7 +20,7 @@ node scripts/test-java.mjs
 
 ### Test 1: Team Registration
 - Navigate to `/register`.
-- Verify form validates exactly 3 members.
+- Verify form validates exactly 2 members.
 - Try submitting duplicate emails or register numbers: Verify duplicate alert is shown.
 - Upload photos: Verify image preview appears.
 - Submit form: Verify redirect to `/register/confirmation` with generated Team ID.

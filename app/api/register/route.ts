@@ -34,7 +34,7 @@ export async function POST(req: Request) {
     }
 
     // Dynamic team size check
-    const requiredSize = config.team?.requiredMembers || 3;
+    const requiredSize = config.team?.requiredMembers || 2;
     if (!Array.isArray(members) || members.length < 1) {
       return NextResponse.json(
         {

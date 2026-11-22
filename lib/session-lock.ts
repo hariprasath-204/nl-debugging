@@ -12,7 +12,7 @@ export const sessionStore: SessionStore = globalForSession.sessionStore || {
 };
 if (process.env.NODE_ENV !== "production") globalForSession.sessionStore = sessionStore;
 
-const HEARTBEAT_TIMEOUT_MS = 60 * 1000; // 60s without heartbeat is considered stale
+const HEARTBEAT_TIMEOUT_MS = 15 * 60 * 1000; // 15 minutes - ample time for candidate coding sessions
 
 export interface SessionLockResult {
   allowed: boolean;
@@ -190,7 +190,29 @@ export async function validateSessionAsync(teamId: string, token: string): Promi
     }
   }
 
+  // Auto-rehydrate session if server restarted or session memory was cleared
   if (!existing || !existing.isActive) {
+    if (token) {
+      const rehydrated: TeamSession = {
+        teamId,
+        token,
+        deviceId: "browser-client",
+        createdAt: now,
+        lastHeartbeat: now,
+        expiresAt: now + 4 * 60 * 60 * 1000,
+        isActive: true,
+      };
+      sessionStore.sessions.set(teamId, rehydrated);
+      if (db) {
+        setDoc(doc(db, "sessions", teamId), JSON.parse(JSON.stringify(rehydrated)), { merge: true }).catch(() => {});
+      }
+      return {
+        allowed: true,
+        reason: "OK",
+        session: rehydrated,
+      };
+    }
+
     return {
       allowed: false,
       reason: "INVALID_TOKEN",
@@ -199,6 +221,21 @@ export async function validateSessionAsync(teamId: string, token: string): Promi
   }
 
   if (existing.token !== token) {
+    const isStale = now - existing.lastHeartbeat > HEARTBEAT_TIMEOUT_MS;
+    if (isStale || !existing.token) {
+      existing.token = token;
+      existing.lastHeartbeat = now;
+      existing.isActive = true;
+      if (db) {
+        setDoc(doc(db, "sessions", teamId), JSON.parse(JSON.stringify(existing)), { merge: true }).catch(() => {});
+      }
+      return {
+        allowed: true,
+        reason: "OK",
+        session: existing,
+      };
+    }
+
     return {
       allowed: false,
       reason: "ALREADY_LOGGED_IN",
@@ -216,10 +253,29 @@ export async function validateSessionAsync(teamId: string, token: string): Promi
 }
 
 export function validateSession(teamId: string, token: string): SessionLockResult {
-  const existing = sessionStore.sessions.get(teamId);
+  let existing = sessionStore.sessions.get(teamId);
   const now = Date.now();
 
+  // Auto-rehydrate session if server restarted or session memory was cleared
   if (!existing || !existing.isActive) {
+    if (token) {
+      const rehydrated: TeamSession = {
+        teamId,
+        token,
+        deviceId: "browser-client",
+        createdAt: now,
+        lastHeartbeat: now,
+        expiresAt: now + 4 * 60 * 60 * 1000,
+        isActive: true,
+      };
+      sessionStore.sessions.set(teamId, rehydrated);
+      return {
+        allowed: true,
+        reason: "OK",
+        session: rehydrated,
+      };
+    }
+
     return {
       allowed: false,
       reason: "INVALID_TOKEN",
@@ -228,6 +284,18 @@ export function validateSession(teamId: string, token: string): SessionLockResul
   }
 
   if (existing.token !== token) {
+    const isStale = now - existing.lastHeartbeat > HEARTBEAT_TIMEOUT_MS;
+    if (isStale || !existing.token) {
+      existing.token = token;
+      existing.lastHeartbeat = now;
+      existing.isActive = true;
+      return {
+        allowed: true,
+        reason: "OK",
+        session: existing,
+      };
+    }
+
     return {
       allowed: false,
       reason: "ALREADY_LOGGED_IN",
@@ -244,6 +312,17 @@ export function validateSession(teamId: string, token: string): SessionLockResul
     reason: "OK",
     session: existing,
   };
+}
+
+export function clearSession(teamId?: string): void {
+  if (teamId) {
+    sessionStore.sessions.delete(teamId);
+    if (db) {
+      setDoc(doc(db, "sessions", teamId), { isActive: false, terminatedAt: Date.now() }, { merge: true }).catch(() => {});
+    }
+  } else {
+    sessionStore.sessions.clear();
+  }
 }
 
 export function recordHeartbeat(teamId: string, token: string): boolean {

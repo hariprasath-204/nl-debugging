@@ -104,7 +104,7 @@ export function GlobalMagicalBackground() {
 
     // 2. Two Luminous Magical Light Stamps (Replacing all candles)
     // Stamp 1: Top-Left Hogwarts Crest Seal of Light
-    // Stamp 2: Bottom-Right Triad Celestial Sigil of Light
+    // Stamp 2: Bottom-Right Celestial Sigil of Light
     const stamps: LightStamp[] = [
       {
         xPercent: 14,

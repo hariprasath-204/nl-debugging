@@ -34,7 +34,7 @@ Explicitly releases active PC session lock.
 ## 2. Registration System
 
 ### `POST /api/register`
-Registers a 3-member team with photos and validates against duplicates.
+Registers a 2-member team with photos and validates against duplicates.
 - **Payload:**
   ```json
   {

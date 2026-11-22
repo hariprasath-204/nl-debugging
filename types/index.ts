@@ -261,7 +261,7 @@ export interface EventConfig {
 export interface TeamConfig {
   minMembers: number;
   maxMembers: number;
-  requiredMembers: number; // default 3
+  requiredMembers: number; // default 2
   leaderRequired: boolean;
   allowRegistrationWithFewer: boolean;
   allowEditsAfterSubmission: boolean;

@@ -82,7 +82,10 @@ export function Navbar() {
               )}
               {general?.eventName && (
                 <span>
-                  {general.eventName.toUpperCase()}
+                  {(general.eventName || "NATIONAL LEVEL CODATHAN 2k26")
+                    .replace(/\bNL\s*-\s*/gi, "NATIONAL LEVEL ")
+                    .replace(/\bNL\s+/gi, "NATIONAL LEVEL ")
+                    .toUpperCase()}
                   {general?.statTeamSize ? ` • ${general.statTeamSize}-MEMBER TEAMS` : ""}
                   {general?.statDuration ? ` • ${general.statDuration} MINUTES` : ""} ✦
                 </span>
@@ -95,7 +98,10 @@ export function Navbar() {
               )}
               {general?.eventName && (
                 <span>
-                  {general.eventName.toUpperCase()}
+                  {(general.eventName || "NATIONAL LEVEL CODATHAN 2k26")
+                    .replace(/\bNL\s*-\s*/gi, "NATIONAL LEVEL ")
+                    .replace(/\bNL\s+/gi, "NATIONAL LEVEL ")
+                    .toUpperCase()}
                   {general?.statTeamSize ? ` • ${general.statTeamSize}-MEMBER TEAMS` : ""}
                   {general?.statDuration ? ` • ${general.statDuration} MINUTES` : ""} ✦
                 </span>
@@ -124,7 +130,7 @@ export function Navbar() {
             <div className="relative h-14 w-44 sm:w-52">
               <Image
                 src="/hp-assets/codathon-gold-logo.png"
-                alt="NL- CODATHAN 2k26"
+                alt="NATIONAL LEVEL CODATHAN 2k26"
                 fill
                 priority
                 sizes="220px"

@@ -29,6 +29,7 @@ import {
   Bell,
   X,
   Wand2,
+  Save,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useFullscreenGate } from "@/hooks/useFullscreenGate";
@@ -67,7 +68,7 @@ export default function ExamPage() {
   // Editor and console state
   const [language, setLanguage] = useState<"cpp" | "java">("cpp");
   const [sourceCode, setSourceCode] = useState<string>("");
-  const [autosaveStatus, setAutosaveStatus] = useState<"saved" | "saving" | "offline" | "error">("saved");
+  const [autosaveStatus, setAutosaveStatus] = useState<"saved" | "saving" | "offline" | "error" | "unsaved">("saved");
   const [consoleResult, setConsoleResult] = useState<ExecutionResult | null>(null);
   const [isRunning, setIsRunning] = useState<boolean>(false);
 
@@ -279,6 +280,21 @@ export default function ExamPage() {
     initExam();
   }, [router]);
 
+  // Periodic session heartbeat (every 30s) to keep workstation session active and alive
+  useEffect(() => {
+    if (!teamId || !sessionToken) return;
+
+    const interval = setInterval(() => {
+      fetch("/api/auth/verify-session", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ teamId, token: sessionToken }),
+      }).catch(() => {});
+    }, 30000);
+
+    return () => clearInterval(interval);
+  }, [teamId, sessionToken]);
+
   // Single debounced violation handler for fullscreen exits, window blurs, and tab switching
   const lastViolationTimeRef = useRef<number>(0);
 
@@ -384,40 +400,47 @@ export default function ExamPage() {
     [teamId, sessionToken]
   );
 
-  // 2. Debounced Continuous Autosave
-  const triggerAutosave = useCallback(
-    (code: string, lang: "cpp" | "java") => {
-      if (!teamId || !sessionToken || features?.autosave === false) return;
+  // 2. Manual Save Code Draft
+  const handleManualSaveCode = useCallback(
+    async (showNotification = false): Promise<boolean> => {
+      if (!teamId || !sessionToken) return false;
       setAutosaveStatus("saving");
 
-      if (autosaveTimeoutRef.current) {
-        clearTimeout(autosaveTimeoutRef.current);
-      }
+      try {
+        const res = await fetch("/api/exam/autosave", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            teamId,
+            token: sessionToken,
+            language,
+            sourceCode,
+          }),
+        });
 
-      autosaveTimeoutRef.current = setTimeout(async () => {
-        try {
-          const res = await fetch("/api/exam/autosave", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              teamId,
-              token: sessionToken,
-              language: lang,
-              sourceCode: code,
-            }),
-          });
-
-          if (res.ok) {
-            setAutosaveStatus("saved");
-          } else {
-            setAutosaveStatus("error");
+        const data = await res.json();
+        if (res.ok && data.success) {
+          setAutosaveStatus("saved");
+          if (showNotification) {
+            modalAlert("Your solution code has been successfully saved to the server.", "Code Saved", "success");
           }
-        } catch (err) {
+          return true;
+        } else {
           setAutosaveStatus("error");
+          if (showNotification) {
+            modalAlert(data.error || "Failed to save code. Please try again.", "Save Failed", "error");
+          }
+          return false;
         }
-      }, 1200); // 1.2s debounce
+      } catch (err: any) {
+        setAutosaveStatus("error");
+        if (showNotification) {
+          modalAlert("Network error saving code to server.", "Save Failed", "error");
+        }
+        return false;
+      }
     },
-    [teamId, sessionToken]
+    [teamId, sessionToken, language, sourceCode]
   );
 
   const DEFAULT_STARTER_CODES: Record<"cpp" | "java", string> = {
@@ -467,7 +490,7 @@ public class Main {
 
   const handleCodeChange = (newCode: string) => {
     setSourceCode(newCode);
-    triggerAutosave(newCode, language);
+    setAutosaveStatus("unsaved");
   };
 
   const handleLanguageChange = (newLang: "cpp" | "java") => {
@@ -475,7 +498,7 @@ public class Main {
       setLanguage(newLang);
       const template = normalizeCodeNewlines(getStarterTemplate(newLang, question));
       setSourceCode(template);
-      triggerAutosave(template, newLang);
+      setAutosaveStatus("unsaved");
     }
   };
 
@@ -656,6 +679,19 @@ public class Main {
     setSubmitError(null);
 
     try {
+      // Save current editor code draft to server first so the latest code is permanently stored
+      await fetch("/api/exam/autosave", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          teamId,
+          token: sessionToken,
+          language,
+          sourceCode,
+        }),
+      }).catch(() => {});
+      setAutosaveStatus("saved");
+
       const leader = teamData?.members?.find((m: any) => m.isLeader);
 
       const res = await fetch("/api/exam/submit", {
@@ -909,10 +945,10 @@ public class Main {
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div className="ww-card p-5 space-y-2">
               <h3 className="font-cinzel text-sm font-bold text-[#ffd700] flex items-center gap-2">
-                <span>✦</span> Triad Collaboration &amp; Single PC
+                <span>✦</span> Duo Squad Collaboration &amp; Single PC
               </h3>
               <p className="text-xs text-slate-300 leading-relaxed font-sans">
-                All 3 registered teammates must collaborate exclusively on this authorized workstation. Logging into another computer triggers an immediate session lock.
+                Both 2 registered teammates must collaborate exclusively on this authorized workstation. Logging into another computer triggers an immediate session lock.
               </p>
             </div>
 
@@ -921,7 +957,7 @@ public class Main {
                 <span>✦</span> 120-Minute Server Countdown
               </h3>
               <p className="text-xs text-slate-300 leading-relaxed font-sans">
-                The timer is server-authoritative. Code drafts are debounced and continuously autosaved. Final submission must be executed by the Squad Leader before time concludes.
+                The timer is server-authoritative. Use the SAVE CODE button to save your code drafts manually. Final submission will save and evaluate your solution.
               </p>
             </div>
           </div>
@@ -1166,6 +1202,7 @@ public class Main {
                     <div className="space-y-3.5">
                       {roundQuestions.map((q) => {
                         const isDone = completedQuestionIds.includes(q.id);
+                        const solveData = teamData?.questionSolveTimes?.[q.id];
                         return (
                           <div
                             key={q.id}
@@ -1198,14 +1235,31 @@ public class Main {
                                   <span>{timerSettings?.perQuestionMinutes || 30} Minutes Target</span>
                                 </span>
                               </div>
+
+                              {/* Question Finished Time Badge on Selection Card */}
+                              {isDone && solveData?.timeTakenFormatted && (
+                                <div className="flex items-center gap-2 pt-1">
+                                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-950/80 border border-emerald-500/50 text-xs font-mono text-emerald-300 font-bold shadow-[0_0_12px_rgba(16,185,129,0.25)]">
+                                    <Clock className="w-3.5 h-3.5 text-[#ffd700]" />
+                                    <span>Finished in: <strong className="text-[#ffd700]">{solveData.timeTakenFormatted}</strong></span>
+                                  </span>
+                                </div>
+                              )}
                             </div>
 
-                            <div className="shrink-0">
+                            <div className="shrink-0 flex flex-col sm:items-end gap-1.5">
                               {isDone ? (
-                                <span className="px-4 py-2 rounded-lg bg-emerald-500/20 text-emerald-300 border border-emerald-500/60 font-cinzel font-bold text-xs flex items-center gap-1.5 shadow-[0_0_15px_rgba(16,185,129,0.2)]">
-                                  <CheckCircle2 className="w-4 h-4 text-emerald-400" />
-                                  <span>COMPLETED</span>
-                                </span>
+                                <div className="flex flex-col sm:items-end gap-1">
+                                  <span className="px-4 py-2 rounded-lg bg-emerald-500/20 text-emerald-300 border border-emerald-500/60 font-cinzel font-bold text-xs flex items-center gap-1.5 shadow-[0_0_15px_rgba(16,185,129,0.2)]">
+                                    <CheckCircle2 className="w-4 h-4 text-emerald-400" />
+                                    <span>COMPLETED</span>
+                                  </span>
+                                  {solveData?.timeTakenFormatted && (
+                                    <span className="text-[11px] font-mono text-emerald-400 font-semibold">
+                                      Time: {solveData.timeTakenFormatted}
+                                    </span>
+                                  )}
+                                </div>
                               ) : (
                                 <Button
                                   type="button"
@@ -1430,25 +1484,6 @@ public class Main {
                   <Lock className="w-3 h-3 text-amber-400" />
                   <span>LOCKED TO QUESTION</span>
                 </span>
-
-                {/* Solved Question Timings in Nav */}
-                {teamData?.questionSolveTimes && Object.keys(teamData.questionSolveTimes).length > 0 && (
-                  <div className="hidden lg:flex items-center gap-1.5 px-2.5 py-1 rounded bg-[#0c0e15] border border-[#c5a059]/40 text-xs">
-                    <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
-                    <span className="text-[10px] font-cinzel text-[#ffd700] font-bold">Solved:</span>
-                    <div className="flex items-center gap-1">
-                      {Object.values(teamData.questionSolveTimes as Record<string, any>).map((qt: any, i: number) => (
-                        <span
-                          key={qt.questionId || i}
-                          className="px-1.5 py-0.5 rounded bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 font-mono text-[10px] font-bold"
-                          title={`${qt.questionTitle || `Q${i + 1}`}: ${qt.timeTakenFormatted}`}
-                        >
-                          Q{i + 1}: {qt.timeTakenFormatted}
-                        </span>
-                      ))}
-                    </div>
-                  </div>
-                )}
 
                 {/* Focus Editor Mode / View Question Toggle Button */}
                 {features?.focusEditorMode !== false && (
@@ -1700,6 +1735,7 @@ public class Main {
                     sourceCode={sourceCode}
                     onChange={handleCodeChange}
                     autosaveStatus={autosaveStatus}
+                    onSave={() => handleManualSaveCode(true)}
                     onPasteCode={handlePasteCode}
                     defaultTemplate={getStarterTemplate(language, question)}
                     cppDisabled={features?.cppCompiler === false}

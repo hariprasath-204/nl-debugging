@@ -27,7 +27,7 @@ import { modalAlert } from "@/components/ui/modal-popup";
 import { GeneralSettings, LandingFeature, LandingMascot } from "@/types";
 
 const defaultGeneralSettings: GeneralSettings = {
-  eventName: "NL- CODATHAN 2k26",
+  eventName: "NATIONAL LEVEL CODATHAN 2k26",
   institutionName: "Ayya Nadar Janaki Ammal College (Autonomous)",
   departmentName: "Department of Computer Applications (MCA)",
   location: "Sivakasi - 626124, Tamil Nadu, India",
@@ -41,7 +41,7 @@ const defaultGeneralSettings: GeneralSettings = {
   eventDateString: "DECEMBER 10, 2026 • 120 MINUTES",
   countdownTargetIso: "2026-12-10T09:30:00+05:30",
   heroDescription:
-    "Welcome to the official NL- CODATHAN 2k26 examination and competitive programming arena. Two-member teams battle on a single computer under strict live biometric scrutiny.",
+    "Welcome to the official NATIONAL LEVEL CODATHAN 2k26 examination and competitive programming arena. Two-member teams battle on a single computer under strict live biometric scrutiny.",
   countdownTitle: "✦ THE GREAT TOURNAMENT COMMENCES IN ✦",
 
   statDuration: "120",
@@ -117,12 +117,12 @@ const defaultGeneralSettings: GeneralSettings = {
   },
 
   ctaBadge: "ARENA READY",
-  ctaTitle: "Are You Ready for NL- CODATHAN 2k26?",
+  ctaTitle: "Are You Ready for NATIONAL LEVEL CODATHAN 2k26?",
   ctaSubtitle:
     "Ensure your 2-member squad is registered and has valid college photo IDs ready for facial verification.",
 
   footerDecrees: [
-    "Exactly 3 members per team",
+    "Exactly 2 members per team",
     "Strict 1 PC / Laptop per team",
     "120-minute server countdown",
     "Biometric face verification",
@@ -335,7 +335,7 @@ export default function GeneralSettingsPage() {
                 value={settings.eventName}
                 onChange={(e) => setSettings({ ...settings, eventName: e.target.value })}
                 className="w-full px-3.5 py-2.5 rounded-xl bg-[#06070a] border border-[#c5a059]/40 text-white font-cinzel font-bold text-sm focus:border-[#ffd700] focus:outline-none"
-                placeholder="e.g. NL- CODATHAN 2k26"
+                placeholder="e.g. NATIONAL LEVEL CODATHAN 2k26"
               />
             </div>
 
@@ -524,7 +524,7 @@ export default function GeneralSettingsPage() {
                 value={settings.heroDescription || ""}
                 onChange={(e) => setSettings({ ...settings, heroDescription: e.target.value })}
                 className="w-full px-3.5 py-2.5 rounded-xl bg-[#06070a] border border-[#c5a059]/40 text-slate-200 font-sans text-xs focus:border-[#ffd700] focus:outline-none"
-                placeholder="Welcome to the official NL- CODATHAN 2k26 examination..."
+                placeholder="Welcome to the official NATIONAL LEVEL CODATHAN 2k26 examination..."
               />
             </div>
           </div>
@@ -954,7 +954,7 @@ export default function GeneralSettingsPage() {
               </label>
               <input
                 type="text"
-                value={settings.ctaTitle || "Are You Ready for NL- CODATHAN 2k26?"}
+                value={settings.ctaTitle || "Are You Ready for NATIONAL LEVEL CODATHAN 2k26?"}
                 onChange={(e) => setSettings({ ...settings, ctaTitle: e.target.value })}
                 className="w-full px-3.5 py-2.5 rounded-xl bg-[#06070a] border border-[#c5a059]/40 text-[#ffd700] font-cinzel font-bold text-sm"
               />
