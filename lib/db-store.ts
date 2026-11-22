@@ -787,6 +787,12 @@ export async function getActiveQuestionAsync(): Promise<Question> {
   return published || all[0] || defaultQuestion;
 }
 
+export async function getQuestionByIdAsync(id?: string): Promise<Question | undefined> {
+  if (!id) return undefined;
+  const all = await getAllQuestionsAsync();
+  return all.find((q) => q.id === id);
+}
+
 export async function getPublishedQuestionsAsync(): Promise<Question[]> {
   const all = await getAllQuestionsAsync();
   const published = all.filter((q) => q.published);
@@ -1111,6 +1117,8 @@ export async function evaluateSubmission(
   const mins = Math.floor(diffMs / 60000);
   const secs = Math.floor((diffMs % 60000) / 1000);
 
+  submission.questionId = question.id;
+  submission.questionTitle = question.title;
   submission.status = "completed";
   submission.passedCount = passedCount;
   submission.totalHiddenTests = hiddenTests.length;
@@ -1129,7 +1137,7 @@ export async function evaluateSubmission(
 
   // Persist submission directly to Firebase Firestore
   if (db) {
-    setDoc(doc(db, "submissions", submission.id), cleanForFirestore(submission)).catch((err) =>
+    await setDoc(doc(db, "submissions", submission.id), cleanForFirestore(submission)).catch((err) =>
       console.error("Failed to save submission to Firestore:", err)
     );
   }
@@ -1139,6 +1147,113 @@ export async function evaluateSubmission(
   }
 
   return submission;
+}
+
+export async function saveSubmissionAsync(sub: Submission): Promise<void> {
+  appStore.submissions.set(sub.id, sub);
+  if (db) {
+    try {
+      await setDoc(doc(db, "submissions", sub.id), cleanForFirestore(sub), { merge: true });
+    } catch (err) {
+      console.error("Failed to save submission to Firestore:", err);
+    }
+  }
+}
+
+export async function reEvaluateSubmissionAsync(
+  submissionId: string,
+  targetQuestionId?: string
+): Promise<Submission | null> {
+  const submissions = await getAllSubmissionsAsync();
+  const sub = submissions.find((s) => s.id === submissionId);
+  if (!sub) return null;
+
+  const allQuestions = await getAllQuestionsAsync();
+  let question: Question | undefined;
+
+  // 1. Explicit target question
+  if (targetQuestionId) {
+    question = allQuestions.find((q) => q.id === targetQuestionId);
+  }
+
+  // 2. Submission already has questionId
+  if (!question && sub.questionId) {
+    question = allQuestions.find((q) => q.id === sub.questionId);
+  }
+
+  // 3. Match from team questionSolveTimes by timestamp
+  const team = await getTeamAsync(sub.teamId);
+  if (!question && team?.questionSolveTimes) {
+    for (const [qId, qData] of Object.entries(team.questionSolveTimes)) {
+      if (
+        qData.submittedAt === sub.submittedAt ||
+        Math.abs((qData.submittedAt || 0) - (sub.submittedAt || 0)) <= 5000
+      ) {
+        question = allQuestions.find((q) => q.id === qId);
+        if (question) break;
+      }
+    }
+  }
+
+  // 4. Default to first question
+  if (!question) {
+    question = allQuestions[0] || defaultQuestion;
+  }
+
+  const evaluated = await evaluateSubmission(sub, question);
+
+  // Update team's questionSolveTimes
+  if (team && question) {
+    if (!team.questionSolveTimes) team.questionSolveTimes = {};
+    const existing = team.questionSolveTimes[question.id];
+    team.questionSolveTimes[question.id] = {
+      questionId: question.id,
+      questionTitle: question.title,
+      startedAt: existing?.startedAt || sub.startTime || (sub.submittedAt - 60000),
+      submittedAt: sub.submittedAt,
+      timeTakenSeconds: existing?.timeTakenSeconds || sub.questionSolveTimeSeconds || 60,
+      timeTakenFormatted: existing?.timeTakenFormatted || sub.questionSolveTimeFormatted || "1m",
+      passedCount: evaluated.passedCount || 0,
+      totalTests: evaluated.totalHiddenTests || 0,
+      score: evaluated.score || 0,
+    };
+    await saveTeamAsync(team);
+  }
+
+  return evaluated;
+}
+
+export async function reEvaluateAllSubmissionsAsync(): Promise<{ count: number; updated: string[] }> {
+  const submissions = await getAllSubmissionsAsync();
+  const allQuestions = await getAllQuestionsAsync();
+  const updated: string[] = [];
+
+  for (const sub of submissions) {
+    try {
+      let resolvedQId = sub.questionId;
+      if (!resolvedQId) {
+        const team = await getTeamAsync(sub.teamId);
+        if (team?.questionSolveTimes) {
+          for (const [qId, qData] of Object.entries(team.questionSolveTimes)) {
+            if (
+              qData.submittedAt === sub.submittedAt ||
+              Math.abs((qData.submittedAt || 0) - (sub.submittedAt || 0)) <= 5000
+            ) {
+              resolvedQId = qId;
+              break;
+            }
+          }
+        }
+      }
+
+      await reEvaluateSubmissionAsync(sub.id, resolvedQId);
+      updated.push(sub.id);
+    } catch (e) {
+      console.error(`Failed to re-evaluate submission ${sub.id}:`, e);
+    }
+  }
+
+  return { count: updated.length, updated };
 }
 
 // Reset Event (Wipes submissions, drafts, violation logs, and resets team progress while PRESERVING teams/members, questions, rounds, and core settings)

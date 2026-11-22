@@ -11,6 +11,9 @@ import {
   Code2,
   RefreshCw,
   Search,
+  RotateCw,
+  Check,
+  AlertTriangle,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
@@ -18,6 +21,9 @@ export default function SubmissionsEvaluationPage() {
   const [submissions, setSubmissions] = useState<any[]>([]);
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [selectedSub, setSelectedSub] = useState<any | null>(null);
+  const [isReevaluatingAll, setIsReevaluatingAll] = useState<boolean>(false);
+  const [reevaluatingSubId, setReevaluatingSubId] = useState<string | null>(null);
+  const [actionMessage, setActionMessage] = useState<string | null>(null);
 
   const fetchSubmissions = async () => {
     try {
@@ -25,6 +31,13 @@ export default function SubmissionsEvaluationPage() {
       const json = await res.json();
       if (json.success) {
         setSubmissions(json.submissions);
+        // If modal open, update selected submission too
+        if (selectedSub) {
+          const updatedSelected = json.submissions.find((s: any) => s.id === selectedSub.id);
+          if (updatedSelected) {
+            setSelectedSub(updatedSelected);
+          }
+        }
       }
     } catch (e) {
       console.error(e);
@@ -39,6 +52,64 @@ export default function SubmissionsEvaluationPage() {
     return () => clearInterval(interval);
   }, []);
 
+  const handleReevaluateSingle = async (subId: string, qId?: string) => {
+    setReevaluatingSubId(subId);
+    setActionMessage(null);
+    try {
+      const res = await fetch("/api/admin/submissions/re-evaluate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ submissionId: subId, questionId: qId }),
+      });
+      const data = await res.json();
+      if (data.success) {
+        setActionMessage(data.message || "Re-evaluation completed successfully.");
+        if (data.submission) {
+          setSelectedSub(data.submission);
+        }
+        await fetchSubmissions();
+      } else {
+        alert(data.error || "Failed to re-evaluate submission.");
+      }
+    } catch (err: any) {
+      alert(err.message || "Network error occurred.");
+    } finally {
+      setReevaluatingSubId(null);
+      setTimeout(() => setActionMessage(null), 4000);
+    }
+  };
+
+  const handleReevaluateAll = async () => {
+    if (!confirm("Are you sure you want to re-evaluate ALL submissions against their individual question test cases?")) {
+      return;
+    }
+    setIsReevaluatingAll(true);
+    setActionMessage(null);
+    try {
+      const res = await fetch("/api/admin/submissions/re-evaluate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ all: true }),
+      });
+      const data = await res.json();
+      if (data.success) {
+        setActionMessage(data.message || "All submissions re-evaluated successfully.");
+        if (data.submissions) {
+          setSubmissions(data.submissions);
+        } else {
+          await fetchSubmissions();
+        }
+      } else {
+        alert(data.error || "Failed to re-evaluate submissions.");
+      }
+    } catch (err: any) {
+      alert(err.message || "Network error occurred.");
+    } finally {
+      setIsReevaluatingAll(false);
+      setTimeout(() => setActionMessage(null), 5000);
+    }
+  };
+
   return (
     <div className="space-y-6 max-w-7xl mx-auto">
       {/* Header */}
@@ -50,10 +121,30 @@ export default function SubmissionsEvaluationPage() {
           </p>
         </div>
 
-        <Button variant="outline" size="sm" onClick={fetchSubmissions}>
-          <RefreshCw className="w-3.5 h-3.5 mr-1.5" /> Refresh Submissions
-        </Button>
+        <div className="flex items-center gap-2.5">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={handleReevaluateAll}
+            disabled={isReevaluatingAll || submissions.length === 0}
+            className="border-amber-500/50 bg-amber-500/10 text-amber-400 hover:bg-amber-500/20 text-xs font-bold"
+          >
+            <RotateCw className={`w-3.5 h-3.5 mr-1.5 ${isReevaluatingAll ? "animate-spin" : ""}`} />
+            {isReevaluatingAll ? "Re-evaluating All..." : "Re-evaluate All Solutions"}
+          </Button>
+
+          <Button variant="outline" size="sm" onClick={fetchSubmissions}>
+            <RefreshCw className="w-3.5 h-3.5 mr-1.5" /> Refresh Submissions
+          </Button>
+        </div>
       </div>
+
+      {actionMessage && (
+        <div className="p-3.5 rounded-xl bg-emerald-950/60 border border-emerald-500/40 text-emerald-300 text-xs flex items-center gap-2 animate-fade-in shadow-lg">
+          <Check className="w-4 h-4 text-emerald-400 flex-shrink-0" />
+          <span>{actionMessage}</span>
+        </div>
+      )}
 
       {/* Submissions List */}
       <div className="rounded-xl border border-slate-800 bg-slate-900 overflow-hidden shadow-xl">
@@ -61,18 +152,19 @@ export default function SubmissionsEvaluationPage() {
           <thead className="bg-navy-950 text-slate-400 uppercase tracking-wider font-semibold border-b border-slate-800">
             <tr>
               <th className="p-3.5">Submission Ref</th>
-              <th className="p-3.5">Team & College</th>
+              <th className="p-3.5">Mission / Question</th>
+              <th className="p-3.5">Team &amp; College</th>
               <th className="p-3.5">Language</th>
-              <th className="p-3.5">Hidden Tests Passed</th>
+              <th className="p-3.5">Hidden Tests</th>
               <th className="p-3.5">Internal Score</th>
-              <th className="p-3.5">Submitted Timestamp</th>
-              <th className="p-3.5 text-right">Inspect Code & Output</th>
+              <th className="p-3.5">Timestamp</th>
+              <th className="p-3.5 text-right">Actions</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-800 text-slate-200">
             {submissions.length === 0 ? (
               <tr>
-                <td colSpan={7} className="p-8 text-center text-slate-500">
+                <td colSpan={8} className="p-8 text-center text-slate-500">
                   No final submissions evaluated yet. Teams submit solutions before 120-minute deadline.
                 </td>
               </tr>
@@ -83,6 +175,14 @@ export default function SubmissionsEvaluationPage() {
                     {sub.id}
                   </td>
                   <td className="p-3.5">
+                    <span className="font-bold text-white block">
+                      {sub.questionTitle || "Mission Challenge"}
+                    </span>
+                    <span className="text-[11px] font-mono text-slate-400 block">
+                      {sub.questionId || "q-101-even-odd"}
+                    </span>
+                  </td>
+                  <td className="p-3.5">
                     <span className="font-bold text-white block">{sub.teamName} ({sub.teamId})</span>
                     <span className="text-[11px] text-slate-400 block">{sub.collegeName}</span>
                   </td>
@@ -91,7 +191,7 @@ export default function SubmissionsEvaluationPage() {
                   </td>
                   <td className="p-3.5">
                     <span className="font-mono font-bold text-emerald-400">
-                      {sub.passedCount || 0} / {sub.totalHiddenTests || 4}
+                      {sub.passedCount || 0} / {sub.totalHiddenTests || 3}
                     </span>
                   </td>
                   <td className="p-3.5">
@@ -108,12 +208,20 @@ export default function SubmissionsEvaluationPage() {
                   <td className="p-3.5 font-mono text-slate-400">
                     {new Date(sub.submittedAt).toLocaleTimeString()}
                   </td>
-                  <td className="p-3.5 text-right">
+                  <td className="p-3.5 text-right space-x-2">
+                    <button
+                      onClick={() => handleReevaluateSingle(sub.id, sub.questionId)}
+                      disabled={reevaluatingSubId === sub.id}
+                      className="px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 text-amber-300 hover:text-amber-200 border border-amber-500/30 text-[11px] font-medium"
+                      title="Re-run evaluation strictly against this question test cases"
+                    >
+                      {reevaluatingSubId === sub.id ? "Testing..." : "Re-test"}
+                    </button>
                     <button
                       onClick={() => setSelectedSub(sub)}
-                      className="px-2.5 py-1 rounded bg-slate-800 text-cyan-300 hover:text-white hover:bg-slate-700 font-semibold"
+                      className="px-2.5 py-1 rounded bg-slate-800 text-cyan-300 hover:text-white hover:bg-slate-700 font-semibold text-[11px]"
                     >
-                      Review Evaluation
+                      Review
                     </button>
                   </td>
                 </tr>
@@ -132,7 +240,14 @@ export default function SubmissionsEvaluationPage() {
                 <h3 className="text-lg font-bold text-white">
                   Evaluation: {selectedSub.teamName} ({selectedSub.teamId})
                 </h3>
-                <span className="text-xs font-mono text-cyan-400">{selectedSub.id}</span>
+                <div className="flex items-center gap-2 mt-1">
+                  <span className="text-xs font-mono text-cyan-400">{selectedSub.id}</span>
+                  <span className="text-xs text-slate-500">•</span>
+                  <span className="px-2 py-0.5 rounded bg-[#c5a059]/20 border border-[#ffd700]/50 text-[#ffd700] text-xs font-bold font-cinzel">
+                    {selectedSub.questionTitle || selectedSub.questionId || "Mission Challenge"}
+                  </span>
+                  <span className="text-xs font-mono text-slate-400">({selectedSub.questionId})</span>
+                </div>
               </div>
               <button
                 onClick={() => setSelectedSub(null)}
@@ -144,9 +259,21 @@ export default function SubmissionsEvaluationPage() {
 
             {/* Test Results Breakdown */}
             <div className="space-y-3">
-              <h4 className="text-xs font-bold text-slate-400 uppercase tracking-wider">
-                Hidden Test Suite Breakdown
-              </h4>
+              <div className="flex items-center justify-between">
+                <h4 className="text-xs font-bold text-slate-400 uppercase tracking-wider">
+                  Hidden Test Suite Breakdown ({selectedSub.questionTitle || "Mission"})
+                </h4>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => handleReevaluateSingle(selectedSub.id, selectedSub.questionId)}
+                  disabled={reevaluatingSubId === selectedSub.id}
+                  className="text-xs border-amber-500/40 text-amber-300 hover:bg-amber-500/10"
+                >
+                  <RotateCw className={`w-3 h-3 mr-1 ${reevaluatingSubId === selectedSub.id ? "animate-spin" : ""}`} />
+                  {reevaluatingSubId === selectedSub.id ? "Evaluating..." : "Re-evaluate Against This Question"}
+                </Button>
+              </div>
 
               <div className="space-y-2">
                 {selectedSub.evaluations?.map((res: any, idx: number) => (

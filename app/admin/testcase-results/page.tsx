@@ -25,9 +25,10 @@ function TestCaseResultsContent() {
   const qTeamId = searchParams.get("teamId");
 
   const [submissions, setSubmissions] = useState<Submission[]>([]);
-  const [selectedTeamId, setSelectedTeamId] = useState<string>("");
+  const [selectedSubId, setSelectedSubId] = useState<string>("");
   const [selectedSubmission, setSelectedSubmission] = useState<Submission | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(true);
+  const [isReevaluating, setIsReevaluating] = useState<boolean>(false);
   const [copiedCode, setCopiedCode] = useState<boolean>(false);
 
   const fetchSubmissions = async () => {
@@ -37,10 +38,13 @@ function TestCaseResultsContent() {
       const data = await res.json();
       if (data.success && data.submissions) {
         setSubmissions(data.submissions);
-        const targetId = qTeamId || (data.submissions[0] ? data.submissions[0].teamId : "");
-        setSelectedTeamId(targetId);
-        const match = data.submissions.find((s: Submission) => s.teamId === targetId) || data.submissions[0];
-        setSelectedSubmission(match || null);
+        const match = qTeamId
+          ? data.submissions.find((s: Submission) => s.teamId === qTeamId) || data.submissions[0]
+          : data.submissions[0];
+        if (match) {
+          setSelectedSubId(match.id);
+          setSelectedSubmission(match);
+        }
       }
     } catch (e) {
       console.error(e);
@@ -53,10 +57,34 @@ function TestCaseResultsContent() {
     fetchSubmissions();
   }, [qTeamId]);
 
-  const handleSelectTeam = (tId: string) => {
-    setSelectedTeamId(tId);
-    const match = submissions.find((s) => s.teamId === tId);
+  const handleSelectSubmission = (subId: string) => {
+    setSelectedSubId(subId);
+    const match = submissions.find((s) => s.id === subId);
     setSelectedSubmission(match || null);
+  };
+
+  const handleReevaluate = async (subId: string, qId?: string) => {
+    setIsReevaluating(true);
+    try {
+      const res = await fetch("/api/admin/submissions/re-evaluate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ submissionId: subId, questionId: qId }),
+      });
+      const data = await res.json();
+      if (data.success && data.submission) {
+        setSelectedSubmission(data.submission);
+        setSubmissions((prev) =>
+          prev.map((s) => (s.id === data.submission.id ? data.submission : s))
+        );
+      } else {
+        alert(data.error || "Failed to re-evaluate submission.");
+      }
+    } catch (e: any) {
+      alert(e.message || "Network error.");
+    } finally {
+      setIsReevaluating(false);
+    }
   };
 
   const handleCopy = (code: string) => {
@@ -91,17 +119,17 @@ function TestCaseResultsContent() {
           </p>
         </div>
 
-        {/* Team Selector Dropdown */}
+        {/* Submission Selector Dropdown */}
         <div className="flex items-center gap-3">
-          <label className="text-xs font-cinzel text-[#ffd700] font-bold">Select Team:</label>
+          <label className="text-xs font-cinzel text-[#ffd700] font-bold">Select Submission:</label>
           <select
-            value={selectedTeamId}
-            onChange={(e) => handleSelectTeam(e.target.value)}
-            className="bg-[#0c0e15] border border-[#c5a059]/40 rounded-lg px-3 py-1.5 text-xs text-white focus:outline-none focus:border-[#ffd700]"
+            value={selectedSubId}
+            onChange={(e) => handleSelectSubmission(e.target.value)}
+            className="bg-[#0c0e15] border border-[#c5a059]/40 rounded-lg px-3 py-1.5 text-xs text-white focus:outline-none focus:border-[#ffd700] max-w-md"
           >
             {submissions.map((sub) => (
-              <option key={sub.id} value={sub.teamId}>
-                {sub.teamId} — {sub.teamName} ({sub.passedCount || 0}/{sub.totalHiddenTests || 4} Passed)
+              <option key={sub.id} value={sub.id}>
+                {sub.teamId} — {sub.teamName} [{sub.questionTitle || sub.questionId || "Mission"}] ({sub.passedCount || 0}/{sub.totalHiddenTests || 3} Passed) - {new Date(sub.submittedAt).toLocaleTimeString()}
               </option>
             ))}
           </select>
@@ -145,17 +173,32 @@ function TestCaseResultsContent() {
                 <div className="text-xs text-slate-400 font-sans mt-1">
                   {selectedSubmission.collegeName} • Submitted by {selectedSubmission.submittedBy} • ID: {selectedSubmission.id}
                 </div>
+                <div className="flex items-center gap-2 mt-2">
+                  <span className="px-2 py-0.5 rounded bg-[#c5a059]/20 border border-[#ffd700]/50 text-[#ffd700] text-xs font-bold font-cinzel">
+                    {selectedSubmission.questionTitle || selectedSubmission.questionId || "Mission Challenge"}
+                  </span>
+                  <span className="text-xs font-mono text-slate-400">({selectedSubmission.questionId || "q-101-even-odd"})</span>
+                </div>
               </div>
 
-              {/* Status Badge */}
-              <div className="flex items-center gap-3">
+              {/* Status Badge & Re-evaluate Action */}
+              <div className="flex items-center gap-3 flex-wrap">
+                <button
+                  onClick={() => handleReevaluate(selectedSubmission.id, selectedSubmission.questionId)}
+                  disabled={isReevaluating}
+                  className="px-3 py-1 rounded bg-[#131722] hover:bg-[#1c2333] border border-[#c5a059]/40 text-[#ffd700] text-xs font-cinzel font-bold flex items-center gap-1.5 transition-colors"
+                >
+                  <RefreshCw className={`w-3.5 h-3.5 ${isReevaluating ? "animate-spin" : ""}`} />
+                  {isReevaluating ? "Re-testing..." : "Re-test Test Cases"}
+                </button>
+
                 {selectedSubmission.allPassed ? (
                   <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/40 text-emerald-400 font-cinzel text-xs font-bold">
                     <CheckCircle2 className="w-4 h-4" /> ALL TEST CASES PASSED
                   </span>
                 ) : (
                   <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-500/10 border border-amber-500/40 text-amber-400 font-cinzel text-xs font-bold">
-                    <AlertCircle className="w-4 h-4" /> PARTIAL PASS ({selectedSubmission.passedCount || 0}/{selectedSubmission.totalHiddenTests || 4})
+                    <AlertCircle className="w-4 h-4" /> PARTIAL PASS ({selectedSubmission.passedCount || 0}/{selectedSubmission.totalHiddenTests || 3})
                   </span>
                 )}
               </div>

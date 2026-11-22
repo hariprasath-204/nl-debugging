@@ -8,6 +8,8 @@ import {
   getCodeDraft,
   saveCodeDraft,
   getMasterConfigAsync,
+  saveSubmissionAsync,
+  defaultQuestion,
 } from "@/lib/db-store";
 import { validateSessionAsync } from "@/lib/session-lock";
 import { generateSubmissionId } from "@/lib/utils";
@@ -25,6 +27,7 @@ export async function POST(req: Request) {
       copyPasteCount,
       tabSwitchCount,
       isTimeout,
+      questionId,
     } = body;
 
     if (!teamId || !token) {
@@ -173,11 +176,21 @@ export async function POST(req: Request) {
       tabSwitchCount: typeof tabSwitchCount === "number" ? tabSwitchCount : undefined,
     };
 
-    // Execute hidden test-case evaluation on server
-    const question = await getActiveQuestionAsync();
-    const evaluated = await evaluateSubmission(submission, question);
+    // Resolve the exact question being submitted from all questions
+    const allQuestions = await getAllQuestionsAsync();
+    const resolvedQuestion =
+      (targetQId ? allQuestions.find((q) => q.id === targetQId) : null) ||
+      (team.activeQuestionId ? allQuestions.find((q) => q.id === team.activeQuestionId) : null) ||
+      allQuestions[0] ||
+      defaultQuestion;
 
-    const qId = body.questionId || team.activeQuestionId || question.id;
+    submission.questionId = resolvedQuestion.id;
+    submission.questionTitle = resolvedQuestion.title;
+
+    // Execute hidden test-case evaluation on server strictly against this question
+    const evaluated = await evaluateSubmission(submission, resolvedQuestion);
+
+    const qId = resolvedQuestion.id;
     const qStartedAt = team.activeQuestionStartedAt || team.startedAt || (now - 60000);
     const qDurationSec = Math.max(1, Math.floor((now - qStartedAt) / 1000));
     const qMins = Math.floor(qDurationSec / 60);
@@ -190,7 +203,7 @@ export async function POST(req: Request) {
     }
     team.questionSolveTimes[qId] = {
       questionId: qId,
-      questionTitle: question?.title || "Mission",
+      questionTitle: resolvedQuestion.title,
       startedAt: qStartedAt,
       submittedAt: now,
       timeTakenSeconds: qDurationSec,
@@ -207,11 +220,12 @@ export async function POST(req: Request) {
     team.totalFinishTimeSeconds = totalDurationSec;
     team.totalFinishTimeFormatted = `${totalMins}m ${totalSecs.toString().padStart(2, "0")}s`;
 
-    // Attach to evaluated submission record
+    // Attach to evaluated submission record and persist with question info
     evaluated.questionId = qId;
-    evaluated.questionTitle = question?.title || "Mission";
+    evaluated.questionTitle = resolvedQuestion.title;
     evaluated.questionSolveTimeSeconds = qDurationSec;
     evaluated.questionSolveTimeFormatted = qDurationFormatted;
+    await saveSubmissionAsync(evaluated);
 
     if (!team.completedQuestionIds) {
       team.completedQuestionIds = [];
@@ -225,7 +239,6 @@ export async function POST(req: Request) {
     team.activeQuestionDeadlineAt = 0;
 
     // Check if all missions across all rounds are solved
-    const allQuestions = await getAllQuestionsAsync();
     const allCompleted = allQuestions.length > 0 && allQuestions.every((q: Question) => team.completedQuestionIds?.includes(q.id));
 
     // Update team status
