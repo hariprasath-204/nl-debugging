@@ -13,7 +13,9 @@ export interface UseFullscreenGateReturn {
   isSupported: boolean;
   errorMessage: string | null;
   showOverlay: boolean;
+  cursorNearTop: boolean;
   enterFullscreen: () => Promise<boolean>;
+  releaseAll: () => void;
   setErrorMessage: (msg: string | null) => void;
 }
 
@@ -25,6 +27,7 @@ export function useFullscreenGate({
   const [isFullscreen, setIsFullscreen] = useState<boolean>(false);
   const [isSupported, setIsSupported] = useState<boolean>(true);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [cursorNearTop, setCursorNearTop] = useState<boolean>(false);
 
   const stageRef = useRef<1 | 2>(1);
   stageRef.current = stage;
@@ -67,13 +70,19 @@ export function useFullscreenGate({
         await requestFs.call(docEl);
       }
 
-      // Best effort keyboard lock API (supported in Chromium browsers: Chrome, Edge)
+      // Chromium Keyboard Lock API: Lock Escape and Function keys so Esc does not exit fullscreen
       const nav = navigator as any;
       if (nav.keyboard && typeof nav.keyboard.lock === "function") {
         try {
-          await nav.keyboard.lock();
+          // Explicitly pass Escape, F11, and others to suppress Chrome's exit-fullscreen prompt
+          await nav.keyboard.lock(["Escape", "F11", "F12"]);
         } catch (lockErr) {
-          console.warn("navigator.keyboard.lock() non-fatal warning:", lockErr);
+          // If array argument isn't accepted, try locking all keys
+          try {
+            await nav.keyboard.lock();
+          } catch (_) {
+            console.warn("navigator.keyboard.lock() non-fatal warning:", lockErr);
+          }
         }
       }
 
@@ -87,11 +96,38 @@ export function useFullscreenGate({
     }
   }, []);
 
+  // Explicit release method to restore all keys, unlock keyboard, and exit fullscreen
+  const releaseAll = useCallback(() => {
+    if (typeof window === "undefined" || typeof document === "undefined") return;
+
+    // 1. Release Chromium Keyboard Lock
+    const nav = navigator as any;
+    if (nav.keyboard && typeof nav.keyboard.unlock === "function") {
+      try {
+        nav.keyboard.unlock();
+      } catch (_) {}
+    }
+
+    // 2. Exit browser fullscreen mode if active
+    if (document.fullscreenElement) {
+      try {
+        document.exitFullscreen().catch(() => {});
+      } catch (_) {}
+    }
+
+    setCursorNearTop(false);
+  }, []);
+
   // Main listener effect for proctoring enforcement & security traps
   useEffect(() => {
     if (!enabled || typeof window === "undefined" || typeof document === "undefined") {
       return;
     }
+
+    // Ensure initial history state is trapped
+    try {
+      window.history.pushState(null, "", window.location.href);
+    } catch (_) {}
 
     // 1. Fullscreen Change Handler
     const handleFullscreenChange = () => {
@@ -108,67 +144,187 @@ export function useFullscreenGate({
         }
       } else {
         setIsFullscreen(false);
-        // Only trigger violation if we already entered Stage 2
+        // Only trigger violation if candidate was already in Stage 2
         if (stageRef.current === 2) {
           onViolationRef.current?.("fullscreen_exit");
         }
       }
     };
 
-    // 2. Prevent Keyboard Shortcut Violations (F12, Ctrl+W, Ctrl+T, Ctrl+N, Ctrl+U, Ctrl+Shift+I/J/C)
+    // 2. Block all prohibited shortcut keys (Esc, F1-F12, Alt combos, Ctrl combos, Meta)
     const handleKeyDown = (e: KeyboardEvent) => {
       const key = e.key ? e.key.toUpperCase() : "";
       const isCtrlOrMeta = e.ctrlKey || e.metaKey;
+      const isAlt = e.altKey;
 
-      // F12 (Inspect Element / DevTools)
-      if (e.key === "F12" || e.keyCode === 123) {
+      // --- A. Block Escape Key completely ---
+      if (e.key === "Escape" || e.keyCode === 27 || e.code === "Escape") {
         e.preventDefault();
         e.stopPropagation();
+        e.stopImmediatePropagation();
+        if (stageRef.current === 2) {
+          onViolationRef.current?.("escape_key_attempt");
+        }
         return false;
       }
 
-      // Ctrl + Shift + I / J / C (Developer Tools)
-      if (isCtrlOrMeta && e.shiftKey && (key === "I" || key === "J" || key === "C")) {
+      // --- B. Block Function keys F1 through F12 ---
+      if (
+        (e.keyCode >= 112 && e.keyCode <= 123) ||
+        /^F([1-9]|1[0-2])$/i.test(e.key)
+      ) {
         e.preventDefault();
         e.stopPropagation();
+        e.stopImmediatePropagation();
         return false;
       }
 
-      // Ctrl + W (Close Tab), Ctrl + T (New Tab), Ctrl + N (New Window), Ctrl + U (View Source)
-      if (isCtrlOrMeta && (key === "W" || key === "T" || key === "N" || key === "U")) {
+      // --- C. Block Alt Combinations (Alt+Left, Alt+Right, Alt+F4, Alt+Tab, Alt+Home, etc.) ---
+      if (isAlt) {
         e.preventDefault();
         e.stopPropagation();
+        e.stopImmediatePropagation();
         return false;
+      }
+
+      // --- D. Block Meta/Windows/Command key alone ---
+      if (e.key === "Meta" || e.key === "OS" || e.key === "Command") {
+        e.preventDefault();
+        e.stopPropagation();
+        e.stopImmediatePropagation();
+        return false;
+      }
+
+      // --- E. Block Prohibited Ctrl / Meta Combinations ---
+      if (isCtrlOrMeta) {
+        // Allowed editor typing shortcuts in Monaco:
+        // C (copy), V (paste), X (cut), Z (undo), Y (redo), A (select all), F (find), / (comment)
+        const isAllowedEditorKey =
+          (key === "C" && !e.shiftKey) || // Copy
+          (key === "V" && !e.shiftKey) || // Paste
+          (key === "X" && !e.shiftKey) || // Cut
+          (key === "Z" && !e.shiftKey) || // Undo
+          (key === "Z" && e.shiftKey) ||  // Redo (Ctrl+Shift+Z)
+          (key === "Y" && !e.shiftKey) || // Redo
+          (key === "A" && !e.shiftKey) || // Select all
+          (key === "F" && !e.shiftKey) || // Find inside editor
+          key === "/" ||                  // Comment code
+          (key === "S" && !e.shiftKey);   // Save draft within app
+
+        if (!isAllowedEditorKey) {
+          // Block all browser controls: Ctrl+W, Ctrl+T, Ctrl+N, Ctrl+R, Ctrl+U,
+          // Ctrl+P, Ctrl+H, Ctrl+J, Ctrl+D, Ctrl+L, Ctrl+E, Ctrl+K, Ctrl+O, Ctrl+Q,
+          // Ctrl+Tab, Ctrl+PageUp, Ctrl+PageDown, Ctrl+1..9, Ctrl+Shift+I/J/C, etc.
+          e.preventDefault();
+          e.stopPropagation();
+          e.stopImmediatePropagation();
+          return false;
+        }
+      }
+
+      // --- F. Block Backspace when outside editable inputs (Prevents browser Back navigation) ---
+      if (e.key === "Backspace" || e.keyCode === 8) {
+        const target = e.target as HTMLElement | null;
+        const isEditable =
+          target &&
+          (target.tagName === "INPUT" ||
+            target.tagName === "TEXTAREA" ||
+            target.isContentEditable ||
+            target.closest(".monaco-editor"));
+
+        if (!isEditable) {
+          e.preventDefault();
+          e.stopPropagation();
+          return false;
+        }
       }
     };
 
     // 3. Prevent Context Menu (Right Click Inspection)
     const handleContextMenu = (e: MouseEvent) => {
       e.preventDefault();
+      e.stopPropagation();
       return false;
     };
 
-    // 4. Before Unload Leave Warning
+    // 4. Before Unload Warning (Blocks accidental tab/window closure)
     const handleBeforeUnload = (e: BeforeUnloadEvent) => {
       e.preventDefault();
-      e.returnValue = "";
-      return "";
+      e.returnValue = "Leaving the tournament will void your active exam session.";
+      return "Leaving the tournament will void your active exam session.";
     };
 
-    // Register all listeners
+    // 5. History PopState Trap (Blocks Browser Back/Forward buttons)
+    const handlePopState = (e: PopStateEvent) => {
+      try {
+        window.history.pushState(null, "", window.location.href);
+      } catch (_) {}
+      if (stageRef.current === 2) {
+        onViolationRef.current?.("history_navigation_blocked");
+      }
+    };
+
+    // 6. Top Boundary Cursor Detection
+    // When the mouse hovers at the extreme top edge (clientY <= 15), Chrome/Edge displays
+    // the fullscreen exit pill / tabs / (X) button. We detect this and warn the candidate.
+    let topDebounceTimer: any = null;
+    const handleMouseMove = (e: MouseEvent) => {
+      if (stageRef.current !== 2) return;
+
+      if (e.clientY <= 15) {
+        setCursorNearTop(true);
+        if (!topDebounceTimer) {
+          onViolationRef.current?.("cursor_top_boundary");
+          topDebounceTimer = setTimeout(() => {
+            topDebounceTimer = null;
+          }, 3000);
+        }
+      } else if (e.clientY > 35) {
+        setCursorNearTop(false);
+      }
+    };
+
+    // 7. Cursor Window Leave Detection (Mouse leaves the viewport, especially at the top)
+    const handleMouseLeave = (e: MouseEvent) => {
+      if (stageRef.current !== 2) return;
+      if (e.clientY <= 0 || !e.relatedTarget) {
+        setCursorNearTop(true);
+        onViolationRef.current?.("cursor_left_window");
+      }
+    };
+
+    // 8. Prevent Drag & Drop out of the window
+    const handleDragStart = (e: DragEvent) => {
+      e.preventDefault();
+    };
+    const handleDrop = (e: DragEvent) => {
+      e.preventDefault();
+    };
+
+    // Register all traps with useCapture = true to intercept before children
     document.addEventListener("fullscreenchange", handleFullscreenChange);
     document.addEventListener("webkitfullscreenchange", handleFullscreenChange);
     window.addEventListener("keydown", handleKeyDown, true);
-    window.addEventListener("contextmenu", handleContextMenu);
+    window.addEventListener("contextmenu", handleContextMenu, true);
     window.addEventListener("beforeunload", handleBeforeUnload);
+    window.addEventListener("popstate", handlePopState);
+    window.addEventListener("mousemove", handleMouseMove, { passive: true });
+    document.addEventListener("mouseleave", handleMouseLeave);
+    window.addEventListener("dragstart", handleDragStart, true);
+    window.addEventListener("drop", handleDrop, true);
 
     return () => {
-      // Remove all listeners on unmount
+      // Remove all listeners and release traps on unmount / disable
       document.removeEventListener("fullscreenchange", handleFullscreenChange);
       document.removeEventListener("webkitfullscreenchange", handleFullscreenChange);
       window.removeEventListener("keydown", handleKeyDown, true);
-      window.removeEventListener("contextmenu", handleContextMenu);
+      window.removeEventListener("contextmenu", handleContextMenu, true);
       window.removeEventListener("beforeunload", handleBeforeUnload);
+      window.removeEventListener("popstate", handlePopState);
+      window.removeEventListener("mousemove", handleMouseMove);
+      document.removeEventListener("mouseleave", handleMouseLeave);
+      window.removeEventListener("dragstart", handleDragStart, true);
+      window.removeEventListener("drop", handleDrop, true);
 
       // Release keyboard lock if active
       const nav = navigator as any;
@@ -189,7 +345,9 @@ export function useFullscreenGate({
     isSupported,
     errorMessage,
     showOverlay,
+    cursorNearTop,
     enterFullscreen,
+    releaseAll,
     setErrorMessage,
   };
 }

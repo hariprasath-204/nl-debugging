@@ -14,6 +14,7 @@ import {
   LogOut,
   Building,
   Sparkles,
+  ShieldCheck,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
@@ -21,6 +22,19 @@ export default function ExamCompletedPage() {
   const [completionData, setCompletionData] = useState<any>(null);
 
   useEffect(() => {
+    // 1. Release all proctoring & keyboard locks upon arriving at completed screen
+    if (typeof document !== "undefined" && document.fullscreenElement) {
+      try {
+        document.exitFullscreen().catch(() => {});
+      } catch (_) {}
+    }
+    const nav = typeof navigator !== "undefined" ? (navigator as any) : null;
+    if (nav?.keyboard && typeof nav.keyboard.unlock === "function") {
+      try {
+        nav.keyboard.unlock();
+      } catch (_) {}
+    }
+
     const raw = sessionStorage.getItem("codathan_completion");
     if (raw) {
       try {
@@ -92,6 +106,12 @@ export default function ExamCompletedPage() {
         {/* Message */}
         <div className="p-6 rounded-xl bg-[#0c0e15] border border-[#c5a059]/30 text-xs sm:text-sm text-slate-200 leading-relaxed font-sans">
           {message}
+        </div>
+
+        {/* Security & Keys Released Badge */}
+        <div className="p-4 rounded-xl bg-emerald-950/70 border border-emerald-500/50 text-emerald-200 text-xs sm:text-sm flex items-center justify-center gap-3 shadow-[0_0_20px_rgba(16,185,129,0.15)] text-center font-cinzel font-bold">
+          <ShieldCheck className="w-5 h-5 text-emerald-400 shrink-0" />
+          <span>TOURNAMENT CONCLUDED • ALL SECURITY RESTRICTIONS &amp; KEYBOARD SHORTCUTS ARE RELEASED</span>
         </div>
 
         {/* Submission Details */}

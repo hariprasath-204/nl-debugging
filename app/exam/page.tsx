@@ -80,6 +80,10 @@ export default function ExamPage() {
     actual: string;
   } | null>(null);
 
+  // Console tab & custom stdin state
+  const [consoleTab, setConsoleTab] = useState<"input" | "output">("output");
+  const [customStdin, setCustomStdin] = useState<string>("");
+
   // Auto-dismiss sample test case toast after 6 seconds
   useEffect(() => {
     if (sampleToast) {
@@ -196,7 +200,8 @@ export default function ExamPage() {
             return;
           }
           if (data.code === "EVENT_TIMEOUT") {
-            router.push("/exam/timeout");
+            releaseAll();
+    router.push("/exam/timeout");
             return;
           }
           if (data.code === "ALREADY_LOGGED_IN") {
@@ -352,7 +357,9 @@ export default function ExamPage() {
     stage,
     errorMessage: fullscreenError,
     showOverlay,
+    cursorNearTop,
     enterFullscreen,
+    releaseAll,
   } = useFullscreenGate({
     onViolation: handleProctorViolation,
     enabled: !isLoading && !initError,
@@ -632,6 +639,7 @@ public class Main {
 
     const nextIdx = currentRoundIndex + 1;
     if (nextIdx >= sorted.length) {
+      releaseAll();
       router.push("/exam/completed");
       return;
     }
@@ -789,6 +797,7 @@ public class Main {
       const allDone = questionsList.length > 0 && questionsList.every((q) => updatedCompleted.includes(q.id));
       if (allDone) {
         sessionStorage.setItem("codathan_completion", JSON.stringify(data));
+        releaseAll();
         router.push("/exam/completed");
       } else {
         await modalAlert(
@@ -846,6 +855,7 @@ public class Main {
       "warning"
     );
 
+    releaseAll();
     router.push("/exam/timeout");
   }, [teamId, sessionToken, teamData, language, sourceCode, copyPasteCount, tabSwitchCount, router, activeQuestionId]);
 
@@ -1084,6 +1094,15 @@ public class Main {
         </div>
       )}
 
+      {/* Top Cursor Security Warning Banner */}
+      {cursorNearTop && !showOverlay && (
+        <div className="fixed top-0 left-0 right-0 z-[100] bg-gradient-to-r from-rose-950 via-rose-900 to-rose-950 border-b-2 border-rose-500 py-2 px-4 text-center text-rose-200 text-xs font-cinzel font-bold tracking-widest uppercase flex items-center justify-center gap-3 shadow-[0_4px_25px_rgba(244,63,94,0.7)] animate-pulse">
+          <AlertTriangle className="w-4 h-4 text-rose-400 shrink-0" />
+          <span>Restricted Zone • Moving cursor to top window controls / exit buttons is strictly prohibited</span>
+          <AlertTriangle className="w-4 h-4 text-rose-400 shrink-0" />
+        </div>
+      )}
+
       {/* Full-Page Overlay when candidate exits fullscreen in Stage 2 */}
       {showOverlay && (
         <div className="fixed inset-0 z-50 bg-[#06070a]/98 backdrop-blur-2xl flex items-center justify-center p-6 text-center select-none animate-fadeIn">
@@ -1257,11 +1276,6 @@ public class Main {
                               </div>
                               <div className="flex items-center gap-4 text-xs text-slate-400 font-mono">
                                 <span className="text-[#ffd700] font-bold">{q.points || 10} Points</span>
-                                <span>•</span>
-                                <span className="flex items-center gap-1.5 text-slate-300">
-                                  <Timer className="w-3.5 h-3.5 text-[#ffd700]" />
-                                  <span>{timerSettings?.perQuestionMinutes || 30} Minutes Target</span>
-                                </span>
                               </div>
 
                               {/* Question Finished Time Badge on Selection Card */}
@@ -1353,11 +1367,6 @@ public class Main {
                             </div>
                             <div className="flex items-center gap-3 text-xs text-slate-300 font-mono">
                               <span className="text-[#ffd700] font-bold">{pendingQuestionToConfirm.points || 10} Points</span>
-                              <span>•</span>
-                              <span className="flex items-center gap-1 text-slate-300">
-                                <Timer className="w-3.5 h-3.5 text-[#ffd700]" />
-                                <span>{timerSettings?.perQuestionMinutes || 30} Min Target</span>
-                              </span>
                             </div>
                           </div>
 
@@ -1638,17 +1647,8 @@ public class Main {
                   </div>
                 )}
 
-                {/* Input & Output Format */}
+                {/* Output Format */}
                 <div className="space-y-4 relative z-10 text-xs sm:text-sm">
-                  <div>
-                    <h3 className="font-cinzel text-xs uppercase font-bold text-[#e7ca7a] tracking-wider mb-1">
-                      Input Format
-                    </h3>
-                    <pre className="p-3 rounded-lg bg-[#06070a] border border-[#c5a059]/30 text-slate-200 font-mono text-xs whitespace-pre-wrap">
-                      {question?.inputFormat}
-                    </pre>
-                  </div>
-
                   <div>
                     <h3 className="font-cinzel text-xs uppercase font-bold text-[#e7ca7a] tracking-wider mb-1">
                       Output Format
@@ -1692,8 +1692,27 @@ public class Main {
                       </div>
 
                       <div>
-                        <span className="text-[11px] text-[#e7ca7a] font-cinzel font-bold block mb-1">Input:</span>
-                        <pre className="p-2 rounded bg-[#0c0e15] border border-[#c5a059]/20 font-mono text-xs text-slate-200 whitespace-pre-wrap">
+                        <div className="flex items-center justify-between mb-1.5">
+                          <span className="text-[11px] text-[#e7ca7a] font-cinzel font-bold">Input:</span>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setCustomStdin(tc.input);
+                              setConsoleTab("input");
+                              modalAlert(
+                                `Sample Case ${idx + 1} input ("${tc.input}") has been filled into the Custom Stdin console! Switch to the console to execute your code with this input.`,
+                                "Input Loaded to Console",
+                                "info"
+                              );
+                            }}
+                            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-[#131b2e] border border-[#c5a059]/60 hover:border-[#ffd700] text-[11px] font-mono text-[#ffd700] hover:bg-[#ffd700]/15 transition-all shadow-sm"
+                            title="Automatically fill this input into Custom Stdin console"
+                          >
+                            <Terminal className="w-3.5 h-3.5 text-[#ffd700]" />
+                            <span>⚡ Fill in Input Console</span>
+                          </button>
+                        </div>
+                        <pre className="p-2.5 rounded bg-[#0c0e15] border border-[#c5a059]/20 font-mono text-xs text-slate-200 whitespace-pre-wrap">
                           {tc.input}
                         </pre>
                       </div>
@@ -1746,9 +1765,14 @@ public class Main {
                     onClear={() => {
                       setConsoleResult(null);
                       setSampleToast(null);
+                      setCustomStdin("");
                     }}
                     sampleTestCase={question?.sampleTestCases?.[0]}
                     sampleMatch={sampleToast}
+                    activeTab={consoleTab}
+                    onTabChange={setConsoleTab}
+                    customInput={customStdin}
+                    onCustomInputChange={setCustomStdin}
                     disabled={
                       features?.customRun === false ||
                       (language === "cpp" && features?.cppCompiler === false) ||

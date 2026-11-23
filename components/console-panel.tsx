@@ -20,6 +20,10 @@ interface ConsolePanelProps {
     expected: string;
     actual: string;
   } | null;
+  activeTab?: "input" | "output";
+  onTabChange?: (tab: "input" | "output") => void;
+  customInput?: string;
+  onCustomInputChange?: (val: string) => void;
 }
 
 export function ConsolePanel({
@@ -31,16 +35,26 @@ export function ConsolePanel({
   disabledReason,
   sampleTestCase,
   sampleMatch,
+  activeTab: externalActiveTab,
+  onTabChange,
+  customInput: externalCustomInput,
+  onCustomInputChange,
 }: ConsolePanelProps) {
-  const [activeTab, setActiveTab] = useState<"input" | "output">("output");
-  const [customInput, setCustomInput] = useState<string>("");
+  const [internalActiveTab, setInternalActiveTab] = useState<"input" | "output">("output");
+  const [internalCustomInput, setInternalCustomInput] = useState<string>("");
+
+  const currentTab = externalActiveTab !== undefined ? externalActiveTab : internalActiveTab;
+  const setTab = onTabChange || setInternalActiveTab;
+
+  const currentInput = externalCustomInput !== undefined ? externalCustomInput : internalCustomInput;
+  const setInput = onCustomInputChange || setInternalCustomInput;
 
   const handleRunClick = () => {
     if (disabled) return;
-    setActiveTab("output");
+    setTab("output");
     // If user provided custom stdin, use it; otherwise automatically supply sample input!
-    const effectiveInput = customInput && customInput.trim().length > 0
-      ? customInput
+    const effectiveInput = currentInput && currentInput.trim().length > 0
+      ? currentInput
       : (sampleTestCase?.input || "");
     onRun(effectiveInput);
   };
@@ -102,9 +116,9 @@ export function ConsolePanel({
           <div className="flex rounded-lg bg-[#06070a] p-0.5 border border-[#c5a059]/30">
             <button
               type="button"
-              onClick={() => setActiveTab("output")}
+              onClick={() => setTab("output")}
               className={`px-3 py-1 text-xs font-cinzel font-bold tracking-wider rounded-md transition-all ${
-                activeTab === "output"
+                currentTab === "output"
                   ? "bg-[#131722] text-[#ffd700] shadow-sm border border-[#c5a059]/30"
                   : "text-slate-400 hover:text-white"
               }`}
@@ -113,9 +127,9 @@ export function ConsolePanel({
             </button>
             <button
               type="button"
-              onClick={() => setActiveTab("input")}
+              onClick={() => setTab("input")}
               className={`px-3 py-1 text-xs font-cinzel font-bold tracking-wider rounded-md transition-all ${
-                activeTab === "input"
+                currentTab === "input"
                   ? "bg-[#131722] text-[#ffd700] shadow-sm border border-[#c5a059]/30"
                   : "text-slate-400 hover:text-white"
               }`}
@@ -160,7 +174,7 @@ export function ConsolePanel({
 
       {/* Content Area */}
       <div className="flex-1 p-3 font-mono text-xs overflow-auto bg-[#06070a]/90">
-        {activeTab === "input" ? (
+        {currentTab === "input" ? (
           <div className="h-full flex flex-col gap-1.5">
             <div className="flex items-center justify-between">
               <label className="text-[#e7ca7a] text-[11px] font-cinzel font-bold">
@@ -169,7 +183,7 @@ export function ConsolePanel({
               {sampleTestCase?.input && (
                 <button
                   type="button"
-                  onClick={() => setCustomInput(sampleTestCase.input)}
+                  onClick={() => setInput(sampleTestCase.input)}
                   className="text-[10px] text-cyan-400 hover:text-cyan-300 font-mono underline"
                 >
                   Use Sample Input ({sampleTestCase.input.length > 20 ? sampleTestCase.input.substring(0, 20) + "..." : sampleTestCase.input})
@@ -177,8 +191,8 @@ export function ConsolePanel({
               )}
             </div>
             <textarea
-              value={customInput}
-              onChange={(e) => setCustomInput(e.target.value)}
+              value={currentInput}
+              onChange={(e) => setInput(e.target.value)}
               placeholder={sampleTestCase?.input ? `Sample test case input: ${sampleTestCase.input}` : "e.g. 2\n5\n1 -2 3 -1 2"}
               className="flex-1 w-full bg-[#0c0e15] border border-[#c5a059]/40 rounded-lg p-3 text-slate-100 placeholder:text-slate-600 focus:outline-none focus:border-[#ffd700] font-mono resize-none leading-relaxed"
             />
