@@ -64,8 +64,9 @@ export function Navbar() {
   }, []);
 
   const isLanding = pathname === "/";
+  const isLogin = pathname?.startsWith("/login");
 
-  if (isExam || isAdmin || isLanding) {
+  if (isExam || isAdmin || isLanding || isLogin) {
     return null;
   }
 
