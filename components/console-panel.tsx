@@ -12,6 +12,14 @@ interface ConsolePanelProps {
   onClear: () => void;
   disabled?: boolean;
   disabledReason?: string;
+  sampleTestCase?: { input: string; expectedOutput: string };
+  sampleMatch?: {
+    type: "success" | "error";
+    title: string;
+    message: string;
+    expected: string;
+    actual: string;
+  } | null;
 }
 
 export function ConsolePanel({
@@ -21,6 +29,8 @@ export function ConsolePanel({
   onClear,
   disabled = false,
   disabledReason,
+  sampleTestCase,
+  sampleMatch,
 }: ConsolePanelProps) {
   const [activeTab, setActiveTab] = useState<"input" | "output">("output");
   const [customInput, setCustomInput] = useState<string>("");
@@ -28,7 +38,11 @@ export function ConsolePanel({
   const handleRunClick = () => {
     if (disabled) return;
     setActiveTab("output");
-    onRun(customInput);
+    // If user provided custom stdin, use it; otherwise automatically supply sample input!
+    const effectiveInput = customInput && customInput.trim().length > 0
+      ? customInput
+      : (sampleTestCase?.input || "");
+    onRun(effectiveInput);
   };
 
   const getStatusBadge = () => {
@@ -148,13 +162,24 @@ export function ConsolePanel({
       <div className="flex-1 p-3 font-mono text-xs overflow-auto bg-[#06070a]/90">
         {activeTab === "input" ? (
           <div className="h-full flex flex-col gap-1.5">
-            <label className="text-[#e7ca7a] text-[11px] font-cinzel font-bold">
-              Enter custom standard input (stdin) to pass to your program:
-            </label>
+            <div className="flex items-center justify-between">
+              <label className="text-[#e7ca7a] text-[11px] font-cinzel font-bold">
+                Enter custom standard input (stdin) to pass to your program:
+              </label>
+              {sampleTestCase?.input && (
+                <button
+                  type="button"
+                  onClick={() => setCustomInput(sampleTestCase.input)}
+                  className="text-[10px] text-cyan-400 hover:text-cyan-300 font-mono underline"
+                >
+                  Use Sample Input ({sampleTestCase.input.length > 20 ? sampleTestCase.input.substring(0, 20) + "..." : sampleTestCase.input})
+                </button>
+              )}
+            </div>
             <textarea
               value={customInput}
               onChange={(e) => setCustomInput(e.target.value)}
-              placeholder="e.g. 2&#10;5&#10;1 -2 3 -1 2"
+              placeholder={sampleTestCase?.input ? `Sample test case input: ${sampleTestCase.input}` : "e.g. 2\n5\n1 -2 3 -1 2"}
               className="flex-1 w-full bg-[#0c0e15] border border-[#c5a059]/40 rounded-lg p-3 text-slate-100 placeholder:text-slate-600 focus:outline-none focus:border-[#ffd700] font-mono resize-none leading-relaxed"
             />
           </div>
@@ -167,6 +192,59 @@ export function ConsolePanel({
               </div>
             ) : result ? (
               <div className="space-y-3">
+                {/* Sample Test Case Match Banner */}
+                {sampleMatch && (
+                  <div
+                    className={`p-3 rounded-xl border text-xs flex flex-col gap-1.5 font-mono shadow-md ${
+                      sampleMatch.type === "success"
+                        ? "bg-emerald-950/60 border-emerald-500/60 text-emerald-200"
+                        : "bg-rose-950/60 border-rose-500/60 text-rose-200"
+                    }`}
+                  >
+                    <div className="flex items-center justify-between font-bold">
+                      <div className="flex items-center gap-2">
+                        {sampleMatch.type === "success" ? (
+                          <CheckCircle className="w-4 h-4 text-emerald-400" />
+                        ) : (
+                          <AlertCircle className="w-4 h-4 text-rose-400" />
+                        )}
+                        <span className="font-cinzel tracking-wider text-xs uppercase">
+                          {sampleMatch.title}
+                        </span>
+                      </div>
+                      <span
+                        className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase ${
+                          sampleMatch.type === "success"
+                            ? "bg-emerald-500/20 text-emerald-300 border border-emerald-500/40"
+                            : "bg-rose-500/20 text-rose-300 border border-rose-500/40"
+                        }`}
+                      >
+                        {sampleMatch.type === "success" ? "OUTPUT MATCH" : "OUTPUT NOT MATCH"}
+                      </span>
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 mt-1 text-[11px] pt-1.5 border-t border-slate-800">
+                      <div>
+                        <span className="text-slate-400 block text-[10px] uppercase">Expected Output:</span>
+                        <pre className="bg-[#0c0e15] p-1.5 rounded text-emerald-400 whitespace-pre-wrap mt-0.5">
+                          {sampleMatch.expected || "[Empty]"}
+                        </pre>
+                      </div>
+                      <div>
+                        <span className="text-slate-400 block text-[10px] uppercase">Your Program Output:</span>
+                        <pre
+                          className={`p-1.5 rounded whitespace-pre-wrap mt-0.5 ${
+                            sampleMatch.type === "success"
+                              ? "bg-[#0c0e15] text-emerald-300"
+                              : "bg-[#0c0e15] text-rose-300"
+                          }`}
+                        >
+                          {sampleMatch.actual || "[Empty / Error]"}
+                        </pre>
+                      </div>
+                    </div>
+                  </div>
+                )}
+
                 {result.compileOutput && (
                   <div>
                     <span className="text-amber-300 font-bold block mb-1 font-mono">Compiler Output:</span>
@@ -182,6 +260,25 @@ export function ConsolePanel({
                     <pre className="p-2.5 rounded-lg bg-rose-950/30 border border-rose-700/50 text-rose-300 whitespace-pre-wrap">
                       {result.stderr}
                     </pre>
+                    {result.stderr.includes("NoSuchElementException") && (
+                      <div className="mt-2.5 p-3 rounded-lg bg-amber-950/40 border border-amber-500/50 text-amber-200 text-xs font-sans flex items-start gap-2.5 shadow-md">
+                        <AlertCircle className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
+                        <div className="space-y-1">
+                          <p className="font-semibold text-amber-300">
+                            Input Error (java.util.NoSuchElementException)
+                          </p>
+                          <p className="text-slate-300 leading-relaxed text-[11px]">
+                            Your code called <code className="bg-black/50 text-amber-300 px-1 py-0.5 rounded font-mono">Scanner.nextInt()</code> or <code className="bg-black/50 text-amber-300 px-1 py-0.5 rounded font-mono">sc.next()</code>, but no input was provided in standard input (STDIN).
+                          </p>
+                          <p className="text-slate-300 leading-relaxed text-[11px]">
+                            1. Click the <strong className="text-[#ffd700]">Custom Stdin</strong> tab above and supply your test input numbers.
+                          </p>
+                          <p className="text-slate-300 leading-relaxed text-[11px]">
+                            2. Do <strong className="text-rose-400">NOT</strong> use prompts like <code className="bg-black/50 text-rose-300 px-1 py-0.5 rounded font-mono">System.out.print(&quot;Enter the number : &quot;)</code> in competitive programming — read directly from <code className="bg-black/50 text-emerald-300 px-1 py-0.5 rounded font-mono">sc.nextInt()</code>.
+                          </p>
+                        </div>
+                      </div>
+                    )}
                   </div>
                 )}
 

@@ -26,6 +26,10 @@ export default function InstructionsPage() {
   const [durationMinutes, setDurationMinutes] = useState<number>(120);
   const [isNavigating, setIsNavigating] = useState(false);
   const [isExamGateOpen, setIsExamGateOpen] = useState(true);
+  const [dynamicRules, setDynamicRules] = useState<string[]>([]);
+  const [rulesBadge, setRulesBadge] = useState("✦ EXAMINATION DECREES & PROTOCOLS ✦");
+  const [rulesTitle, setRulesTitle] = useState("Competition Rules & Regulations");
+  const [eventName, setEventName] = useState("NATIONAL LEVEL CODATHAN 2k26");
 
   useEffect(() => {
     const teamId = sessionStorage.getItem("codathan_team_id") || localStorage.getItem("codathan_team_id");
@@ -36,6 +40,7 @@ export default function InstructionsPage() {
       return;
     }
 
+    // 1. Fetch live exam status
     fetch("/api/exam/status")
       .then((r) => r.json())
       .then((data) => {
@@ -45,6 +50,26 @@ export default function InstructionsPage() {
           }
           if (data.isExamGateOpen === false) {
             setIsExamGateOpen(false);
+          }
+        }
+      })
+      .catch(() => {});
+
+    // 2. Dynamically fetch rules from General Settings (Image 2 Decree Scroll)
+    fetch("/api/config")
+      .then((r) => r.json())
+      .then((data) => {
+        if (data.success && data.config?.general) {
+          const g = data.config.general;
+          if (Array.isArray(g.rulesList) && g.rulesList.length > 0) {
+            setDynamicRules(g.rulesList);
+          }
+          if (g.rulesBadge) setRulesBadge(g.rulesBadge);
+          if (g.rulesTitle) setRulesTitle(g.rulesTitle);
+          if (g.eventName) {
+            setEventName(
+              g.eventName.replace(/\bNL\s*-\s*/gi, "NATIONAL LEVEL ").replace(/\bNL\s+/gi, "NATIONAL LEVEL ")
+            );
           }
         }
       })
@@ -134,31 +159,30 @@ export default function InstructionsPage() {
       {/* Header */}
       <div className="text-center space-y-2 border-t border-[#c5a059]/20 pt-6">
         <div className="ww-category-badge">
-          <span>✦ EXAMINATION DECREES &amp; PROTOCOLS ✦</span>
+          <span>{rulesBadge}</span>
         </div>
         <h1 className="text-2xl sm:text-4xl font-cinzel font-extrabold text-[#ffd700] drop-shadow-[0_2px_10px_rgba(0,0,0,0.8)]">
-          Competition Rules &amp; Regulations
+          {rulesTitle}
         </h1>
         <p className="text-xs sm:text-sm text-slate-300 max-w-xl mx-auto font-sans">
-          Please review the official decrees of {siteConfig.name} thoroughly before beginning the {durationMinutes}-minute examination.
+          Please review the official decrees of {eventName} thoroughly before beginning the 120-minute examination.
         </p>
       </div>
 
-      {/* Rules Cards */}
+      {/* Rules Cards (Loaded dynamically from Decree Scroll) */}
       <div className="space-y-4">
-        {instructions.map((item, idx) => (
+        {(dynamicRules.length > 0 ? dynamicRules : instructions.map((i) => `${i.title} — ${i.desc}`)).map((ruleText, idx) => (
           <div
             key={idx}
-            className="p-5 ww-card flex items-start gap-4"
+            className="p-5 ww-card flex items-start gap-4 transition-all hover:border-[#ffd700]/60"
           >
-            <div className="w-7 h-7 rounded-lg bg-[#c5a059]/20 border border-[#ffd700]/40 text-[#ffd700] text-xs font-bold font-cinzel flex items-center justify-center shrink-0 mt-0.5">
-              {idx + 1}
+            <div className="w-8 h-8 rounded-lg bg-[#c5a059]/20 border border-[#ffd700]/50 text-[#ffd700] text-xs font-bold font-cinzel flex items-center justify-center shrink-0 mt-0.5 shadow-[0_0_12px_rgba(255,215,0,0.2)]">
+              §{idx + 1}
             </div>
-            <div>
-              <h3 className="font-cinzel text-sm sm:text-base font-bold text-[#e7ca7a] mb-1">
-                {item.title}
-              </h3>
-              <p className="text-xs sm:text-sm text-slate-300 leading-relaxed font-sans">{item.desc}</p>
+            <div className="flex-1">
+              <p className="text-xs sm:text-sm text-slate-200 font-sans leading-relaxed font-medium">
+                {ruleText}
+              </p>
             </div>
           </div>
         ))}

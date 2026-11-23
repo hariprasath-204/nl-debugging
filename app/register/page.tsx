@@ -48,46 +48,10 @@ export default function RegisterPage() {
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [isLoadingConfig, setIsLoadingConfig] = useState<boolean>(true);
 
-  // Dynamically load active event & team size configuration from DB
+  // Registrations are managed directly by Administrator; redirect candidates to Login
   useEffect(() => {
-    fetch("/api/config")
-      .then((r) => r.json())
-      .then((data) => {
-        if (data.success && data.config) {
-          const cfg = data.config;
-          const count = cfg.team?.requiredMembers || cfg.team?.minMembers || 0;
-          setRequiredCount(count);
-          setEventName(cfg.event?.name || cfg.general?.eventName || "");
-
-          if (cfg.features?.registration === false || cfg.event?.status === "registration_closed") {
-            setIsRegistrationClosed(true);
-            setClosedMessage("Team registration for NATIONAL LEVEL CODATHAN 2k26 has been officially closed by event administrators.");
-          } else if (cfg.features?.maintenanceMode) {
-            setIsRegistrationClosed(true);
-            setClosedMessage(
-              (cfg.features.maintenanceMessage || "Portal under maintenance.")
-                .replace(/2K27/g, "2k26")
-                .replace(/2027/g, "2026")
-            );
-          } else {
-            setIsRegistrationClosed(false);
-          }
-
-          if (count > 0) {
-            const initialMembers = Array.from({ length: count }, () => ({
-              name: "",
-              registerNumber: "",
-              email: "",
-              mobile: "",
-              photoUrl: "",
-            }));
-            setMembers(initialMembers);
-          }
-        }
-      })
-      .catch((e) => console.error(e))
-      .finally(() => setIsLoadingConfig(false));
-  }, []);
+    router.replace("/login");
+  }, [router]);
 
   const updateMember = (index: number, field: keyof MemberForm, value: string) => {
     setMembers((prev) => {

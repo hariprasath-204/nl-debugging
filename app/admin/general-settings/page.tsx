@@ -11,7 +11,6 @@ import {
   Sparkles,
   Calendar,
   Clock,
-  Layers,
   Award,
   Scroll,
   Plus,
@@ -130,7 +129,7 @@ const defaultGeneralSettings: GeneralSettings = {
   ],
 };
 
-type SettingsTab = "identity" | "hero" | "stats" | "features" | "rules" | "cta";
+type SettingsTab = "identity" | "hero" | "stats" | "rules" | "cta";
 
 export default function GeneralSettingsPage() {
   const [settings, setSettings] = useState<GeneralSettings>(defaultGeneralSettings);
@@ -247,9 +246,8 @@ export default function GeneralSettingsPage() {
     { id: "identity", label: "1. Institution & Identity", icon: Building },
     { id: "hero", label: "2. Hero & Countdown", icon: Calendar },
     { id: "stats", label: "3. Quick Stats Cards", icon: Award },
-    { id: "features", label: "4. Master Features", icon: Layers },
-    { id: "rules", label: "5. Rules & Decree Scroll", icon: Scroll },
-    { id: "cta", label: "6. Arena Ready & Footer", icon: Globe },
+    { id: "rules", label: "4. Rules & Decree Scroll", icon: Scroll },
+    { id: "cta", label: "5. Arena Ready & Footer", icon: Globe },
   ];
 
   return (
@@ -262,7 +260,7 @@ export default function GeneralSettingsPage() {
             <span>General &amp; Landing Page Settings</span>
           </h1>
           <p className="text-xs text-slate-300 font-sans mt-1">
-            Dynamically configure the landing page hero banner, live countdown, quick stats, competition blueprint cards, decree rules scroll, and institutional footer.
+            Dynamically configure the landing page hero banner, live countdown, quick stats, decree rules scroll, and institutional footer.
           </p>
         </div>
 
@@ -662,95 +660,7 @@ export default function GeneralSettingsPage() {
         </div>
       )}
 
-      {/* TAB 4: MASTER FEATURES */}
-      {activeTab === "features" && (
-        <div className="p-6 rounded-2xl bg-[#0c0e15] border border-[#c5a059]/40 space-y-6 shadow-xl">
-          <div className="border-b border-[#c5a059]/30 pb-3 flex items-center justify-between">
-            <h2 className="text-base font-bold text-[#ffd700] font-cinzel flex items-center gap-2">
-              <Layers className="w-4 h-4 text-[#ffd700]" />
-              <span>Master Tournament Features (6 Pillars)</span>
-            </h2>
-            <span className="text-[11px] font-mono text-[#c5a059]">Competition Blueprint Section</span>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-            <div>
-              <label className="block text-xs font-cinzel font-semibold text-slate-300 mb-1">
-                Section Category Badge
-              </label>
-              <input
-                type="text"
-                value={settings.featuresBadge || "COMPETITION BLUEPRINT"}
-                onChange={(e) => setSettings({ ...settings, featuresBadge: e.target.value })}
-                className="w-full px-3 py-2 rounded-xl bg-[#06070a] border border-[#c5a059]/40 text-[#ffd700] font-cinzel font-bold text-xs"
-              />
-            </div>
-            <div className="sm:col-span-2">
-              <label className="block text-xs font-cinzel font-semibold text-slate-300 mb-1">
-                Section Heading
-              </label>
-              <input
-                type="text"
-                value={settings.featuresTitle || "Master Tournament Features"}
-                onChange={(e) => setSettings({ ...settings, featuresTitle: e.target.value })}
-                className="w-full px-3 py-2 rounded-xl bg-[#06070a] border border-[#c5a059]/40 text-[#ffd700] font-cinzel font-bold text-xs"
-              />
-            </div>
-            <div className="sm:col-span-3">
-              <label className="block text-xs font-cinzel font-semibold text-slate-300 mb-1">
-                Section Subtitle
-              </label>
-              <input
-                type="text"
-                value={settings.featuresSubtitle || ""}
-                onChange={(e) => setSettings({ ...settings, featuresSubtitle: e.target.value })}
-                className="w-full px-3 py-2 rounded-xl bg-[#06070a] border border-[#c5a059]/40 text-slate-300 font-sans text-xs"
-              />
-            </div>
-          </div>
-
-          {/* 6 Feature Cards List */}
-          <div className="space-y-4 pt-2">
-            <h3 className="text-xs font-cinzel font-bold text-[#ffd700] uppercase tracking-wider">
-              Feature Cards (Editable)
-            </h3>
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-              {(settings.features || defaultGeneralSettings.features!).map((card, idx) => (
-                <div key={idx} className="p-4 rounded-xl bg-[#06070a] border border-[#c5a059]/30 space-y-2.5">
-                  <div className="flex items-center justify-between">
-                    <span className="text-[11px] font-cinzel font-bold text-[#c5a059]">Card #{idx + 1}</span>
-                    <label className="flex items-center gap-1.5 cursor-pointer text-[10px] font-cinzel text-slate-300">
-                      <input
-                        type="checkbox"
-                        checked={card.enforced !== false}
-                        onChange={(e) => updateFeature(idx, "enforced", e.target.checked)}
-                        className="rounded border-[#c5a059] text-[#ffd700] focus:ring-0"
-                      />
-                      <span>Enforced</span>
-                    </label>
-                  </div>
-                  <input
-                    type="text"
-                    value={card.title}
-                    onChange={(e) => updateFeature(idx, "title", e.target.value)}
-                    placeholder="Card Title"
-                    className="w-full px-3 py-2 rounded-lg bg-[#0c0e15] border border-[#c5a059]/40 text-[#ffd700] font-cinzel font-bold text-xs"
-                  />
-                  <textarea
-                    rows={2}
-                    value={card.desc}
-                    onChange={(e) => updateFeature(idx, "desc", e.target.value)}
-                    placeholder="Card Description"
-                    className="w-full px-3 py-2 rounded-lg bg-[#0c0e15] border border-[#c5a059]/40 text-slate-300 font-sans text-xs"
-                  />
-                </div>
-              ))}
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* TAB 5: RULES & DECREE SCROLL */}
+      {/* TAB 4: RULES & DECREE SCROLL */}
       {activeTab === "rules" && (
         <div className="p-6 rounded-2xl bg-[#0c0e15] border border-[#c5a059]/40 space-y-6 shadow-xl">
           <div className="border-b border-[#c5a059]/30 pb-3 flex items-center justify-between">
@@ -924,7 +834,7 @@ export default function GeneralSettingsPage() {
         </div>
       )}
 
-      {/* TAB 6: ARENA READY & FOOTER DECREES */}
+      {/* TAB 5: ARENA READY & FOOTER DECREES */}
       {activeTab === "cta" && (
         <div className="p-6 rounded-2xl bg-[#0c0e15] border border-[#c5a059]/40 space-y-6 shadow-xl">
           <div className="border-b border-[#c5a059]/30 pb-3 flex items-center justify-between">

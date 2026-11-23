@@ -150,10 +150,11 @@ export async function POST(req: Request) {
       );
     }
 
-    // Permanently persist final submitted code into code drafts
+    // Permanently persist final submitted code into code drafts for this question
     saveCodeDraft({
       teamId: team.id,
       examId: "codathan-2k26",
+      questionId: targetQId,
       language: langToSubmit,
       sourceCode: codeToSubmit,
       version: (draft?.version || 0) + 1,
@@ -227,16 +228,23 @@ export async function POST(req: Request) {
     evaluated.questionSolveTimeFormatted = qDurationFormatted;
     await saveSubmissionAsync(evaluated);
 
-    if (!team.completedQuestionIds) {
-      team.completedQuestionIds = [];
+    const allPassed = evaluated.allPassed === true;
+
+    if (allPassed) {
+      if (!team.completedQuestionIds) {
+        team.completedQuestionIds = [];
+      }
+      if (qId && !team.completedQuestionIds.includes(qId)) {
+        team.completedQuestionIds.push(qId);
+      }
+      // Clear active question lock only when all test cases are passed!
+      team.activeQuestionId = "";
+      team.activeQuestionStartedAt = 0;
+      team.activeQuestionDeadlineAt = 0;
+    } else {
+      // If test cases did not all pass, KEEP team locked on this question so they can fix it
+      team.activeQuestionId = qId;
     }
-    if (qId && !team.completedQuestionIds.includes(qId)) {
-      team.completedQuestionIds.push(qId);
-    }
-    // Clear active question lock once submitted
-    team.activeQuestionId = "";
-    team.activeQuestionStartedAt = 0;
-    team.activeQuestionDeadlineAt = 0;
 
     // Check if all missions across all rounds are solved
     const allCompleted = allQuestions.length > 0 && allQuestions.every((q: Question) => team.completedQuestionIds?.includes(q.id));
@@ -256,33 +264,26 @@ export async function POST(req: Request) {
     // Participant-facing message logic
     let participantHeading = isTimeout
       ? "EXAMINATION TIME CONCLUDED"
-      : "SUBMISSION RECEIVED SUCCESSFULLY!";
+      : allPassed
+      ? "ALL TEST CASES PASSED!"
+      : "TESTCASES NOT MATCH";
     let participantMessage = isTimeout
       ? "Your examination timer concluded. Your latest code draft has been recorded securely in the archives."
-      : "Your submission has been recorded successfully. Thank you for participating in NATIONAL LEVEL CODATHAN 2k26.";
-    let statusBadge: "success" | "pending" | "review" = isTimeout ? "review" : "success";
-
-    if (!isTimeout) {
-      if (evaluated.allPassed) {
-        participantHeading = "TASK COMPLETED SUCCESSFULLY!";
-        participantMessage =
-          "Congratulations! Your solution has successfully passed all test cases. Your submission has been recorded successfully. Thank you for participating in NATIONAL LEVEL CODATHAN 2k26.";
-        statusBadge = "success";
-      } else if (evaluated.status === "completed") {
-        participantHeading = "SUBMISSION RECEIVED SUCCESSFULLY!";
-        participantMessage =
-          "Your solution has been evaluated and recorded. Thank you for participating in NATIONAL LEVEL CODATHAN 2k26.";
-        statusBadge = "success";
-      } else {
-        participantHeading = "SUBMISSION UNDER REVIEW";
-        participantMessage =
-          "Your solution could not be evaluated automatically. The event administrator will review the submission if required.";
-        statusBadge = "review";
-      }
-    }
+      : allPassed
+      ? "Congratulations! Your solution has successfully passed all test cases. You may now move to the next question."
+      : `Testcases not match! Check your logic and code. (${evaluated.passedCount || 0}/${evaluated.totalHiddenTests || 3} test cases passed). Please review your code logic and try again.`;
+    let statusBadge: "success" | "pending" | "review" | "failed" = isTimeout
+      ? "review"
+      : allPassed
+      ? "success"
+      : "failed";
 
     return NextResponse.json({
       success: true,
+      allPassed,
+      canMoveToNext: allPassed,
+      passedCount: evaluated.passedCount || 0,
+      totalHiddenTests: evaluated.totalHiddenTests || 0,
       submissionId,
       participantHeading,
       participantMessage,

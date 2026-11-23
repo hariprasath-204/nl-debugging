@@ -63,7 +63,9 @@ export function Navbar() {
       .catch(() => { });
   }, []);
 
-  if (isExam || isAdmin) {
+  const isLanding = pathname === "/";
+
+  if (isExam || isAdmin || isLanding) {
     return null;
   }
 
@@ -139,100 +141,25 @@ export function Navbar() {
             </div>
           </Link>
 
-          {/* Desktop Navigation Links */}
-          <nav className="hidden lg:flex items-center gap-5 xl:gap-7">
-            {menuItems.map((link) => {
-              const isActive = pathname === link.href;
-              return (
-                <Link
-                  key={link.id || link.href}
-                  href={link.href}
-                  className={`font-cinzel text-[13.5px] font-bold tracking-wider relative flex flex-col items-center py-2 px-1 transition-all duration-200 ${isActive
-                    ? "text-[#ffd700] drop-shadow-[0_0_12px_rgba(255,215,0,0.75)]"
-                    : "text-slate-300 hover:text-[#ffd700] hover:drop-shadow-[0_0_10px_rgba(255,215,0,0.4)]"
-                    }`}
-                >
-                  <span>{link.label}</span>
-                  {isActive && (
-                    <div className="absolute -bottom-1 left-1/2 -translate-x-1/2 w-12 h-0.5 bg-gradient-to-r from-transparent via-[#ffd700] to-transparent shadow-[0_0_8px_#ffd700]" />
-                  )}
-                </Link>
-              );
-            })}
-          </nav>
-
-          {/* Right Action Badge / Button */}
-          <div className="hidden sm:flex items-center gap-3">
+          {/* Right Action: Maintenance indicator or Enter Arena */}
+          <div className="flex items-center gap-3">
             {isMaintenance ? (
               <div className="flex items-center gap-2 px-3.5 py-1.5 rounded-lg bg-rose-950/80 border border-rose-600/70 text-rose-300 font-cinzel text-xs font-bold shadow-[0_0_15px_rgba(225,29,72,0.3)] animate-pulse">
                 <span>🔒</span>
                 <span>MAINTENANCE ACTIVE</span>
               </div>
-            ) : !isRegistrationOpen ? (
-              <div className="flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#121520] border border-[#c5a059]/40 text-[#c5a059] font-cinzel text-xs font-bold select-none">
-                <span>🔒</span>
-                <span>REGISTRATION CLOSED</span>
-              </div>
             ) : (
               <Link
-                href="/register"
-                className="btn-ww-primary !py-2.5 !px-5 !text-xs !tracking-wider rounded shadow-[0_0_20px_rgba(197,160,89,0.4)]"
+                href="/login"
+                className="btn-ww-primary !py-2.5 !px-5 !text-xs !tracking-wider rounded shadow-[0_0_20px_rgba(197,160,89,0.4)] flex items-center gap-2 font-cinzel font-bold"
               >
-                <span>⚡</span>
-                <span>ENROL TEAM</span>
+                <span>ENTER ARENA</span>
+                <span>→</span>
               </Link>
             )}
-          </div>
-
-          {/* Mobile Menu Toggle Button */}
-          <div className="flex lg:hidden items-center gap-2">
-            {isMaintenance ? (
-              <span className="px-2 py-1 rounded bg-rose-950/80 border border-rose-600/70 text-rose-300 font-cinzel text-[10px] font-bold">
-                🔒 LOCKED
-              </span>
-            ) : !isRegistrationOpen ? (
-              <span className="px-2 py-1 rounded bg-[#121520] border border-[#c5a059]/40 text-[#c5a059] font-cinzel text-[10px] font-bold">
-                🔒 CLOSED
-              </span>
-            ) : (
-              <Link
-                href="/register"
-                className="btn-ww-primary !py-2 !px-3 !text-[11px] rounded"
-              >
-                ENROL
-              </Link>
-            )}
-            <button
-              onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-              className="p-2 rounded border border-[#ffd700]/50 bg-[#ffd700]/10 text-[#ffd700] text-lg hover:bg-[#ffd700]/20 transition-colors"
-              aria-label="Toggle Navigation Menu"
-            >
-              ☰
-            </button>
           </div>
         </div>
 
-        {/* Mobile Flyout Menu */}
-        {mobileMenuOpen && (
-          <div className="lg:hidden border-t border-[#c5a059]/30 bg-[#070913]/98 backdrop-blur-xl px-4 py-4 space-y-2">
-            {menuItems.map((link) => {
-              const isActive = pathname === link.href;
-              return (
-                <Link
-                  key={link.id || link.href}
-                  href={link.href}
-                  onClick={() => setMobileMenuOpen(false)}
-                  className={`block px-4 py-2.5 rounded font-cinzel text-sm font-bold tracking-wider transition-all ${isActive
-                    ? "bg-[#c5a059]/20 text-[#ffd700] border-l-4 border-[#ffd700]"
-                    : "text-slate-300 hover:text-[#ffd700] hover:bg-slate-800/40"
-                    }`}
-                >
-                  {link.label}
-                </Link>
-              );
-            })}
-          </div>
-        )}
       </header>
     </>
   );

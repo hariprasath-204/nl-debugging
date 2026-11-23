@@ -155,6 +155,7 @@ export interface Question {
 export interface CodeDraft {
   teamId: string;
   examId: string;
+  questionId?: string;
   language: "cpp" | "java";
   sourceCode: string;
   version: number;

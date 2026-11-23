@@ -28,6 +28,7 @@ import {
   deleteDoc,
 } from "firebase/firestore";
 import { DEFAULT_ROUNDS, DEFAULT_QUESTIONS } from "./default-questions";
+import { clearSession } from "./session-lock";
 
 // Helper to remove undefined fields which Firestore rejects
 function cleanForFirestore<T>(data: T): any {
@@ -707,6 +708,18 @@ export async function saveTeamAsync(team: Team): Promise<void> {
   }
 }
 
+export async function deleteTeamAsync(teamId: string): Promise<void> {
+  appStore.teams.delete(teamId);
+  teamCacheTimestamps.delete(teamId);
+  if (db) {
+    try {
+      await deleteDoc(doc(db, "teams", teamId));
+    } catch (err) {
+      console.error("Failed to delete team in Firestore:", err);
+    }
+  }
+}
+
 export function getAllTeams(): Team[] {
   if (db) {
     // Keep in-memory cache synchronized with Firestore
@@ -885,45 +898,58 @@ export async function deleteRoundAsync(id: string): Promise<void> {
   }
 }
 
-// Code Drafts (Autosave to Firebase Firestore)
+// Code Drafts (Autosave to Firebase Firestore per Question)
+const getDraftKey = (teamId: string, questionId?: string) =>
+  questionId ? `${teamId}_${questionId}` : teamId;
+
 export function saveCodeDraft(draft: CodeDraft): void {
-  appStore.drafts.set(draft.teamId, draft);
+  const key = getDraftKey(draft.teamId, draft.questionId);
+  appStore.drafts.set(key, draft);
+  appStore.drafts.set(draft.teamId, draft); // backward compatibility
 
   // Persist code draft to Firebase Firestore
   if (db) {
-    setDoc(doc(db, "drafts", draft.teamId), cleanForFirestore(draft), { merge: true }).catch((err) =>
+    setDoc(doc(db, "drafts", key), cleanForFirestore(draft), { merge: true }).catch((err) =>
       console.error("Failed to save draft to Firestore:", err)
     );
   }
 }
 
-export function getCodeDraft(teamId: string): CodeDraft | undefined {
-  if (db && !appStore.drafts.has(teamId)) {
-    getDoc(doc(db, "drafts", teamId))
+export function getCodeDraft(teamId: string, questionId?: string): CodeDraft | undefined {
+  const key = getDraftKey(teamId, questionId);
+  if (db && !appStore.drafts.has(key)) {
+    getDoc(doc(db, "drafts", key))
       .then((snap) => {
         if (snap.exists()) {
-          appStore.drafts.set(teamId, snap.data() as CodeDraft);
+          appStore.drafts.set(key, snap.data() as CodeDraft);
         }
       })
       .catch(() => {});
   }
-  return appStore.drafts.get(teamId);
+  const draft = appStore.drafts.get(key);
+  if (draft) return draft;
+  if (!questionId) return appStore.drafts.get(teamId);
+  return undefined;
 }
 
-export async function getCodeDraftAsync(teamId: string): Promise<CodeDraft | undefined> {
+export async function getCodeDraftAsync(teamId: string, questionId?: string): Promise<CodeDraft | undefined> {
+  const key = getDraftKey(teamId, questionId);
   if (db) {
     try {
-      const snap = await getDoc(doc(db, "drafts", teamId));
+      const snap = await getDoc(doc(db, "drafts", key));
       if (snap.exists()) {
         const draft = snap.data() as CodeDraft;
-        appStore.drafts.set(teamId, draft);
+        appStore.drafts.set(key, draft);
         return draft;
       }
     } catch (e) {
       console.error("Firestore getCodeDraftAsync error:", e);
     }
   }
-  return appStore.drafts.get(teamId);
+  const draft = appStore.drafts.get(key);
+  if (draft) return draft;
+  if (!questionId) return appStore.drafts.get(teamId);
+  return undefined;
 }
 
 // Copy-Paste Logs (Real-Time Proctoring stored in Firebase Firestore)
@@ -1256,7 +1282,7 @@ export async function reEvaluateAllSubmissionsAsync(): Promise<{ count: number; 
   return { count: updated.length, updated };
 }
 
-// Reset Event (Wipes submissions, drafts, violation logs, and resets team progress while PRESERVING teams/members, questions, rounds, and core settings)
+// Reset Event (Wipes submissions, evaluations, leaderboard timings, testcase results, copy-paste logs, tab switches, and session locks, while STRICTLY PRESERVING teams/members, questions, rounds, and core settings)
 export async function resetEventAsync(): Promise<{ success: boolean; message: string }> {
   // 1. Reset Master Configuration event state to 'waiting'
   if (!appStore.config) {
@@ -1276,7 +1302,7 @@ export async function resetEventAsync(): Promise<{ success: boolean; message: st
     }
   }
 
-  // 2. Reset all Teams exam progress, while PRESERVING team and members data
+  // 2. Reset all Teams exam progress & leaderboard metrics, while STRICTLY PRESERVING team and member details
   const teams = await getAllTeamsAsync();
   for (const team of teams) {
     team.examStatus = "not_started";
@@ -1287,6 +1313,12 @@ export async function resetEventAsync(): Promise<{ success: boolean; message: st
     team.activeQuestionDeadlineAt = 0;
     team.completedQuestionIds = [];
     team.currentRoundId = undefined;
+    team.sessionToken = undefined;
+    team.currentDeviceId = undefined;
+    team.questionSolveTimes = {};
+    team.totalFinishTimeSeconds = undefined;
+    team.totalFinishTimeFormatted = undefined;
+    team.finishedAt = undefined;
 
     appStore.teams.set(team.id, team);
     if (db) {
@@ -1301,6 +1333,12 @@ export async function resetEventAsync(): Promise<{ success: boolean; message: st
           examStatus: "not_started",
           startedAt: 0,
           deadlineAt: 0,
+          sessionToken: "",
+          currentDeviceId: "",
+          questionSolveTimes: {},
+          totalFinishTimeSeconds: 0,
+          totalFinishTimeFormatted: "",
+          finishedAt: 0,
         });
         await setDoc(doc(db, "teams", team.id), teamDataToSave, { merge: true });
       } catch (err) {
@@ -1309,7 +1347,7 @@ export async function resetEventAsync(): Promise<{ success: boolean; message: st
     }
   }
 
-  // 3. Clear all Submissions (in-memory and Firestore)
+  // 3. Clear all Submissions (Menus 12, 13, 14, 15: Submissions, Evaluations, Leaderboard, Test Case Results)
   appStore.submissions.clear();
   if (db) {
     try {
@@ -1321,7 +1359,7 @@ export async function resetEventAsync(): Promise<{ success: boolean; message: st
     }
   }
 
-  // 4. Clear all Drafts (autosaved code)
+  // 4. Clear all Drafts (autosaved candidate code)
   appStore.drafts.clear();
   if (db) {
     try {
@@ -1333,7 +1371,7 @@ export async function resetEventAsync(): Promise<{ success: boolean; message: st
     }
   }
 
-  // 5. Clear all Logs (copy-paste, tab-switch)
+  // 5. Clear Proctoring & Integrity Logs (Menu 16: Copy-Paste Logs, Menu 17: Tab-Switch Logs)
   appStore.copyPasteLogs = [];
   appStore.tabSwitchLogs = [];
   if (db) {
@@ -1350,6 +1388,18 @@ export async function resetEventAsync(): Promise<{ success: boolean; message: st
     }
   }
 
+  // 6. Clear Session & Device Locks (Menu 18: Session & Device Locks)
+  clearSession();
+  if (db) {
+    try {
+      const sessionSnap = await getDocs(collection(db, "sessions"));
+      const sessionDeletes = sessionSnap.docs.map((d) => deleteDoc(doc(db, "sessions", d.id)));
+      await Promise.all(sessionDeletes);
+    } catch (e) {
+      console.error("Failed to clear sessions in Firestore:", e);
+    }
+  }
+
   // Record audit log
   recordAuditLog({
     adminId: "super-admin",
@@ -1357,11 +1407,11 @@ export async function resetEventAsync(): Promise<{ success: boolean; message: st
     action: "Reset Event",
     module: "event_lifecycle",
     newValue: JSON.stringify({ status: "waiting" }),
-    reason: "Administrator initiated total event reset (retaining teams, questions, and rounds).",
+    reason: "Administrator initiated total event reset (cleared Menus 12-18: submissions, evaluations, leaderboard, results, copy-paste, tab-switch, session locks, retaining teams and questions).",
   });
 
   return {
     success: true,
-    message: "Event successfully reset to WAITING state. Progress, drafts, and submissions cleared while teams and questions were preserved.",
+    message: "Event successfully reset! Menus 12 to 18 (Submissions, Evaluations, Leaderboard, Test Case Results, Copy-Paste Logs, Tab-Switch Monitor, Session & Device Locks) have been cleanly wiped. All registered teams, members, questions, and rounds were safely preserved.",
   };
 }

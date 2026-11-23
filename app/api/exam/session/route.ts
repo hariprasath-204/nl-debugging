@@ -124,7 +124,7 @@ export async function POST(req: Request) {
     const activeQuestion = team.activeQuestionId
       ? safeQuestions.find((q) => q.id === team.activeQuestionId) || safeQuestions[0]
       : safeQuestions[0];
-    const existingDraft = getCodeDraft(teamId);
+    const existingDraft = getCodeDraft(teamId, team.activeQuestionId || undefined);
 
     // Dynamic tracking ID based on admin watermark settings
     const leader = team.members.find((m) => m.isLeader) || team.members[0];
@@ -133,10 +133,10 @@ export async function POST(req: Request) {
     const timerSettings = config.timerSettings || {
       totalEventMinutes: durationMinutes,
       perQuestionMinutes: 30,
-      enablePerQuestionTimer: true,
+      enablePerQuestionTimer: false,
       strictRoundLocking: true,
       strictQuestionLocking: true,
-      autoSubmitOnQuestionExpiry: true,
+      autoSubmitOnQuestionExpiry: false,
     };
 
     return NextResponse.json({
@@ -156,13 +156,14 @@ export async function POST(req: Request) {
         questions: safeQuestions,
         rounds: allRounds,
         activeQuestionId: team.activeQuestionId || null,
-        activeQuestionDeadlineAt: team.activeQuestionDeadlineAt || null,
+        activeQuestionDeadlineAt: 0,
         completedQuestionIds: team.completedQuestionIds || [],
         timerSettings,
         perQuestionMinutes: Number(timerSettings.perQuestionMinutes || 30),
         latestDraft: existingDraft || {
+          questionId: activeQuestion?.id,
           language: "cpp",
-          sourceCode: siteConfig.starterCode.cpp,
+          sourceCode: activeQuestion?.starterCode?.cpp || siteConfig.starterCode.cpp,
           version: 1,
         },
         durationMinutes,

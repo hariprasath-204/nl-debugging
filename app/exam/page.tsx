@@ -17,6 +17,7 @@ import {
   Eye,
   AlertTriangle,
   CheckCircle2,
+  XCircle,
   Clock,
   Layers,
   Copy,
@@ -71,6 +72,21 @@ export default function ExamPage() {
   const [autosaveStatus, setAutosaveStatus] = useState<"saved" | "saving" | "offline" | "error" | "unsaved">("saved");
   const [consoleResult, setConsoleResult] = useState<ExecutionResult | null>(null);
   const [isRunning, setIsRunning] = useState<boolean>(false);
+  const [sampleToast, setSampleToast] = useState<{
+    type: "success" | "error";
+    title: string;
+    message: string;
+    expected: string;
+    actual: string;
+  } | null>(null);
+
+  // Auto-dismiss sample test case toast after 6 seconds
+  useEffect(() => {
+    if (sampleToast) {
+      const timer = setTimeout(() => setSampleToast(null), 6000);
+      return () => clearTimeout(timer);
+    }
+  }, [sampleToast]);
 
   // Focus Editor Mode & Feature flags
   const [isFocusMode, setIsFocusMode] = useState<boolean>(false);
@@ -253,14 +269,20 @@ export default function ExamPage() {
           }
         }
 
-        // Source code is loaded directly from Firebase Firestore cloud draft
-        if (exam.latestDraft?.sourceCode && exam.latestDraft.sourceCode.trim().length > 0) {
+        // Source code is loaded directly from Firebase Firestore cloud draft only if matching this question
+        const activeQ = exam.activeQuestionId
+          ? (exam.questions?.find((q: Question) => q.id === exam.activeQuestionId) || exam.question)
+          : exam.question || exam.questions?.[0];
+
+        const isDraftForThisQ =
+          exam.latestDraft?.questionId
+            ? exam.latestDraft.questionId === activeQ?.id
+            : !exam.activeQuestionId;
+
+        if (isDraftForThisQ && exam.latestDraft?.sourceCode && exam.latestDraft.sourceCode.trim().length > 0) {
           setLanguage(exam.latestDraft.language || "cpp");
           setSourceCode(normalizeCodeNewlines(exam.latestDraft.sourceCode));
         } else {
-          const activeQ = exam.activeQuestionId
-            ? (exam.questions?.find((q: Question) => q.id === exam.activeQuestionId) || exam.question)
-            : exam.question || exam.questions?.[0];
           const chosenLang = exam.latestDraft?.language || "cpp";
           setLanguage(chosenLang);
           setSourceCode(normalizeCodeNewlines(getStarterTemplate(chosenLang, activeQ)));
@@ -413,6 +435,7 @@ export default function ExamPage() {
           body: JSON.stringify({
             teamId,
             token: sessionToken,
+            questionId: activeQuestionId,
             language,
             sourceCode,
           }),
@@ -440,7 +463,7 @@ export default function ExamPage() {
         return false;
       }
     },
-    [teamId, sessionToken, language, sourceCode]
+    [teamId, sessionToken, activeQuestionId, language, sourceCode]
   );
 
   const DEFAULT_STARTER_CODES: Record<"cpp" | "java", string> = {
@@ -502,10 +525,15 @@ public class Main {
     }
   };
 
-  // 3. Run Code with Custom Input
+  // 3. Run Code with Custom or Sample Input
   const handleRunCode = async (stdin: string) => {
     setIsRunning(true);
     setConsoleResult(null);
+    setSampleToast(null);
+
+    // If custom stdin is empty, automatically feed current question's sample input
+    const sampleInput = question?.sampleTestCases?.[0]?.input || "";
+    const effectiveStdin = stdin && stdin.trim().length > 0 ? stdin : sampleInput;
 
     try {
       const res = await fetch("/api/compile", {
@@ -516,7 +544,7 @@ public class Main {
           token: sessionToken,
           language,
           sourceCode,
-          stdin,
+          stdin: effectiveStdin,
         }),
       });
 
@@ -524,12 +552,45 @@ public class Main {
 
       if (data.result) {
         setConsoleResult(data.result);
+
+        // Verify if output matches current question's sample test case output
+        const sampleExpected = (question?.sampleTestCases?.[0]?.expectedOutput || "").trim();
+        const actualOut = (data.result.stdout || "").trim();
+        const isMatched = data.result.status === "success" && actualOut === sampleExpected;
+
+        if (isMatched) {
+          setSampleToast({
+            type: "success",
+            title: "OUTPUT MATCH",
+            message: `Sample test case passed! Program output exactly matches expected result: "${sampleExpected}".`,
+            expected: sampleExpected,
+            actual: actualOut,
+          });
+        } else {
+          setSampleToast({
+            type: "error",
+            title: "OUTPUT NOT MATCH",
+            message:
+              data.result.status !== "success"
+                ? (data.result.stderr || "Runtime or compilation error during execution.")
+                : `Output mismatch. Expected: "${sampleExpected}", but received: "${actualOut || '[Empty]'}"`,
+            expected: sampleExpected,
+            actual: actualOut || data.result.stderr || "[Empty / Error]",
+          });
+        }
       } else {
         setConsoleResult({
           stdout: "",
           stderr: data.error || "Compilation failed.",
           exitCode: 1,
           status: "runtime_error",
+        });
+        setSampleToast({
+          type: "error",
+          title: "OUTPUT NOT MATCH",
+          message: data.error || "Execution failed. Check your logic and code.",
+          expected: (question?.sampleTestCases?.[0]?.expectedOutput || "").trim(),
+          actual: data.error || "Error",
         });
       }
     } catch (err: any) {
@@ -538,6 +599,13 @@ public class Main {
         stderr: err.message || "Failed to reach execution service.",
         exitCode: 500,
         status: "provider_unavailable",
+      });
+      setSampleToast({
+        type: "error",
+        title: "OUTPUT NOT MATCH",
+        message: err.message || "Execution service error.",
+        expected: (question?.sampleTestCases?.[0]?.expectedOutput || "").trim(),
+        actual: err.message || "Error",
       });
     } finally {
       setIsRunning(false);
@@ -609,7 +677,9 @@ public class Main {
 
       setQuestion(selectedQ);
       setActiveQuestionId(selectedQ.id);
-      setActiveQuestionDeadlineAt(data.activeQuestionDeadlineAt || 0);
+      setActiveQuestionDeadlineAt(0);
+      setConsoleResult(null);
+      setSampleToast(null);
 
       const chosenLang = language || "cpp";
       const template = getStarterTemplate(chosenLang, selectedQ);
@@ -621,56 +691,9 @@ public class Main {
     }
   };
 
-  // Handle Per-Question Timer Expiry
+  // Individual Question Timer removed (maintain only whole championship countdown)
   const isQuestionExpiringRef = useRef<boolean>(false);
-  const handleQuestionExpire = useCallback(async () => {
-    if (!activeQuestionId || isQuestionExpiringRef.current) return;
-    isQuestionExpiringRef.current = true;
-
-    // Show Auto-submission Loading Modal
-    setAutoSubmitLoading({
-      title: "Question Allocation Concluded",
-      message: "Time limit reached! Auto-submitting your code solution to the arena servers... Please wait.",
-    });
-
-    try {
-      const leader = teamData?.members?.find((m: any) => m.isLeader) || teamData?.members?.[0];
-      await fetch("/api/exam/submit", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          teamId,
-          token: sessionToken,
-          questionId: activeQuestionId,
-          memberId: leader?.id,
-          language,
-          sourceCode,
-          copyPasteCount,
-          tabSwitchCount,
-          isTimeout: true,
-        }),
-      });
-    } catch (e) {
-      console.warn("Question timeout submission error:", e);
-    }
-
-    const currentQId = activeQuestionId;
-    setCompletedQuestionIds((prev) => (prev.includes(currentQId) ? prev : [...prev, currentQId]));
-    setActiveQuestionId(null);
-    setActiveQuestionDeadlineAt(0);
-    setIsHarryDismissed(false);
-    isQuestionExpiringRef.current = false;
-
-    // Dismiss Auto-submission Loading Modal
-    setAutoSubmitLoading(null);
-
-    // Display Timeout popup message to user
-    await modalAlert(
-      "Question time has concluded! Your solution draft has been auto-submitted and archived. Returning to Event Missions.",
-      "Question Time Expired",
-      "warning"
-    );
-  }, [activeQuestionId, teamId, sessionToken, teamData, language, sourceCode, copyPasteCount, tabSwitchCount]);
+  const handleQuestionExpire = useCallback(async () => {}, []);
 
   // 5. Final Submission
   const handleFinalSubmit = async () => {
@@ -679,13 +702,14 @@ public class Main {
     setSubmitError(null);
 
     try {
-      // Save current editor code draft to server first so the latest code is permanently stored
+      // Save current editor code draft to server for this specific question
       await fetch("/api/exam/autosave", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           teamId,
           token: sessionToken,
+          questionId: activeQuestionId,
           language,
           sourceCode,
         }),
@@ -720,6 +744,16 @@ public class Main {
       setShowSubmitModal(false);
       setIsSubmittingFinal(false);
 
+      // ONLY ADVANCE IF ALL TEST CASES PASSED!
+      if (!data.allPassed || data.canMoveToNext === false) {
+        await modalAlert(
+          data.participantMessage || "Testcases not match! Check your logic and code.",
+          "Testcases Not Match",
+          "error"
+        );
+        return;
+      }
+
       // Record individual question solve timing and cumulative finish time into local teamData
       if (data.questionId && data.questionSolveTimeFormatted) {
         setTeamData((prev: any) => {
@@ -748,6 +782,8 @@ public class Main {
       setActiveQuestionId(null);
       setActiveQuestionDeadlineAt(0);
       setIsHarryDismissed(false);
+      setConsoleResult(null);
+      setSampleToast(null);
 
       // Check if all questions across all rounds are finished
       const allDone = questionsList.length > 0 && questionsList.every((q) => updatedCompleted.includes(q.id));
@@ -755,9 +791,9 @@ public class Main {
         sessionStorage.setItem("codathan_completion", JSON.stringify(data));
         router.push("/exam/completed");
       } else {
-        modalAlert(
-          "Mission completed and evaluated! Returning to Event Missions to choose your next challenge.",
-          "Mission Completed",
+        await modalAlert(
+          "All test cases passed! Mission completed successfully. Returning to Event Missions to choose your next challenge.",
+          "Mission Solved Successfully",
           "success"
         );
       }
@@ -922,11 +958,16 @@ public class Main {
         <div className="max-w-4xl mx-auto w-full text-center space-y-3 relative z-10 pt-4">
           <div className="ww-category-badge">✦ STAGE 1: EXAMINATION BRIEFING &amp; PROTOCOLS ✦</div>
           <h1 className="text-3xl sm:text-5xl font-cinzel font-extrabold text-[#ffd700] drop-shadow-[0_2px_15px_rgba(255,215,0,0.7)]">
-            {siteConfig.name} Terminal Access
+            NATIONAL LEVEL CODATHAN 2k26 Terminal Access
           </h1>
-          <p className="text-xs sm:text-sm text-slate-300 font-sans max-w-xl mx-auto">
-            {siteConfig.institution} • {siteConfig.department}
-          </p>
+          <div className="text-xs sm:text-sm font-sans max-w-2xl mx-auto space-y-0.5 pt-1">
+            <div className="text-[#ffd700] font-cinzel font-bold">
+              Ayya Nadar Janaki Ammal College (Autonomous)
+            </div>
+            <div className="text-amber-200/90 font-cinzel font-semibold text-xs">
+              Department of Computer Applications (UG and PG)
+            </div>
+          </div>
 
           <div className="flex items-center justify-center gap-3 pt-2">
             <span className="px-3 py-1 rounded bg-[#c5a059]/15 border border-[#ffd700]/40 text-[#ffd700] font-mono font-bold text-xs">
@@ -1111,9 +1152,6 @@ public class Main {
               </div>
 
               <div className="flex items-center gap-3">
-                <span className="px-4 py-1.5 rounded-full border border-[#c5a059]/40 text-[#ffd700] font-cinzel font-bold text-xs bg-[#c5a059]/15 shadow-sm">
-                  UG Student Sector
-                </span>
                 <span className="text-sm font-bold text-white font-cinzel">
                   Lot: <span className="text-[#ffd700] font-mono font-bold">{teamId}</span>
                 </span>
@@ -1216,16 +1254,6 @@ public class Main {
                                 <span className="text-white font-bold text-base font-cinzel tracking-wide">
                                   {q.title}
                                 </span>
-                                <span
-                                  className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold font-cinzel ${q.difficulty === "Easy"
-                                      ? "bg-emerald-500/15 text-emerald-400 border border-emerald-500/30"
-                                      : q.difficulty === "Medium"
-                                        ? "bg-amber-500/15 text-amber-300 border border-amber-500/30"
-                                        : "bg-rose-500/15 text-rose-300 border border-rose-500/30"
-                                    }`}
-                                >
-                                  {q.difficulty}
-                                </span>
                               </div>
                               <div className="flex items-center gap-4 text-xs text-slate-400 font-mono">
                                 <span className="text-[#ffd700] font-bold">{q.points || 10} Points</span>
@@ -1325,8 +1353,6 @@ public class Main {
                             </div>
                             <div className="flex items-center gap-3 text-xs text-slate-300 font-mono">
                               <span className="text-[#ffd700] font-bold">{pendingQuestionToConfirm.points || 10} Points</span>
-                              <span>•</span>
-                              <span className="text-slate-400">{pendingQuestionToConfirm.difficulty}</span>
                               <span>•</span>
                               <span className="flex items-center gap-1 text-slate-300">
                                 <Timer className="w-3.5 h-3.5 text-[#ffd700]" />
@@ -1455,7 +1481,7 @@ public class Main {
                 </div>
               </div>
 
-              {/* Center: Dual Timers (Total Event Countdown + Per-Question Countdown) */}
+              {/* Center: Total Event Countdown Timer (Whole Time) */}
               <div className="flex items-center gap-3">
                 {/* Total Event Timer */}
                 {deadlineAt > 0 && (
@@ -1465,17 +1491,6 @@ public class Main {
                     onExpire={handleExpireTimeout}
                     label="TOTAL"
                     theme="gold"
-                  />
-                )}
-
-                {/* Per-Question Timer */}
-                {activeQuestionDeadlineAt > 0 && timerSettings?.enablePerQuestionTimer !== false && (
-                  <ExamTimer
-                    deadlineAt={activeQuestionDeadlineAt}
-                    isPaused={showOverlay}
-                    onExpire={handleQuestionExpire}
-                    label="QUESTION"
-                    theme="green"
                   />
                 )}
 
@@ -1595,25 +1610,16 @@ public class Main {
                 })()}
 
                 {/* Question Header */}
-                <div className="space-y-2 relative z-10">
+                <div className="space-y-2 relative z-10 border-b border-[#c5a059]/20 pb-3">
                   <div className="flex items-center justify-between">
                     <span className="text-[11px] font-cinzel font-bold uppercase px-2.5 py-0.5 rounded bg-[#c5a059]/15 text-[#ffd700] border border-[#ffd700]/30">
                       {roundsList.find((r) => r.id === question?.roundId)?.name || "Competition"} Mission
-                    </span>
-                    <span className="text-xs font-semibold px-2 py-0.5 rounded bg-amber-500/15 text-amber-300 border border-amber-500/40 font-cinzel">
-                      {question?.difficulty || "Championship Grade"}
                     </span>
                   </div>
 
                   <h1 className="text-xl font-cinzel font-bold text-[#ffd700] tracking-tight">
                     {question?.title}
                   </h1>
-
-                  <div className="flex items-center gap-4 text-xs text-slate-400 pt-1 border-b border-[#c5a059]/20 pb-3">
-                    <span>Time Limit: {question?.timeLimitSec || 2.0}s</span>
-                    <span>•</span>
-                    <span>Memory Limit: {question?.memoryLimitMb || 256}MB</span>
-                  </div>
                 </div>
 
                 {/* Description */}
@@ -1651,18 +1657,6 @@ public class Main {
                       {question?.outputFormat}
                     </pre>
                   </div>
-                </div>
-
-                {/* Constraints */}
-                <div className="space-y-1.5 relative z-10 text-xs">
-                  <h3 className="font-cinzel text-xs uppercase font-bold text-[#e7ca7a] tracking-wider mb-2">
-                    Constraints
-                  </h3>
-                  <ul className="list-disc list-inside space-y-1 text-slate-300 font-mono">
-                    {question?.constraints?.map((c, i) => (
-                      <li key={i}>{c}</li>
-                    ))}
-                  </ul>
                 </div>
 
                 {/* Sample Test Cases */}
@@ -1749,7 +1743,12 @@ public class Main {
                     onRun={handleRunCode}
                     isRunning={isRunning}
                     result={consoleResult}
-                    onClear={() => setConsoleResult(null)}
+                    onClear={() => {
+                      setConsoleResult(null);
+                      setSampleToast(null);
+                    }}
+                    sampleTestCase={question?.sampleTestCases?.[0]}
+                    sampleMatch={sampleToast}
                     disabled={
                       features?.customRun === false ||
                       (language === "cpp" && features?.cppCompiler === false) ||
@@ -1765,6 +1764,39 @@ public class Main {
                 </div>
               </div>
             </div>
+
+            {/* Output Matched / Not Matched Floating Notification Toast */}
+            {sampleToast && (
+              <div
+                className={`fixed top-16 right-6 z-50 p-4 rounded-xl shadow-2xl border flex items-start gap-3 max-w-md transition-all animate-in fade-in slide-in-from-top-4 backdrop-blur-md ${
+                  sampleToast.type === "success"
+                    ? "bg-emerald-950/95 border-emerald-500/70 text-emerald-200 shadow-emerald-900/40"
+                    : "bg-rose-950/95 border-rose-500/70 text-rose-200 shadow-rose-900/40"
+                }`}
+              >
+                {sampleToast.type === "success" ? (
+                  <CheckCircle2 className="w-5 h-5 text-emerald-400 mt-0.5 flex-shrink-0" />
+                ) : (
+                  <XCircle className="w-5 h-5 text-rose-400 mt-0.5 flex-shrink-0" />
+                )}
+                <div className="flex-1">
+                  <div className="font-bold text-xs uppercase tracking-wider font-cinzel">
+                    {sampleToast.title}
+                  </div>
+                  <div className="text-xs mt-0.5 font-mono">
+                    {sampleToast.message}
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setSampleToast(null)}
+                  className="text-slate-400 hover:text-white text-xs font-bold ml-2 p-1"
+                  title="Close Toast"
+                >
+                  ✕
+                </button>
+              </div>
+            )}
 
             {/* FINAL SUBMIT CONFIRMATION MODAL (Styled in Second Image Style) */}
             {showSubmitModal && (
@@ -1812,10 +1844,6 @@ public class Main {
                       <div className="flex justify-between text-slate-300">
                         <span className="font-cinzel text-[#e7ca7a]">Selected Language:</span>
                         <span className="font-mono text-[#ffd700] font-bold uppercase">{language}</span>
-                      </div>
-                      <div className="flex justify-between text-slate-300">
-                        <span className="font-cinzel text-[#e7ca7a]">Source Code Length:</span>
-                        <span className="font-mono text-white">{sourceCode.length} bytes</span>
                       </div>
                       <div className="flex justify-between text-slate-300">
                         <span className="font-cinzel text-[#e7ca7a]">Evaluation Suite:</span>

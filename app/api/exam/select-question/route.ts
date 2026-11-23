@@ -46,13 +46,12 @@ export async function POST(req: Request) {
     const currentActiveQ = allQuestions.find((q) => q.id === team.activeQuestionId);
     const targetQ = allQuestions.find((q) => q.id === questionId);
 
-    // 1. If previously active question is completed, from an earlier round, expired, or invalid: CLEAR LOCK
+    // 1. If previously active question is completed, from an earlier round, or invalid: CLEAR LOCK
     const isCompleted = team.completedQuestionIds?.includes(team.activeQuestionId || "");
-    const isExpired = team.activeQuestionDeadlineAt && now > team.activeQuestionDeadlineAt + 5000;
     const isCrossRound = currentActiveQ && targetQ && currentActiveQ.roundId !== targetQ.roundId;
     const isInvalid = team.activeQuestionId && !currentActiveQ;
 
-    if (team.activeQuestionId && (isCompleted || isExpired || isCrossRound || isInvalid)) {
+    if (team.activeQuestionId && (isCompleted || isCrossRound || isInvalid)) {
       team.activeQuestionId = "";
       team.activeQuestionDeadlineAt = 0;
       team.activeQuestionStartedAt = 0;
@@ -76,19 +75,13 @@ export async function POST(req: Request) {
       );
     }
 
-    const perQuestionMinutes = Number(timerSettings.perQuestionMinutes || 30);
-    const perQuestionMs = perQuestionMinutes * 60 * 1000;
-
-    // Set or preserve active question timer
+    // Set or preserve active question (maintain only whole exam time, no individual question timer)
     const isNewQuestion = team.activeQuestionId !== questionId;
     team.activeQuestionId = questionId;
 
     if (isNewQuestion || !team.activeQuestionStartedAt) {
       team.activeQuestionStartedAt = now;
-      const calculatedDeadline = now + perQuestionMs;
-      team.activeQuestionDeadlineAt = team.deadlineAt
-        ? Math.min(team.deadlineAt, calculatedDeadline)
-        : calculatedDeadline;
+      team.activeQuestionDeadlineAt = team.deadlineAt || 0;
     }
 
     await saveTeamAsync(team);
@@ -99,7 +92,6 @@ export async function POST(req: Request) {
       activeQuestionId: team.activeQuestionId,
       activeQuestionStartedAt: team.activeQuestionStartedAt,
       activeQuestionDeadlineAt: team.activeQuestionDeadlineAt,
-      perQuestionMinutes,
     });
   } catch (err: any) {
     return NextResponse.json(

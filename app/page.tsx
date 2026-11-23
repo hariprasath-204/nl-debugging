@@ -10,9 +10,7 @@ import {
   Calendar,
   Clock,
   Users,
-  Laptop,
   ShieldCheck,
-  Code2,
   Award,
   Sparkles,
   Loader2,
@@ -91,8 +89,6 @@ export default function HomePage() {
     return () => clearInterval(interval);
   }, [general?.countdownTargetIso]);
 
-  const featureIcons = [Users, Laptop, Clock, ShieldCheck, Code2, Award];
-
   // Dynamic stats purely from DB
   const dynamicStats = [
     general?.statDuration
@@ -125,7 +121,6 @@ export default function HomePage() {
       : null,
   ].filter(Boolean) as { val: string; unit: string; label: string }[];
 
-  const dynamicFeatures = general?.features || [];
   const dynamicRules = general?.rulesList || [];
 
   if (isLoading) {
@@ -161,25 +156,18 @@ export default function HomePage() {
         <HeroSideCharacters />
 
         <div className="max-w-5xl mx-auto text-center relative z-10 w-full space-y-6">
-          {/* Institutional Badge from DB */}
-          {(general?.institutionName || general?.departmentName) && (
-            <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full border border-[#c5a059]/40 bg-[#0c0e15]/90 backdrop-blur-md shadow-[0_0_15px_rgba(197,160,89,0.2)]">
-              <span className="w-2 h-2 rounded-full bg-[#ffd700] animate-ping" />
-              {general?.institutionName && (
-                <span className="font-cinzel text-xs font-bold uppercase tracking-widest text-[#ffd700]">
-                  {general.institutionName}
-                </span>
-              )}
-              {general?.institutionName && general?.departmentName && (
-                <span className="text-[#c5a059]/60">•</span>
-              )}
-              {general?.departmentName && (
-                <span className="font-cinzel text-xs text-slate-300 font-semibold tracking-wider">
-                  {general.departmentName}
-                </span>
-              )}
+          {/* Institutional Badge - 2 Lines in Neat Style (Prominent) */}
+          <div className="inline-flex flex-col items-center justify-center px-6 sm:px-10 py-3.5 sm:py-4 rounded-2xl border-2 border-[#ffd700]/60 bg-gradient-to-b from-[#161c2e]/98 via-[#0e1220]/98 to-[#080a14]/98 backdrop-blur-xl shadow-[0_0_35px_rgba(255,215,0,0.28)] text-center space-y-1.5 transition-all">
+            <div className="flex items-center gap-2.5">
+              <span className="w-2.5 h-2.5 rounded-full bg-[#ffd700] animate-ping shrink-0" />
+              <span className="font-cinzel text-sm sm:text-lg md:text-xl font-extrabold uppercase tracking-widest text-[#ffd700] drop-shadow-[0_2px_10px_rgba(0,0,0,0.9)]">
+                {general?.institutionName || "AYYA NADAR JANAKI AMMAL COLLEGE (AUTONOMOUS)"}
+              </span>
             </div>
-          )}
+            <div className="font-cinzel text-xs sm:text-sm md:text-base text-amber-200/95 font-bold tracking-wider drop-shadow-[0_1px_6px_rgba(0,0,0,0.8)]">
+              Department of Computer Applications (UG and PG)
+            </div>
+          </div>
 
           {/* MAIN 3D GOLD CODATHON EMBOSSED LOGO WITH CANDLE FLOAT & RADIANT AURA */}
           <div className="flex justify-center py-2 relative">
@@ -325,82 +313,6 @@ export default function HomePage() {
       )}
 
       {/* ========================================================= */}
-      {/* ARENA HIGHLIGHTS (Dynamic from DB features array)          */}
-      {/* ========================================================= */}
-      {dynamicFeatures.length > 0 && (
-        <section className="py-20 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto w-full">
-          <motion.div
-            initial={{ opacity: 0, y: 30 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true, amount: 0.25 }}
-            transition={{ duration: 0.6, ease: [0.22, 1, 0.36, 1] }}
-            className="text-center space-y-3 mb-14"
-          >
-            {general?.featuresBadge && (
-              <div className="ww-category-badge">{general.featuresBadge}</div>
-            )}
-            {general?.featuresTitle && (
-              <h2 className="text-2xl sm:text-4xl font-cinzel font-bold text-[#ffd700] tracking-wider drop-shadow-[0_2px_10px_rgba(0,0,0,0.8)]">
-                {general.featuresTitle}
-              </h2>
-            )}
-            {general?.featuresSubtitle && (
-              <p className="text-sm text-slate-400 font-sans max-w-xl mx-auto">
-                {general.featuresSubtitle}
-              </p>
-            )}
-          </motion.div>
-
-          {/* Cards animated one by one on scroll */}
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {dynamicFeatures.map((item, idx) => {
-              const Icon = featureIcons[idx % featureIcons.length];
-              return (
-                <motion.div
-                  key={idx}
-                  initial={{ opacity: 0, y: 45, scale: 0.94 }}
-                  whileInView={{ opacity: 1, y: 0, scale: 1 }}
-                  viewport={{ once: true, amount: 0.15 }}
-                  transition={{
-                    duration: 0.65,
-                    delay: idx * 0.15, // One by one stagger animation on scroll: 0s, 0.15s, 0.30s, 0.45s, 0.60s, 0.75s
-                    ease: [0.22, 1, 0.36, 1],
-                  }}
-                  whileHover={{
-                    y: -6,
-                    scale: 1.02,
-                    transition: { duration: 0.25 },
-                  }}
-                  className="ww-card p-6 flex flex-col justify-between group relative overflow-hidden transition-all duration-300 hover:border-[#ffd700] hover:shadow-[0_12px_35px_rgba(255,215,0,0.22)]"
-                >
-                  {/* Subtle golden shimmer overlay on hover */}
-                  <div className="absolute inset-0 bg-gradient-to-br from-[#ffd700]/5 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-500 pointer-events-none rounded-xl" />
-
-                  <div className="space-y-4 relative z-10">
-                    <div className="w-12 h-12 rounded-lg bg-[#c5a059]/15 border border-[#ffd700]/40 flex items-center justify-center text-[#ffd700] shadow-[0_0_15px_rgba(212,175,55,0.25)] group-hover:scale-110 group-hover:bg-[#c5a059]/25 transition-all duration-300">
-                      <Icon className="w-6 h-6" />
-                    </div>
-                    <h3 className="font-cinzel text-lg font-bold text-[#e7ca7a] tracking-wide group-hover:text-[#ffd700] transition-colors">
-                      {item.title}
-                    </h3>
-                    <p className="text-xs sm:text-sm text-slate-300 font-sans leading-relaxed">
-                      {item.desc}
-                    </p>
-                  </div>
-                  {item.enforced !== false && (
-                    <div className="mt-4 pt-3 border-t border-[#c5a059]/20 flex items-center text-[11px] font-cinzel font-bold text-[#ffd700] tracking-wider relative z-10">
-                      <span>SYSTEM ENFORCED</span>
-                      <Sparkles className="w-3.5 h-3.5 ml-1.5 animate-pulse" />
-                    </div>
-                  )}
-                </motion.div>
-              );
-            })}
-          </div>
-        </section>
-      )}
-
-      {/* ========================================================= */}
       {/* RULES & CONFIRMATION (Dynamic from DB rulesList array)     */}
       {/* ========================================================= */}
       {dynamicRules.length > 0 && (
@@ -532,52 +444,6 @@ export default function HomePage() {
         </section>
       )}
 
-      {/* ========================================================= */}
-      {/* BOTTOM ARENA ENTRY CTA (From DB)                           */}
-      {/* ========================================================= */}
-      <section className="py-16 px-4 sm:px-6 lg:px-8 text-center bg-[#06070a] border-t border-[#c5a059]/20">
-        <motion.div
-          initial={{ opacity: 0, y: 30 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true, amount: 0.3 }}
-          transition={{ duration: 0.6, ease: [0.22, 1, 0.36, 1] }}
-          className="max-w-3xl mx-auto space-y-6"
-        >
-          {general?.ctaBadge && (
-            <div className="ww-category-badge">{general.ctaBadge}</div>
-          )}
-          {general?.ctaTitle && (
-            <h2 className="text-2xl sm:text-3xl font-cinzel font-bold text-[#ffd700]">
-              {general.ctaTitle}
-            </h2>
-          )}
-          {general?.ctaSubtitle && (
-            <p className="text-sm text-slate-300 max-w-xl mx-auto font-sans leading-relaxed">
-              {general.ctaSubtitle}
-            </p>
-          )}
-          <div className="flex flex-wrap items-center justify-center gap-4 pt-2">
-            {isRegistrationOpen ? (
-              <Link
-                href="/register"
-                className="btn-ww-primary !py-3.5 !px-8 rounded-lg font-cinzel tracking-wider text-sm"
-              >
-                ENROL TEAM NOW
-              </Link>
-            ) : (
-              <div className="px-8 py-3.5 rounded-lg font-cinzel tracking-wider text-sm bg-[#121520] border border-[#c5a059]/40 text-[#c5a059] font-bold select-none">
-                🔒 REGISTRATION CLOSED
-              </div>
-            )}
-            <Link
-              href="/login"
-              className="btn-ww-secondary !py-3.5 !px-8 rounded-lg font-cinzel tracking-wider text-sm"
-            >
-              ENTER ARENA (LOGIN)
-            </Link>
-          </div>
-        </motion.div>
-      </section>
     </div>
   );
 }
