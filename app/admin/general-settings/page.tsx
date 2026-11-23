@@ -23,7 +23,8 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { modalAlert } from "@/components/ui/modal-popup";
-import { GeneralSettings, LandingFeature, LandingMascot } from "@/types";
+import { GeneralSettings, LandingFeature, LandingMascot, RuleSectionItem } from "@/types";
+import { DEFAULT_RULE_SECTIONS } from "@/lib/db-store";
 
 const defaultGeneralSettings: GeneralSettings = {
   eventName: "NATIONAL LEVEL CODATHAN 2k26",
@@ -97,14 +98,15 @@ const defaultGeneralSettings: GeneralSettings = {
   decreeTitle: "Decree of Examination Integrity",
   decreeSubtitle: "AYYA NADAR JANAKI AMMAL COLLEGE • SIVAKASI",
   rulesList: [
-    "Every team must consist of exactly two (2) currently enrolled college students.",
-    "Only ONE shared PC or laptop is permitted per team throughout the 2-hour competition.",
-    "All two registered members must complete individual face identity verification before exam entry.",
-    "Only the registered Team Leader account can perform the final exam submission.",
-    "All teams receive one common algorithmic problem of championship caliber.",
-    "Server-authoritative timer: local clock tampering or page reloads will not extend competition time.",
-    "Code is automatically saved every 30 seconds and upon each compilation test.",
+    "1. Team Rules: Maximum 2 members. Only 1 PC/laptop permitted. All members collaborate exclusively on the designated workstation. No outside devices, mobile phones, or AI tools.",
+    "2. Contest Structure: The codeathon consists of 3 rounds, and each round contains 3 questions. Read problem statement carefully and solve.",
+    "3. Question Selection Rules: Teams may select any one question from current round. Cannot switch until current question passes all test cases.",
+    "4. Coding Rules: Only C++ or Java permitted. Teams must save code manually. Organizers not responsible for unsaved code.",
+    "5. Sample Test Cases and Console Rules: Each problem displays Sample Input and Output. 'Use' button fills Custom Input automatically. Compare run output with Sample Output.",
+    "6. Submission Rules: Submit code only after output matches sample. System evaluates code against hidden test cases. If all test cases pass, team moves to next question. If any test case fails, team must continue on the same question.",
+    "7. Discipline and Fair Play: Any malpractice, copying, sharing code, or system tampering leads to warning, penalty, or disqualification. Decisions of organizing committee and judges are final.",
   ],
+  rulesSections: DEFAULT_RULE_SECTIONS,
   decreeSealText: "SEALED BY ORDER OF THE COMPETITION JURY",
   mascotLeft: {
     name: "Harry Potter",
@@ -154,6 +156,10 @@ export default function GeneralSettingsPage() {
               data.config.general.rulesList && data.config.general.rulesList.length > 0
                 ? data.config.general.rulesList
                 : defaultGeneralSettings.rulesList,
+            rulesSections:
+              data.config.general.rulesSections && data.config.general.rulesSections.length > 0
+                ? data.config.general.rulesSections
+                : DEFAULT_RULE_SECTIONS,
             footerDecrees:
               data.config.general.footerDecrees && data.config.general.footerDecrees.length > 0
                 ? data.config.general.footerDecrees
@@ -215,6 +221,58 @@ export default function GeneralSettingsPage() {
   const removeRule = (index: number) => {
     const list = [...(settings.rulesList || [])].filter((_, idx) => idx !== index);
     setSettings({ ...settings, rulesList: list });
+  };
+
+  const updateSectionTitle = (secIdx: number, val: string) => {
+    const list = [...(settings.rulesSections || DEFAULT_RULE_SECTIONS)];
+    if (list[secIdx]) {
+      list[secIdx] = { ...list[secIdx], title: val };
+      setSettings({ ...settings, rulesSections: list });
+    }
+  };
+
+  const updateSectionPoint = (secIdx: number, pIdx: number, val: string) => {
+    const list = [...(settings.rulesSections || DEFAULT_RULE_SECTIONS)];
+    if (list[secIdx]) {
+      const points = [...list[secIdx].points];
+      points[pIdx] = val;
+      list[secIdx] = { ...list[secIdx], points };
+      setSettings({ ...settings, rulesSections: list });
+    }
+  };
+
+  const addSectionPoint = (secIdx: number) => {
+    const list = [...(settings.rulesSections || DEFAULT_RULE_SECTIONS)];
+    if (list[secIdx]) {
+      const points = [...list[secIdx].points, "New rule specification point."];
+      list[secIdx] = { ...list[secIdx], points };
+      setSettings({ ...settings, rulesSections: list });
+    }
+  };
+
+  const removeSectionPoint = (secIdx: number, pIdx: number) => {
+    const list = [...(settings.rulesSections || DEFAULT_RULE_SECTIONS)];
+    if (list[secIdx]) {
+      const points = list[secIdx].points.filter((_, idx) => idx !== pIdx);
+      list[secIdx] = { ...list[secIdx], points };
+      setSettings({ ...settings, rulesSections: list });
+    }
+  };
+
+  const addSection = () => {
+    const list = [...(settings.rulesSections || DEFAULT_RULE_SECTIONS)];
+    const newId = list.length + 1;
+    list.push({
+      id: newId,
+      title: `${newId}. New Rule Category`,
+      points: ["First rule specification point for this section."],
+    });
+    setSettings({ ...settings, rulesSections: list });
+  };
+
+  const removeSection = (secIdx: number) => {
+    const list = [...(settings.rulesSections || DEFAULT_RULE_SECTIONS)].filter((_, idx) => idx !== secIdx);
+    setSettings({ ...settings, rulesSections: list });
   };
 
   const addFooterDecree = () => {
@@ -768,6 +826,98 @@ export default function GeneralSettingsPage() {
                   >
                     <Trash2 className="w-4 h-4" />
                   </button>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* Official Contest Rules (7 Dynamic Sections in Firebase Firestore) */}
+          <div className="space-y-4 pt-6 border-t border-[#c5a059]/30">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-2">
+              <div>
+                <h3 className="text-sm font-cinzel font-bold text-[#ffd700] uppercase tracking-wider flex items-center gap-2">
+                  <ShieldCheck className="w-4 h-4 text-[#ffd700]" />
+                  <span>Official Contest Rules &amp; Protocols (Firebase Firestore)</span>
+                </h3>
+                <p className="text-[11px] text-slate-400 font-sans mt-0.5">
+                  Stored directly in Firebase Firestore (<code className="text-[#ffd700]">rules/contest_rules</code>). Dynamically displayed live on the participant rules &amp; instructions page (<code className="text-slate-300">/exam/instructions</code>).
+                </p>
+              </div>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={addSection}
+                className="text-xs !border-[#c5a059]/50 hover:!border-[#ffd700] self-start sm:self-auto"
+              >
+                <Plus className="w-3.5 h-3.5 mr-1" /> Add Rule Section
+              </Button>
+            </div>
+
+            <div className="space-y-4">
+              {(settings.rulesSections || DEFAULT_RULE_SECTIONS).map((section, secIdx) => (
+                <div
+                  key={section.id || secIdx}
+                  className="p-4 rounded-xl bg-[#06070a] border border-[#c5a059]/35 space-y-3 shadow-inner"
+                >
+                  <div className="flex items-center justify-between gap-3">
+                    <div className="flex items-center gap-2 flex-1">
+                      <span className="px-2.5 py-1 rounded bg-[#ffd700]/10 border border-[#ffd700]/30 text-[#ffd700] font-cinzel font-bold text-xs shrink-0">
+                        §{secIdx + 1}
+                      </span>
+                      <input
+                        type="text"
+                        value={section.title}
+                        onChange={(e) => updateSectionTitle(secIdx, e.target.value)}
+                        placeholder="Section Title (e.g. 1. Team Rules)"
+                        className="flex-1 px-3 py-1.5 rounded-lg bg-[#0c0e15] border border-[#c5a059]/40 text-[#ffd700] font-cinzel font-bold text-xs focus:border-[#ffd700] focus:outline-none"
+                      />
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => removeSection(secIdx)}
+                      title="Delete Entire Section"
+                      className="p-1.5 rounded-lg text-rose-400 hover:bg-rose-950/40 hover:text-rose-300 transition-colors"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  </div>
+
+                  {/* Points under this section */}
+                  <div className="space-y-2 pl-4 sm:pl-6 border-l-2 border-[#c5a059]/20 mt-2">
+                    {section.points.map((point, pIdx) => (
+                      <div key={pIdx} className="flex items-start gap-2">
+                        <span className="text-[#c5a059] text-xs mt-2 shrink-0 font-mono">
+                          {secIdx + 1}.{pIdx + 1}
+                        </span>
+                        <textarea
+                          rows={2}
+                          value={point}
+                          onChange={(e) => updateSectionPoint(secIdx, pIdx, e.target.value)}
+                          className="flex-1 px-3 py-1.5 rounded-lg bg-[#0c0e15] border border-[#c5a059]/30 text-slate-200 font-sans text-xs focus:border-[#ffd700] focus:outline-none leading-relaxed"
+                          placeholder="Specific rule requirement..."
+                        />
+                        <button
+                          type="button"
+                          onClick={() => removeSectionPoint(secIdx, pIdx)}
+                          title="Remove Point"
+                          className="p-1.5 mt-1 rounded-lg text-rose-400 hover:bg-rose-950/40 hover:text-rose-300 transition-colors"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    ))}
+
+                    <div className="pt-1">
+                      <button
+                        type="button"
+                        onClick={() => addSectionPoint(secIdx)}
+                        className="inline-flex items-center gap-1.5 text-xs text-[#c5a059] hover:text-[#ffd700] font-cinzel transition-colors"
+                      >
+                        <Plus className="w-3.5 h-3.5" /> Add Point to {section.title.split(".")[1]?.trim() || `Section ${secIdx + 1}`}
+                      </button>
+                    </div>
+                  </div>
                 </div>
               ))}
             </div>

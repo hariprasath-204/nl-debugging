@@ -395,6 +395,12 @@ export interface LandingMascot {
   quote: string;
 }
 
+export interface RuleSectionItem {
+  id: number;
+  title: string;
+  points: string[];
+}
+
 export interface GeneralSettings {
   eventName: string;
   institutionName: string;
@@ -432,12 +438,13 @@ export interface GeneralSettings {
   featuresSubtitle?: string;
   features?: LandingFeature[];
 
-  // Rules & Protocols Decree
+  // Rules & Protocols Decree (Stored in Firebase Firestore)
   rulesBadge?: string;
   rulesTitle?: string;
   decreeTitle?: string;
   decreeSubtitle?: string;
   rulesList?: string[];
+  rulesSections?: RuleSectionItem[];
   decreeSealText?: string;
   mascotLeft?: LandingMascot;
   mascotRight?: LandingMascot;

@@ -100,6 +100,16 @@ export const OFFICIAL_CONTEST_RULES: RuleSection[] = [
   },
 ];
 
+const RULE_ICONS: Record<number, React.ComponentType<{ className?: string }>> = {
+  1: Users,
+  2: Layers,
+  3: Trophy,
+  4: Code2,
+  5: Terminal,
+  6: FileCheck2,
+  7: ShieldAlert,
+};
+
 export default function InstructionsPage() {
   const router = useRouter();
   const [acknowledged, setAcknowledged] = useState(false);
@@ -109,6 +119,7 @@ export default function InstructionsPage() {
   const [rulesBadge, setRulesBadge] = useState("✦ EXAMINATION DECREES & PROTOCOLS ✦");
   const [rulesTitle, setRulesTitle] = useState("Competition Rules & Regulations");
   const [eventName, setEventName] = useState("NATIONAL LEVEL CODATHAN 2k26");
+  const [ruleSections, setRuleSections] = useState<RuleSection[]>([]);
 
   useEffect(() => {
     const teamId = sessionStorage.getItem("codathan_team_id") || localStorage.getItem("codathan_team_id");
@@ -134,7 +145,7 @@ export default function InstructionsPage() {
       })
       .catch(() => {});
 
-    // 2. Fetch decree configuration
+    // 2. Fetch decree configuration from Firebase Firestore
     fetch("/api/config")
       .then((r) => r.json())
       .then((data) => {
@@ -147,6 +158,19 @@ export default function InstructionsPage() {
               g.eventName.replace(/\bNL\s*-\s*/gi, "NATIONAL LEVEL ").replace(/\bNL\s+/gi, "NATIONAL LEVEL ")
             );
           }
+          if (Array.isArray(g.rulesSections) && g.rulesSections.length > 0) {
+            setRuleSections(g.rulesSections);
+          }
+        }
+      })
+      .catch(() => {});
+
+    // 3. Fetch contest rules directly from Firebase Firestore rules collection
+    fetch("/api/exam/rules")
+      .then((r) => r.json())
+      .then((data) => {
+        if (data.success && Array.isArray(data.rules) && data.rules.length > 0) {
+          setRuleSections(data.rules);
         }
       })
       .catch(() => {});
@@ -214,10 +238,10 @@ export default function InstructionsPage() {
         </p>
       </div>
 
-      {/* 7 Official Contest Rules Sections */}
+      {/* Contest Rules Sections (Dynamically fetched from Firebase Firestore) */}
       <div className="space-y-6">
-        {OFFICIAL_CONTEST_RULES.map((section) => {
-          const Icon = section.icon;
+        {(ruleSections.length > 0 ? ruleSections : OFFICIAL_CONTEST_RULES).map((section) => {
+          const Icon = section.icon || RULE_ICONS[section.id] || Sparkles;
           return (
             <div
               key={section.id}

@@ -80,10 +80,6 @@ export default function ExamPage() {
     actual: string;
   } | null>(null);
 
-  // Console tab & custom stdin state
-  const [consoleTab, setConsoleTab] = useState<"input" | "output">("output");
-  const [customStdin, setCustomStdin] = useState<string>("");
-
   // Auto-dismiss sample test case toast after 6 seconds
   useEffect(() => {
     if (sampleToast) {
@@ -200,8 +196,7 @@ export default function ExamPage() {
             return;
           }
           if (data.code === "EVENT_TIMEOUT") {
-            releaseAll();
-    router.push("/exam/timeout");
+            router.push("/exam/timeout");
             return;
           }
           if (data.code === "ALREADY_LOGGED_IN") {
@@ -316,7 +311,7 @@ export default function ExamPage() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ teamId, token: sessionToken }),
-      }).catch(() => {});
+      }).catch(() => { });
     }, 30000);
 
     return () => clearInterval(interval);
@@ -357,7 +352,6 @@ export default function ExamPage() {
     stage,
     errorMessage: fullscreenError,
     showOverlay,
-    cursorNearTop,
     enterFullscreen,
     releaseAll,
   } = useFullscreenGate({
@@ -639,7 +633,6 @@ public class Main {
 
     const nextIdx = currentRoundIndex + 1;
     if (nextIdx >= sorted.length) {
-      releaseAll();
       router.push("/exam/completed");
       return;
     }
@@ -701,7 +694,7 @@ public class Main {
 
   // Individual Question Timer removed (maintain only whole championship countdown)
   const isQuestionExpiringRef = useRef<boolean>(false);
-  const handleQuestionExpire = useCallback(async () => {}, []);
+  const handleQuestionExpire = useCallback(async () => { }, []);
 
   // 5. Final Submission
   const handleFinalSubmit = async () => {
@@ -721,7 +714,7 @@ public class Main {
           language,
           sourceCode,
         }),
-      }).catch(() => {});
+      }).catch(() => { });
       setAutosaveStatus("saved");
 
       const leader = teamData?.members?.find((m: any) => m.isLeader);
@@ -797,7 +790,6 @@ public class Main {
       const allDone = questionsList.length > 0 && questionsList.every((q) => updatedCompleted.includes(q.id));
       if (allDone) {
         sessionStorage.setItem("codathan_completion", JSON.stringify(data));
-        releaseAll();
         router.push("/exam/completed");
       } else {
         await modalAlert(
@@ -892,7 +884,6 @@ public class Main {
     await new Promise((r) => setTimeout(r, 1500));
 
     // Release all keys, unlock keyboard, and exit fullscreen
-    releaseAll();
 
     // Automatically navigate to ended page (NO ALERT POPUP)
     router.push("/exam/ended");
@@ -1133,15 +1124,6 @@ public class Main {
         </div>
       )}
 
-      {/* Top Cursor Security Warning Banner */}
-      {cursorNearTop && !showOverlay && (
-        <div className="fixed top-0 left-0 right-0 z-[100] bg-gradient-to-r from-rose-950 via-rose-900 to-rose-950 border-b-2 border-rose-500 py-2 px-4 text-center text-rose-200 text-xs font-cinzel font-bold tracking-widest uppercase flex items-center justify-center gap-3 shadow-[0_4px_25px_rgba(244,63,94,0.7)] animate-pulse">
-          <AlertTriangle className="w-4 h-4 text-rose-400 shrink-0" />
-          <span>Restricted Zone • Moving cursor to top window controls / exit buttons is strictly prohibited</span>
-          <AlertTriangle className="w-4 h-4 text-rose-400 shrink-0" />
-        </div>
-      )}
-
       {/* Full-Page Overlay when candidate exits fullscreen in Stage 2 */}
       {showOverlay && (
         <div className="fixed inset-0 z-50 bg-[#06070a]/98 backdrop-blur-2xl flex items-center justify-center p-6 text-center select-none animate-fadeIn">
@@ -1303,8 +1285,8 @@ public class Main {
                           <div
                             key={q.id}
                             className={`p-5 rounded-2xl border transition-all duration-300 flex flex-col sm:flex-row sm:items-center justify-between gap-4 ${isDone
-                                ? "bg-[#0a140e] border-emerald-500/40 opacity-90 shadow-md"
-                                : "bg-[#0c0e15] border-[#c5a059]/40 hover:border-[#ffd700] hover:shadow-[0_0_25px_rgba(255,215,0,0.18)] transform hover:-translate-y-0.5"
+                              ? "bg-[#0a140e] border-emerald-500/40 opacity-90 shadow-md"
+                              : "bg-[#0c0e15] border-[#c5a059]/40 hover:border-[#ffd700] hover:shadow-[0_0_25px_rgba(255,215,0,0.18)] transform hover:-translate-y-0.5"
                               }`}
                           >
                             <div className="space-y-1.5">
@@ -1315,6 +1297,11 @@ public class Main {
                               </div>
                               <div className="flex items-center gap-4 text-xs text-slate-400 font-mono">
                                 <span className="text-[#ffd700] font-bold">{q.points || 10} Points</span>
+                                <span>•</span>
+                                <span className="flex items-center gap-1.5 text-slate-300">
+                                  <Timer className="w-3.5 h-3.5 text-[#ffd700]" />
+                                  <span>{timerSettings?.perQuestionMinutes || 30} Minutes Target</span>
+                                </span>
                               </div>
 
                               {/* Question Finished Time Badge on Selection Card */}
@@ -1406,6 +1393,11 @@ public class Main {
                             </div>
                             <div className="flex items-center gap-3 text-xs text-slate-300 font-mono">
                               <span className="text-[#ffd700] font-bold">{pendingQuestionToConfirm.points || 10} Points</span>
+                              <span>•</span>
+                              <span className="flex items-center gap-1 text-slate-300">
+                                <Timer className="w-3.5 h-3.5 text-[#ffd700]" />
+                                <span>{timerSettings?.perQuestionMinutes || 30} Min Target</span>
+                              </span>
                             </div>
                           </div>
 
@@ -1642,8 +1634,8 @@ public class Main {
                               setActiveQuestionId(q.id);
                             }}
                             className={`px-3 py-1.5 rounded-lg text-xs font-cinzel font-bold transition-all shrink-0 flex items-center gap-1.5 ${isActive
-                                ? "bg-[#ffd700] text-[#06070a] shadow-[0_0_12px_rgba(255,215,0,0.4)] ring-1 ring-[#ffd700]"
-                                : "bg-[#0c0e15] text-slate-300 border border-[#c5a059]/30 hover:border-[#ffd700]/50 hover:text-white"
+                              ? "bg-[#ffd700] text-[#06070a] shadow-[0_0_12px_rgba(255,215,0,0.4)] ring-1 ring-[#ffd700]"
+                              : "bg-[#0c0e15] text-slate-300 border border-[#c5a059]/30 hover:border-[#ffd700]/50 hover:text-white"
                               }`}
                           >
                             <span>Problem {idx + 1}</span>
@@ -1686,8 +1678,17 @@ public class Main {
                   </div>
                 )}
 
-                {/* Output Format */}
+                {/* Input & Output Format */}
                 <div className="space-y-4 relative z-10 text-xs sm:text-sm">
+                  <div>
+                    <h3 className="font-cinzel text-xs uppercase font-bold text-[#e7ca7a] tracking-wider mb-1">
+                      Input Format
+                    </h3>
+                    <pre className="p-3 rounded-lg bg-[#06070a] border border-[#c5a059]/30 text-slate-200 font-mono text-xs whitespace-pre-wrap">
+                      {question?.inputFormat}
+                    </pre>
+                  </div>
+
                   <div>
                     <h3 className="font-cinzel text-xs uppercase font-bold text-[#e7ca7a] tracking-wider mb-1">
                       Output Format
@@ -1731,27 +1732,8 @@ public class Main {
                       </div>
 
                       <div>
-                        <div className="flex items-center justify-between mb-1.5">
-                          <span className="text-[11px] text-[#e7ca7a] font-cinzel font-bold">Input:</span>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setCustomStdin(tc.input);
-                              setConsoleTab("input");
-                              modalAlert(
-                                `Sample Case ${idx + 1} input ("${tc.input}") has been filled into the Custom Stdin console! Switch to the console to execute your code with this input.`,
-                                "Input Loaded to Console",
-                                "info"
-                              );
-                            }}
-                            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-[#131b2e] border border-[#c5a059]/60 hover:border-[#ffd700] text-[11px] font-mono text-[#ffd700] hover:bg-[#ffd700]/15 transition-all shadow-sm"
-                            title="Automatically fill this input into Custom Stdin console"
-                          >
-                            <Terminal className="w-3.5 h-3.5 text-[#ffd700]" />
-                            <span>⚡ Fill in Input Console</span>
-                          </button>
-                        </div>
-                        <pre className="p-2.5 rounded bg-[#0c0e15] border border-[#c5a059]/20 font-mono text-xs text-slate-200 whitespace-pre-wrap">
+                        <span className="text-[11px] text-[#e7ca7a] font-cinzel font-bold block mb-1">Input:</span>
+                        <pre className="p-2 rounded bg-[#0c0e15] border border-[#c5a059]/20 font-mono text-xs text-slate-200 whitespace-pre-wrap">
                           {tc.input}
                         </pre>
                       </div>
@@ -1804,14 +1786,9 @@ public class Main {
                     onClear={() => {
                       setConsoleResult(null);
                       setSampleToast(null);
-                      setCustomStdin("");
                     }}
                     sampleTestCase={question?.sampleTestCases?.[0]}
                     sampleMatch={sampleToast}
-                    activeTab={consoleTab}
-                    onTabChange={setConsoleTab}
-                    customInput={customStdin}
-                    onCustomInputChange={setCustomStdin}
                     disabled={
                       features?.customRun === false ||
                       (language === "cpp" && features?.cppCompiler === false) ||
@@ -1831,11 +1808,10 @@ public class Main {
             {/* Output Matched / Not Matched Floating Notification Toast */}
             {sampleToast && (
               <div
-                className={`fixed top-16 right-6 z-50 p-4 rounded-xl shadow-2xl border flex items-start gap-3 max-w-md transition-all animate-in fade-in slide-in-from-top-4 backdrop-blur-md ${
-                  sampleToast.type === "success"
-                    ? "bg-emerald-950/95 border-emerald-500/70 text-emerald-200 shadow-emerald-900/40"
-                    : "bg-rose-950/95 border-rose-500/70 text-rose-200 shadow-rose-900/40"
-                }`}
+                className={`fixed top-16 right-6 z-50 p-4 rounded-xl shadow-2xl border flex items-start gap-3 max-w-md transition-all animate-in fade-in slide-in-from-top-4 backdrop-blur-md ${sampleToast.type === "success"
+                  ? "bg-emerald-950/95 border-emerald-500/70 text-emerald-200 shadow-emerald-900/40"
+                  : "bg-rose-950/95 border-rose-500/70 text-rose-200 shadow-rose-900/40"
+                  }`}
               >
                 {sampleToast.type === "success" ? (
                   <CheckCircle2 className="w-5 h-5 text-emerald-400 mt-0.5 flex-shrink-0" />
@@ -1977,10 +1953,10 @@ public class Main {
                     <div
                       key={toast.id}
                       className={`pointer-events-auto p-4 rounded-2xl bg-[#0c0e15]/95 backdrop-blur-xl border-2 transition-all transform animate-in fade-in slide-in-from-top-4 duration-300 ${isCritical
-                          ? "border-rose-500 shadow-[0_0_30px_rgba(244,63,94,0.45)]"
-                          : isHigh
-                            ? "border-[#ffd700] shadow-[0_0_25px_rgba(255,215,0,0.3)]"
-                            : "border-[#c5a059]/60 shadow-[0_0_15px_rgba(197,160,89,0.2)]"
+                        ? "border-rose-500 shadow-[0_0_30px_rgba(244,63,94,0.45)]"
+                        : isHigh
+                          ? "border-[#ffd700] shadow-[0_0_25px_rgba(255,215,0,0.3)]"
+                          : "border-[#c5a059]/60 shadow-[0_0_15px_rgba(197,160,89,0.2)]"
                         }`}
                     >
                       {/* Toast Header */}
@@ -1988,8 +1964,8 @@ public class Main {
                         <div className="flex items-center gap-2">
                           <div
                             className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${isCritical
-                                ? "bg-rose-500/20 text-rose-400 border border-rose-500/50 animate-pulse"
-                                : "bg-[#c5a059]/20 text-[#ffd700] border border-[#c5a059]/50"
+                              ? "bg-rose-500/20 text-rose-400 border border-rose-500/50 animate-pulse"
+                              : "bg-[#c5a059]/20 text-[#ffd700] border border-[#c5a059]/50"
                               }`}
                           >
                             <Bell className="w-4 h-4" />
@@ -1997,10 +1973,10 @@ public class Main {
                           <div>
                             <span
                               className={`text-[9px] font-mono font-bold uppercase px-1.5 py-0.5 rounded ${isCritical
-                                  ? "bg-rose-500/20 text-rose-300 border border-rose-500/40"
-                                  : isHigh
-                                    ? "bg-amber-500/20 text-amber-300 border border-amber-500/40"
-                                    : "bg-[#c5a059]/20 text-[#ffd700] border border-[#c5a059]/40"
+                                ? "bg-rose-500/20 text-rose-300 border border-rose-500/40"
+                                : isHigh
+                                  ? "bg-amber-500/20 text-amber-300 border border-amber-500/40"
+                                  : "bg-[#c5a059]/20 text-[#ffd700] border border-[#c5a059]/40"
                                 }`}
                             >
                               {toast.priority.toUpperCase()} PROCTOR NOTICE
