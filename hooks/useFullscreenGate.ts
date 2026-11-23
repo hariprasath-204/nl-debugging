@@ -168,6 +168,28 @@ export function useFullscreenGate({
         return false;
       }
 
+      // --- Block PrintScreen & Screen Capture Shortcuts ---
+      if (
+        e.key === "PrintScreen" ||
+        e.keyCode === 44 ||
+        e.code === "PrintScreen" ||
+        (isCtrlOrMeta && e.shiftKey && (key === "S" || key === "3" || key === "4")) ||
+        (isAlt && (e.key === "PrintScreen" || e.keyCode === 44))
+      ) {
+        e.preventDefault();
+        e.stopPropagation();
+        e.stopImmediatePropagation();
+        try {
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText("");
+          }
+        } catch (_) {}
+        if (stageRef.current === 2) {
+          onViolationRef.current?.("screenshot_attempt");
+        }
+        return false;
+      }
+
       // --- B. Block Function keys F1 through F12 ---
       if (
         (e.keyCode >= 112 && e.keyCode <= 123) ||
@@ -240,6 +262,22 @@ export function useFullscreenGate({
       }
     };
 
+    // 2b. Block KeyUp on PrintScreen to wipe clipboard data instantly
+    const handleKeyUp = (e: KeyboardEvent) => {
+      if (e.key === "PrintScreen" || e.keyCode === 44 || e.code === "PrintScreen") {
+        e.preventDefault();
+        e.stopPropagation();
+        try {
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText("");
+          }
+        } catch (_) {}
+        if (stageRef.current === 2) {
+          onViolationRef.current?.("screenshot_attempt");
+        }
+      }
+    };
+
     // 3. Prevent Context Menu (Right Click Inspection)
     const handleContextMenu = (e: MouseEvent) => {
       e.preventDefault();
@@ -305,6 +343,7 @@ export function useFullscreenGate({
     document.addEventListener("fullscreenchange", handleFullscreenChange);
     document.addEventListener("webkitfullscreenchange", handleFullscreenChange);
     window.addEventListener("keydown", handleKeyDown, true);
+    window.addEventListener("keyup", handleKeyUp, true);
     window.addEventListener("contextmenu", handleContextMenu, true);
     window.addEventListener("beforeunload", handleBeforeUnload);
     window.addEventListener("popstate", handlePopState);
@@ -318,6 +357,7 @@ export function useFullscreenGate({
       document.removeEventListener("fullscreenchange", handleFullscreenChange);
       document.removeEventListener("webkitfullscreenchange", handleFullscreenChange);
       window.removeEventListener("keydown", handleKeyDown, true);
+      window.removeEventListener("keyup", handleKeyUp, true);
       window.removeEventListener("contextmenu", handleContextMenu, true);
       window.removeEventListener("beforeunload", handleBeforeUnload);
       window.removeEventListener("popstate", handlePopState);

@@ -80,6 +80,10 @@ export default function ExamPage() {
     actual: string;
   } | null>(null);
 
+  // Console tab & custom stdin state
+  const [consoleTab, setConsoleTab] = useState<"input" | "output">("output");
+  const [customStdin, setCustomStdin] = useState<string>("");
+
   // Auto-dismiss sample test case toast after 6 seconds
   useEffect(() => {
     if (sampleToast) {
@@ -352,6 +356,7 @@ export default function ExamPage() {
     stage,
     errorMessage: fullscreenError,
     showOverlay,
+    cursorNearTop,
     enterFullscreen,
     releaseAll,
   } = useFullscreenGate({
@@ -534,7 +539,7 @@ public class Main {
 
     // If custom stdin is empty, automatically feed current question's sample input
     const sampleInput = question?.sampleTestCases?.[0]?.input || "";
-    const effectiveStdin = stdin && stdin.trim().length > 0 ? stdin : sampleInput;
+    const effectiveStdin = typeof stdin === "string" && stdin.trim().length > 0 ? stdin : (customStdin || sampleInput);
 
     try {
       const res = await fetch("/api/compile", {
@@ -1095,6 +1100,16 @@ public class Main {
   // =========================================================================
   return (
     <>
+      {/* Anti-Screen Capture Print Blocker */}
+      <style jsx global>{`
+        @media print {
+          html, body {
+            display: none !important;
+            visibility: hidden !important;
+          }
+        }
+      `}</style>
+
       {/* Auto-Submission Loading Overlay (shown when countdown finishes) */}
       {autoSubmitLoading && (
         <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/90 backdrop-blur-md animate-in fade-in duration-200">
@@ -1121,6 +1136,15 @@ public class Main {
               Autosubmission in progress... Please do not close this window
             </p>
           </div>
+        </div>
+      )}
+
+      {/* Top Cursor Security Warning Banner */}
+      {cursorNearTop && !showOverlay && (
+        <div className="fixed top-0 left-0 right-0 z-[100] bg-gradient-to-r from-rose-950 via-rose-900 to-rose-950 border-b-2 border-rose-500 py-2 px-4 text-center text-rose-200 text-xs font-cinzel font-bold tracking-widest uppercase flex items-center justify-center gap-3 shadow-[0_4px_25px_rgba(244,63,94,0.7)] animate-pulse">
+          <AlertTriangle className="w-4 h-4 text-rose-400 shrink-0" />
+          <span>Restricted Zone • Moving cursor to top window controls / exit buttons is strictly prohibited</span>
+          <AlertTriangle className="w-4 h-4 text-rose-400 shrink-0" />
         </div>
       )}
 
@@ -1678,18 +1702,9 @@ public class Main {
                   </div>
                 )}
 
-                {/* Input & Output Format */}
-                <div className="space-y-4 relative z-10 text-xs sm:text-sm">
-                  <div>
-                    <h3 className="font-cinzel text-xs uppercase font-bold text-[#e7ca7a] tracking-wider mb-1">
-                      Input Format
-                    </h3>
-                    <pre className="p-3 rounded-lg bg-[#06070a] border border-[#c5a059]/30 text-slate-200 font-mono text-xs whitespace-pre-wrap">
-                      {question?.inputFormat}
-                    </pre>
-                  </div>
-
-                  <div>
+                {/* Output Format */}
+                {question?.outputFormat && (
+                  <div className="space-y-2 relative z-10 text-xs sm:text-sm">
                     <h3 className="font-cinzel text-xs uppercase font-bold text-[#e7ca7a] tracking-wider mb-1">
                       Output Format
                     </h3>
@@ -1697,7 +1712,7 @@ public class Main {
                       {question?.outputFormat}
                     </pre>
                   </div>
-                </div>
+                )}
 
                 {/* Sample Test Cases */}
                 <div className="space-y-4 relative z-10">
@@ -1732,8 +1747,22 @@ public class Main {
                       </div>
 
                       <div>
-                        <span className="text-[11px] text-[#e7ca7a] font-cinzel font-bold block mb-1">Input:</span>
-                        <pre className="p-2 rounded bg-[#0c0e15] border border-[#c5a059]/20 font-mono text-xs text-slate-200 whitespace-pre-wrap">
+                        <div className="flex items-center justify-between mb-1">
+                          <span className="text-[11px] text-[#e7ca7a] font-cinzel font-bold">Input:</span>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setCustomStdin(tc.input);
+                              setConsoleTab("input");
+                            }}
+                            className="px-2.5 py-0.5 rounded bg-[#ffd700]/15 hover:bg-[#ffd700]/30 text-[#ffd700] border border-[#ffd700]/40 text-[11px] font-cinzel font-bold tracking-wider flex items-center gap-1 transition-all shadow-sm active:scale-95"
+                            title="Click to automatically fill input into Custom Input console and switch to input tab"
+                          >
+                            <Terminal className="w-3 h-3 text-[#ffd700]" />
+                            <span>Use</span>
+                          </button>
+                        </div>
+                        <pre className="p-2.5 rounded bg-[#0c0e15] border border-[#c5a059]/20 font-mono text-xs text-slate-200 whitespace-pre-wrap">
                           {tc.input}
                         </pre>
                       </div>
@@ -1786,9 +1815,14 @@ public class Main {
                     onClear={() => {
                       setConsoleResult(null);
                       setSampleToast(null);
+                      setCustomStdin("");
                     }}
                     sampleTestCase={question?.sampleTestCases?.[0]}
                     sampleMatch={sampleToast}
+                    activeTab={consoleTab}
+                    onTabChange={setConsoleTab}
+                    customInput={customStdin}
+                    onCustomInputChange={setCustomStdin}
                     disabled={
                       features?.customRun === false ||
                       (language === "cpp" && features?.cppCompiler === false) ||
