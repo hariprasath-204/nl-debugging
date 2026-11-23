@@ -6,19 +6,99 @@ import Link from "next/link";
 import Image from "next/image";
 import { siteConfig } from "@/config/site";
 import {
-  FileText,
-  ShieldCheck,
-  Clock,
-  Laptop,
   Users,
-  AlertTriangle,
+  Layers,
+  Trophy,
+  Code2,
+  Terminal,
+  FileCheck2,
+  ShieldAlert,
   ArrowRight,
   CheckSquare,
   Square,
-  Lock,
   Sparkles,
 } from "lucide-react";
-import { Button } from "@/components/ui/button";
+
+export interface RuleSection {
+  id: number;
+  title: string;
+  icon: React.ComponentType<{ className?: string }>;
+  points: string[];
+}
+
+export const OFFICIAL_CONTEST_RULES: RuleSection[] = [
+  {
+    id: 1,
+    title: "Team Rules",
+    icon: Users,
+    points: [
+      "Each team may have a maximum of 2 members.",
+      "Only one PC or laptop is permitted per team.",
+      "All registered team members must collaborate exclusively on the designated workstation.",
+      "Use of extra devices, mobile phones, or outside help (other teams, online sources, or AI tools) is not permitted unless the organizers allow it.",
+    ],
+  },
+  {
+    id: 2,
+    title: "Contest Structure",
+    icon: Layers,
+    points: [
+      "The codeathon consists of 3 rounds, and each round contains 3 questions.",
+      "The organizer will present the problem statement for each question. Teams must read it carefully, understand it, and solve it.",
+    ],
+  },
+  {
+    id: 3,
+    title: "Question Selection Rules",
+    icon: Trophy,
+    points: [
+      "Teams may select any one question from the current round.",
+      "Once a question is selected, the team cannot switch to another question until the current one is completed.",
+      "A question is complete only when the submitted code passes all test cases.",
+    ],
+  },
+  {
+    id: 4,
+    title: "Coding Rules",
+    icon: Code2,
+    points: [
+      "Only C++ or Java is permitted. Teams must choose one and write their code in it.",
+      "Teams must save their code manually. The organizers are not responsible for any loss of unsaved code.",
+    ],
+  },
+  {
+    id: 5,
+    title: "Sample Test Cases and Console Rules",
+    icon: Terminal,
+    points: [
+      "Each problem page displays Sample Test Cases, divided into two parts: Sample Input and Sample Output.",
+      'Each Sample Input has a "Use" button. Clicking it automatically fills that input into the Custom Input (stdin) console, so teams do not need to type it manually.',
+      "Teams may also type their own custom input into the Custom Input console to test their code.",
+      "After running the code, the result appears in the Output Console. Teams must compare it with the Sample Output shown on the page.",
+    ],
+  },
+  {
+    id: 6,
+    title: "Submission Rules",
+    icon: FileCheck2,
+    points: [
+      "Teams should submit the code only after the output matches the sample output.",
+      "After submission, the system checks the code against hidden test cases in the background.",
+      "If all test cases pass, the team may move on to the next question.",
+      "If any test case fails, the team cannot move on and must continue working on the same question until it passes.",
+    ],
+  },
+  {
+    id: 7,
+    title: "Discipline and Fair Play",
+    icon: ShieldAlert,
+    points: [
+      "Any malpractice, including copying, sharing code, or tampering with the system, may lead to warning, penalty, or disqualification.",
+      "Teams must follow the instructions of the coordinators and volunteers at all times.",
+      "The decision of the organizing committee and judges is final and binding.",
+    ],
+  },
+];
 
 export default function InstructionsPage() {
   const router = useRouter();
@@ -26,7 +106,6 @@ export default function InstructionsPage() {
   const [durationMinutes, setDurationMinutes] = useState<number>(120);
   const [isNavigating, setIsNavigating] = useState(false);
   const [isExamGateOpen, setIsExamGateOpen] = useState(true);
-  const [dynamicRules, setDynamicRules] = useState<string[]>([]);
   const [rulesBadge, setRulesBadge] = useState("✦ EXAMINATION DECREES & PROTOCOLS ✦");
   const [rulesTitle, setRulesTitle] = useState("Competition Rules & Regulations");
   const [eventName, setEventName] = useState("NATIONAL LEVEL CODATHAN 2k26");
@@ -55,15 +134,12 @@ export default function InstructionsPage() {
       })
       .catch(() => {});
 
-    // 2. Dynamically fetch rules from General Settings (Image 2 Decree Scroll)
+    // 2. Fetch decree configuration
     fetch("/api/config")
       .then((r) => r.json())
       .then((data) => {
         if (data.success && data.config?.general) {
           const g = data.config.general;
-          if (Array.isArray(g.rulesList) && g.rulesList.length > 0) {
-            setDynamicRules(g.rulesList);
-          }
           if (g.rulesBadge) setRulesBadge(g.rulesBadge);
           if (g.rulesTitle) setRulesTitle(g.rulesTitle);
           if (g.eventName) {
@@ -100,37 +176,6 @@ export default function InstructionsPage() {
     router.push("/exam");
   };
 
-  const instructions = [
-    {
-      title: "Duo Squad & Collaboration",
-      desc: "Each team consists of exactly 2 registered members. Both members must collaborate exclusively using this designated computer.",
-    },
-    {
-      title: "Strict Single-Device Ward",
-      desc: "Logging into another computer, mobile device, or secondary browser will trigger an immediate session lock. Only this authorized device may access your exam terminal.",
-    },
-    {
-      title: `${durationMinutes}-Minute Server-Authoritative Countdown`,
-      desc: "The countdown is maintained strictly by the backend server. Page refreshes, network drops, or local system clock edits will not alter the deadline.",
-    },
-    {
-      title: "Manual Code Save & Final Submission",
-      desc: "Save your solution draft at any time using the Save Code button in the editor. When submitting the solution, your final code is automatically saved and evaluated.",
-    },
-    {
-      title: "Squad Leader Final Submission",
-      desc: "Only the designated Team Leader possesses the credentials to perform the final submission before time expires.",
-    },
-    {
-      title: "Confidential Hidden Evaluation",
-      desc: "All solutions are compiled and executed against private hidden test cases on our server. Detailed marks and hidden test inputs will remain strictly private.",
-    },
-    {
-      title: "Strict Examination Integrity",
-      desc: "All activity is actively proctored. Session tampering, unauthorized tab switching, or external assistance will result in immediate disqualification.",
-    },
-  ];
-
   return (
     <div className="py-12 px-4 sm:px-6 lg:px-8 max-w-4xl mx-auto w-full space-y-8 bg-transparent text-slate-200">
       {/* Top Animation Character (Hermione Granger with Spell Book) & Announcement */}
@@ -164,28 +209,50 @@ export default function InstructionsPage() {
         <h1 className="text-2xl sm:text-4xl font-cinzel font-extrabold text-[#ffd700] drop-shadow-[0_2px_10px_rgba(0,0,0,0.8)]">
           {rulesTitle}
         </h1>
-        <p className="text-xs sm:text-sm text-slate-300 max-w-xl mx-auto font-sans">
-          Please review the official decrees of {eventName} thoroughly before beginning the 120-minute examination.
+        <p className="text-xs sm:text-sm text-slate-300 max-w-2xl mx-auto font-sans leading-relaxed">
+          Please review the official decrees of <strong className="text-[#ffd700]">{eventName}</strong> thoroughly before beginning the {durationMinutes}-minute examination.
         </p>
       </div>
 
-      {/* Rules Cards (Loaded dynamically from Decree Scroll) */}
-      <div className="space-y-4">
-        {(dynamicRules.length > 0 ? dynamicRules : instructions.map((i) => `${i.title} — ${i.desc}`)).map((ruleText, idx) => (
-          <div
-            key={idx}
-            className="p-5 ww-card flex items-start gap-4 transition-all hover:border-[#ffd700]/60"
-          >
-            <div className="w-8 h-8 rounded-lg bg-[#c5a059]/20 border border-[#ffd700]/50 text-[#ffd700] text-xs font-bold font-cinzel flex items-center justify-center shrink-0 mt-0.5 shadow-[0_0_12px_rgba(255,215,0,0.2)]">
-              §{idx + 1}
+      {/* 7 Official Contest Rules Sections */}
+      <div className="space-y-6">
+        {OFFICIAL_CONTEST_RULES.map((section) => {
+          const Icon = section.icon;
+          return (
+            <div
+              key={section.id}
+              className="p-6 ww-card space-y-4 border border-[#c5a059]/30 hover:border-[#ffd700]/70 transition-all shadow-lg"
+            >
+              {/* Section Header */}
+              <div className="flex items-center gap-3 pb-3 border-b border-[#c5a059]/25">
+                <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-[#c5a059]/30 to-[#ffd700]/10 border border-[#ffd700]/60 text-[#ffd700] flex items-center justify-center shrink-0 shadow-[0_0_15px_rgba(255,215,0,0.25)]">
+                  <Icon className="w-4 h-4 text-[#ffd700]" />
+                </div>
+                <div className="flex items-center gap-2">
+                  <span className="font-cinzel font-bold text-[#ffd700] text-sm tracking-wider">
+                    {section.id}.
+                  </span>
+                  <h3 className="font-cinzel text-base sm:text-lg font-bold text-white tracking-wide">
+                    {section.title}
+                  </h3>
+                </div>
+              </div>
+
+              {/* Points */}
+              <ul className="space-y-2.5 pl-1 sm:pl-2">
+                {section.points.map((point, pIdx) => (
+                  <li
+                    key={pIdx}
+                    className="flex items-start gap-3 text-xs sm:text-sm text-slate-200 leading-relaxed font-sans"
+                  >
+                    <span className="text-[#ffd700] mt-1 shrink-0 text-xs">✦</span>
+                    <span className="flex-1 font-medium">{point}</span>
+                  </li>
+                ))}
+              </ul>
             </div>
-            <div className="flex-1">
-              <p className="text-xs sm:text-sm text-slate-200 font-sans leading-relaxed font-medium">
-                {ruleText}
-              </p>
-            </div>
-          </div>
-        ))}
+          );
+        })}
       </div>
 
       {/* Acknowledgment Agreement */}
