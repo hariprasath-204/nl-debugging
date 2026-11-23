@@ -363,7 +363,6 @@ export default function ExamPage() {
     stage,
     errorMessage: fullscreenError,
     showOverlay,
-    cursorNearTop,
     enterFullscreen,
     releaseAll,
   } = useFullscreenGate({
@@ -1149,14 +1148,6 @@ public class Main {
         </div>
       )}
 
-      {/* Top Cursor Security Warning Banner */}
-      {cursorNearTop && !showOverlay && (
-        <div className="fixed top-0 left-0 right-0 z-[100] bg-gradient-to-r from-rose-950 via-rose-900 to-rose-950 border-b-2 border-rose-500 py-2 px-4 text-center text-rose-200 text-xs font-cinzel font-bold tracking-widest uppercase flex items-center justify-center gap-3 shadow-[0_4px_25px_rgba(244,63,94,0.7)] animate-pulse">
-          <AlertTriangle className="w-4 h-4 text-rose-400 shrink-0" />
-          <span>Restricted Zone • Moving cursor to top window controls / exit buttons is strictly prohibited</span>
-          <AlertTriangle className="w-4 h-4 text-rose-400 shrink-0" />
-        </div>
-      )}
 
       {/* Full-Page Overlay when candidate exits fullscreen in Stage 2 */}
       {showOverlay && (
@@ -1331,11 +1322,6 @@ public class Main {
                               </div>
                               <div className="flex items-center gap-4 text-xs text-slate-400 font-mono">
                                 <span className="text-[#ffd700] font-bold">{q.points || 10} Points</span>
-                                <span>•</span>
-                                <span className="flex items-center gap-1.5 text-slate-300">
-                                  <Timer className="w-3.5 h-3.5 text-[#ffd700]" />
-                                  <span>{timerSettings?.perQuestionMinutes || 30} Minutes Target</span>
-                                </span>
                               </div>
 
                               {/* Question Finished Time Badge on Selection Card */}
@@ -1427,11 +1413,6 @@ public class Main {
                             </div>
                             <div className="flex items-center gap-3 text-xs text-slate-300 font-mono">
                               <span className="text-[#ffd700] font-bold">{pendingQuestionToConfirm.points || 10} Points</span>
-                              <span>•</span>
-                              <span className="flex items-center gap-1 text-slate-300">
-                                <Timer className="w-3.5 h-3.5 text-[#ffd700]" />
-                                <span>{timerSettings?.perQuestionMinutes || 30} Min Target</span>
-                              </span>
                             </div>
                           </div>
 
