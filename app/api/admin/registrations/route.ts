@@ -5,6 +5,7 @@ import {
   saveTeamAsync,
   deleteTeamAsync,
   getMasterConfigAsync,
+  recordAuditLog,
 } from "@/lib/db-store";
 import { Team, Participant } from "@/types";
 import { generateTeamId } from "@/lib/utils";
@@ -170,10 +171,106 @@ export async function POST(req: Request) {
 
       await saveTeamAsync(newTeam);
 
+      recordAuditLog({
+        adminId: "super-admin",
+        adminName: "Administrator",
+        action: `Create Team ${newTeam.id}`,
+        module: "registrations",
+        newValue: JSON.stringify({ id: newTeam.id, name: newTeam.teamName }),
+        reason: "Administrator added new team in Control Center",
+      });
+
       return NextResponse.json({
         success: true,
         message: `Team ${newTeam.id} (${newTeam.teamName}) successfully registered and approved!`,
         team: newTeam,
+      });
+    }
+
+    // 1.1 ACTION: BULK IMPORT PARTICIPANT TEAMS VIA CSV / EXCEL
+    if (action === "bulk_create") {
+      const { teams } = body;
+      if (!Array.isArray(teams) || teams.length === 0) {
+        return NextResponse.json(
+          { success: false, error: "An array of teams is required for bulk import." },
+          { status: 400 }
+        );
+      }
+
+      const existingTeams = await getAllTeamsAsync();
+      const existingIds = new Set(existingTeams.map((t) => t.id));
+      let currentSeq = existingTeams.length + 1;
+
+      const createdTeams: Team[] = [];
+
+      for (let tIdx = 0; tIdx < teams.length; tIdx++) {
+        const item = teams[tIdx];
+        if (!item.teamName?.trim() || !item.collegeName?.trim()) {
+          continue; // Skip invalid or blank rows
+        }
+
+        // Generate unique Team ID
+        let autoId = `COD26-T${String(currentSeq).padStart(2, "0")}`;
+        while (existingIds.has(autoId)) {
+          currentSeq += 1;
+          autoId = `COD26-T${String(currentSeq).padStart(2, "0")}`;
+        }
+        existingIds.add(autoId);
+        currentSeq += 1;
+
+        const rawMembers = Array.isArray(item.members) ? item.members : [];
+        const sanitizedMembers: Participant[] = rawMembers.map((m: any, mIdx: number) => ({
+          id: `mem-${Date.now()}-${tIdx}-${mIdx + 1}`,
+          name: (m.name || `Member ${mIdx + 1}`).trim(),
+          registerNumber: (m.registerNumber || `REG-${mIdx + 1}`).trim().toUpperCase(),
+          email: (m.email || "").trim().toLowerCase(),
+          mobile: (m.mobile || "").trim(),
+          photoUrl: `https://api.dicebear.com/7.x/initials/svg?seed=${encodeURIComponent(
+            (m.name || `Member${mIdx + 1}`).trim()
+          )}&backgroundColor=121624&textColor=ffd700`,
+          isLeader: mIdx === 0,
+          verified: true,
+        }));
+
+        const leader = sanitizedMembers[0] || {
+          email: "",
+          registerNumber: "",
+        };
+
+        const newTeam: Team = {
+          id: autoId,
+          teamName: item.teamName.trim(),
+          collegeName: item.collegeName.trim(),
+          department: (item.department || "Department of Computer Applications (UG and PG)").trim(),
+          leaderEmail: leader.email,
+          leaderRegisterNumber: leader.registerNumber,
+          members: sanitizedMembers,
+          status: "approved",
+          createdAt: Date.now() + tIdx,
+          updatedAt: Date.now() + tIdx,
+          approvedAt: Date.now(),
+          approvedBy: "Admin Bulk Import",
+          examStatus: "not_started",
+        };
+
+        await saveTeamAsync(newTeam);
+        createdTeams.push(newTeam);
+      }
+
+      recordAuditLog({
+        adminId: "super-admin",
+        adminName: "Administrator",
+        action: `Bulk Import ${createdTeams.length} Teams`,
+        module: "registrations",
+        newValue: JSON.stringify({ count: createdTeams.length, teamIds: createdTeams.map((t) => t.id) }),
+        reason: "Administrator bulk imported teams via CSV/Excel spreadsheet",
+      });
+
+      return NextResponse.json({
+        success: true,
+        message: `Successfully imported and registered ${createdTeams.length} teams via spreadsheet!`,
+        count: createdTeams.length,
+        teams: createdTeams,
       });
     }
 

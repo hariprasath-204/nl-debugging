@@ -41,6 +41,125 @@ export async function GET(req: Request) {
 export async function POST(req: Request) {
   try {
     const body = await req.json();
+
+    // ACTION: BULK IMPORT QUESTIONS VIA JSON
+    if (body.action === "import_json" || Array.isArray(body.questions)) {
+      const questionsToImport = Array.isArray(body.questions)
+        ? body.questions
+        : Array.isArray(body)
+        ? body
+        : [];
+
+      if (questionsToImport.length === 0) {
+        return NextResponse.json(
+          { success: false, error: "No questions provided in JSON import." },
+          { status: 400 }
+        );
+      }
+
+      const existingQuestions = await getAllQuestionsAsync();
+      const existingIds = new Set(existingQuestions.map((q) => q.id));
+      const savedList: Question[] = [];
+
+      for (let i = 0; i < questionsToImport.length; i++) {
+        const item = questionsToImport[i];
+        if (!item.title?.trim() || !item.description?.trim()) {
+          continue; // Skip invalid entries
+        }
+
+        let qId = item.id?.trim() || `q-${Date.now()}-${i + 1}`;
+        if (existingIds.has(qId) && !item.id) {
+          qId = `q-${Date.now()}-${i + 1}-${Math.random().toString(36).substring(2, 6)}`;
+        }
+        existingIds.add(qId);
+
+        // Normalize test cases
+        let sCases = Array.isArray(item.sampleTestCases) ? item.sampleTestCases : [];
+        if (sCases.length === 0 && (item.visibleInput || item.visibleOutput)) {
+          sCases = [{
+            id: `s-${Date.now()}-${i}-1`,
+            input: String(item.visibleInput || "").trim(),
+            expectedOutput: String(item.visibleOutput || "").trim(),
+            isHidden: false,
+          }];
+        }
+        sCases = sCases.map((sc: any, scIdx: number) => ({
+          id: sc.id || `s-${Date.now()}-${i}-${scIdx + 1}`,
+          input: String(sc.input !== undefined ? sc.input : "").trim(),
+          expectedOutput: String(sc.expectedOutput !== undefined ? sc.expectedOutput : "").trim(),
+          explanation: sc.explanation || "",
+          isHidden: false,
+        }));
+
+        let hCases = Array.isArray(item.hiddenTestCases) ? item.hiddenTestCases : [];
+        if (hCases.length === 0 && (item.hiddenInput || item.hiddenOutput)) {
+          hCases = [{
+            id: `h-${Date.now()}-${i}-1`,
+            input: String(item.hiddenInput || "").trim(),
+            expectedOutput: String(item.hiddenOutput || "").trim(),
+            weight: 100,
+            isHidden: true,
+          }];
+        }
+        hCases = hCases.map((hc: any, hcIdx: number) => ({
+          id: hc.id || `h-${Date.now()}-${i}-${hcIdx + 1}`,
+          input: String(hc.input !== undefined ? hc.input : "").trim(),
+          expectedOutput: String(hc.expectedOutput !== undefined ? hc.expectedOutput : "").trim(),
+          weight: Number(hc.weight) || 100,
+          isHidden: true,
+        }));
+
+        const newQ: Question = {
+          id: qId,
+          title: item.title.trim(),
+          roundId: item.roundId || "round-1",
+          roundName: item.roundName || "Round 1",
+          difficulty: item.difficulty || "Medium",
+          description: item.description.trim(),
+          constraints: Array.isArray(item.constraints)
+            ? item.constraints
+            : ["Time Limit: 2.0s", "Memory Limit: 256MB"],
+          inputFormat: (item.inputFormat || "").trim(),
+          outputFormat: (item.outputFormat || "").trim(),
+          sampleTestCases: sCases,
+          hiddenTestCases: hCases,
+          starterCode: item.starterCode || {},
+          points: Number(item.points) || 10,
+          visibleInput: sCases[0]?.input || "",
+          visibleOutput: sCases[0]?.expectedOutput || "",
+          hiddenInput: hCases[0]?.input || "",
+          hiddenOutput: hCases[0]?.expectedOutput || "",
+          timeLimitSec: Number(item.timeLimitSec) || 2,
+          memoryLimitMb: Number(item.memoryLimitMb) || 256,
+          supportedLanguages: ["cpp", "java"],
+          published: item.published !== undefined ? Boolean(item.published) : true,
+          createdAt: Date.now() + i,
+          updatedAt: Date.now() + i,
+        };
+
+        await saveQuestionAsync(newQ);
+        savedList.push(newQ);
+      }
+
+      recordAuditLog({
+        adminId: "super-admin",
+        adminName: "Administrator",
+        action: `Bulk Import ${savedList.length} Questions`,
+        module: "question_management",
+        newValue: JSON.stringify({ count: savedList.length, questionIds: savedList.map((q) => q.id) }),
+        reason: "Administrator imported questions via JSON document",
+      });
+
+      const refreshed = await getAllQuestionsAsync();
+
+      return NextResponse.json({
+        success: true,
+        message: `Successfully imported ${savedList.length} questions from JSON!`,
+        count: savedList.length,
+        questions: refreshed,
+      });
+    }
+
     const {
       id,
       title,

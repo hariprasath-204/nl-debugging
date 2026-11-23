@@ -15,6 +15,11 @@ import {
   Sparkles,
   HelpCircle,
   Code2,
+  FileJson,
+  UploadCloud,
+  Download,
+  AlertCircle,
+  XCircle,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { modalAlert, modalConfirm } from "@/components/ui/modal-popup";
@@ -99,6 +104,14 @@ export default function QuestionManagementPage() {
   const [hiddenTestCases, setHiddenTestCases] = useState<HiddenCaseItem[]>([
     { id: "h-1", input: "", expectedOutput: "", weight: 100, isHidden: true },
   ]);
+
+  // JSON Import Modal States
+  const [isJsonModalOpen, setIsJsonModalOpen] = useState<boolean>(false);
+  const [jsonInput, setJsonInput] = useState<string>("");
+  const [jsonParseError, setJsonParseError] = useState<string | null>(null);
+  const [parsedQuestionsPreview, setParsedQuestionsPreview] = useState<any[]>([]);
+  const [isImportingJson, setIsImportingJson] = useState<boolean>(false);
+  const [jsonFileName, setJsonFileName] = useState<string>("");
 
   const loadData = async () => {
     try {
@@ -384,6 +397,132 @@ export default function QuestionManagementPage() {
     }
   };
 
+  // JSON Import Handlers
+  const handleDownloadJsonTemplate = () => {
+    const sample = [
+      {
+        title: "Check Even or Odd Number",
+        roundId: rounds[0]?.id || "round-1",
+        roundName: rounds[0]?.name || "Round 1",
+        difficulty: "Easy",
+        points: 10,
+        description: "Given an integer N, evaluate whether it is even or odd.",
+        inputFormat: "A single line containing an integer N.",
+        outputFormat: 'Print "Even" if N is even, otherwise print "Odd".',
+        sampleTestCases: [
+          {
+            input: "4",
+            expectedOutput: "Even",
+            explanation: "4 is divisible by 2 with no remainder."
+          }
+        ],
+        hiddenTestCases: [
+          {
+            input: "7",
+            expectedOutput: "Odd",
+            weight: 100
+          }
+        ],
+        starterCode: {
+          cpp: "#include <iostream>\nusing namespace std;\nint main() {\n    int n;\n    if (cin >> n) cout << (n % 2 == 0 ? \"Even\" : \"Odd\") << endl;\n    return 0;\n}",
+          java: "import java.util.Scanner;\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        System.out.println(n % 2 == 0 ? \"Even\" : \"Odd\");\n    }\n}"
+        }
+      }
+    ];
+
+    const blob = new Blob([JSON.stringify(sample, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "codathan_questions_template.json";
+    link.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const parseAndValidateJson = (text: string) => {
+    setJsonInput(text);
+    setJsonParseError(null);
+    if (!text.trim()) {
+      setParsedQuestionsPreview([]);
+      return;
+    }
+
+    try {
+      const parsed = JSON.parse(text);
+      const list = Array.isArray(parsed) ? parsed : [parsed];
+
+      const validList = list.filter((item) => {
+        return (
+          item &&
+          typeof item === "object" &&
+          typeof item.title === "string" &&
+          item.title.trim().length > 0 &&
+          typeof item.description === "string" &&
+          item.description.trim().length > 0
+        );
+      });
+
+      if (validList.length === 0) {
+        setJsonParseError("JSON parsed successfully, but found 0 valid questions with 'title' and 'description'.");
+        setParsedQuestionsPreview([]);
+      } else {
+        setParsedQuestionsPreview(validList);
+      }
+    } catch (err: any) {
+      setJsonParseError(`JSON Syntax Error: ${err.message}`);
+      setParsedQuestionsPreview([]);
+    }
+  };
+
+  const handleJsonFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setJsonFileName(file.name);
+    const reader = new FileReader();
+    reader.onload = (evt) => {
+      const content = evt.target?.result as string;
+      parseAndValidateJson(content);
+    };
+    reader.readAsText(file);
+  };
+
+  const handleConfirmJsonImport = async () => {
+    if (parsedQuestionsPreview.length === 0) return;
+    setIsImportingJson(true);
+    setJsonParseError(null);
+
+    try {
+      const res = await fetch("/api/admin/questions", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "import_json",
+          questions: parsedQuestionsPreview,
+        }),
+      });
+
+      const data = await res.json();
+      if (data.success) {
+        setIsJsonModalOpen(false);
+        setJsonInput("");
+        setParsedQuestionsPreview([]);
+        setJsonFileName("");
+        await loadData();
+        modalAlert(
+          `Successfully imported ${data.count} questions from JSON into the tournament registry!`,
+          "JSON Import Successful",
+          "info"
+        );
+      } else {
+        setJsonParseError(data.error || "Failed to import questions.");
+      }
+    } catch (err: any) {
+      setJsonParseError(err.message || "Network error importing JSON.");
+    } finally {
+      setIsImportingJson(false);
+    }
+  };
+
   if (isLoading) {
     return (
       <div className="flex items-center justify-center min-h-[50vh]">
@@ -404,6 +543,23 @@ export default function QuestionManagementPage() {
           <p className="text-xs text-[#e7ca7a]/70 font-sans mt-1">
             Author and organize official coding challenges with multi-testcase evaluation and starter templates.
           </p>
+        </div>
+
+        <div className="flex items-center gap-3">
+          <button
+            type="button"
+            onClick={() => {
+              setJsonParseError(null);
+              setParsedQuestionsPreview([]);
+              setJsonInput("");
+              setJsonFileName("");
+              setIsJsonModalOpen(true);
+            }}
+            className="px-4 py-2.5 rounded-xl bg-[#161d2f] border border-[#c5a059]/50 text-[#ffd700] hover:bg-[#c5a059]/20 font-cinzel text-xs font-bold tracking-wider flex items-center gap-2 transition-all shadow-md"
+          >
+            <FileJson className="w-4 h-4 text-[#ffd700]" />
+            <span>IMPORT VIA JSON</span>
+          </button>
         </div>
       </div>
 
@@ -856,6 +1012,161 @@ export default function QuestionManagementPage() {
           </div>
         )}
       </div>
+
+      {/* JSON Import Modal */}
+      {isJsonModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 backdrop-blur-md animate-fadeIn">
+          <div className="relative w-full max-w-3xl rounded-2xl bg-[#0c0e15] border border-[#ffd700]/50 shadow-[0_0_50px_rgba(255,215,0,0.25)] p-6 sm:p-7 space-y-6 max-h-[90vh] overflow-y-auto">
+            {/* Header */}
+            <div className="flex items-center justify-between border-b border-[#c5a059]/30 pb-3">
+              <div className="flex items-center gap-2.5">
+                <FileJson className="w-5 h-5 text-[#ffd700]" />
+                <h2 className="font-cinzel text-base sm:text-lg font-bold text-[#ffd700] tracking-wider uppercase">
+                  Bulk Import Questions via JSON
+                </h2>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsJsonModalOpen(false)}
+                className="text-slate-400 hover:text-white p-1 rounded-lg hover:bg-white/10"
+              >
+                <XCircle className="w-5 h-5" />
+              </button>
+            </div>
+
+            {/* Template Download & Instructions */}
+            <div className="p-4 rounded-xl bg-[#121624] border border-[#c5a059]/40 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="space-y-1">
+                <p className="text-xs font-cinzel font-bold text-[#ffd700]">
+                  Official Question Schema Template
+                </p>
+                <p className="text-[11px] text-slate-300 font-sans">
+                  Download a sample JSON file with complete question attributes, testcases, and starter templates.
+                </p>
+              </div>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={handleDownloadJsonTemplate}
+                className="shrink-0"
+              >
+                <Download className="w-3.5 h-3.5 mr-1.5" /> Download JSON Template
+              </Button>
+            </div>
+
+            {/* Upload or Paste */}
+            <div className="space-y-3">
+              <div className="flex items-center justify-between">
+                <label className="text-xs font-cinzel font-bold text-slate-200">
+                  Upload .json file or paste raw JSON below:
+                </label>
+                <label className="cursor-pointer text-[11px] font-cinzel font-bold text-[#ffd700] hover:underline flex items-center gap-1.5">
+                  <UploadCloud className="w-3.5 h-3.5" />
+                  <span>Choose .json File</span>
+                  <input
+                    type="file"
+                    accept=".json,application/json"
+                    onChange={handleJsonFileUpload}
+                    className="hidden"
+                  />
+                </label>
+              </div>
+
+              {jsonFileName && (
+                <p className="text-xs font-mono text-emerald-400 font-bold">
+                  Loaded file: {jsonFileName}
+                </p>
+              )}
+
+              <textarea
+                value={jsonInput}
+                onChange={(e) => parseAndValidateJson(e.target.value)}
+                placeholder={`[\n  {\n    "title": "Problem Title",\n    "roundId": "round-1",\n    "difficulty": "Easy",\n    "description": "Problem details...",\n    "sampleTestCases": [{ "input": "4", "expectedOutput": "Even" }],\n    "hiddenTestCases": [{ "input": "7", "expectedOutput": "Odd" }]\n  }\n]`}
+                rows={9}
+                className="w-full p-3 rounded-xl bg-[#06070a] border border-[#c5a059]/40 text-slate-100 font-mono text-xs focus:outline-none focus:border-[#ffd700] resize-y"
+              />
+            </div>
+
+            {/* Error Banner */}
+            {jsonParseError && (
+              <div className="p-3.5 rounded-lg bg-rose-950/70 border border-rose-500/60 text-rose-200 text-xs flex items-center gap-2">
+                <AlertCircle className="w-4 h-4 text-rose-400 shrink-0" />
+                <span>{jsonParseError}</span>
+              </div>
+            )}
+
+            {/* Preview List */}
+            {parsedQuestionsPreview.length > 0 && (
+              <div className="space-y-3">
+                <div className="flex items-center justify-between">
+                  <span className="font-cinzel text-xs font-bold text-[#ffd700] uppercase tracking-wider">
+                    Parsed Valid Questions ({parsedQuestionsPreview.length})
+                  </span>
+                  <span className="text-[10px] text-emerald-400 font-mono font-bold">
+                    ✓ Ready for Registry Import
+                  </span>
+                </div>
+
+                <div className="max-h-56 overflow-y-auto rounded-xl border border-[#c5a059]/30 bg-[#06070a] divide-y divide-slate-800">
+                  {parsedQuestionsPreview.map((q, idx) => (
+                    <div key={idx} className="p-3 flex items-center justify-between gap-3 text-xs">
+                      <div>
+                        <div className="font-bold text-white flex items-center gap-2">
+                          <span className="text-[#ffd700] font-mono">#{idx + 1}</span>
+                          <span>{q.title}</span>
+                          <span className="text-[10px] px-2 py-0.5 rounded bg-[#121624] border border-[#c5a059]/40 text-[#ffd700] font-mono">
+                            {q.difficulty || "Medium"}
+                          </span>
+                        </div>
+                        <p className="text-[11px] text-slate-400 line-clamp-1 mt-0.5 font-sans">
+                          {q.description}
+                        </p>
+                      </div>
+                      <div className="text-right shrink-0 font-mono text-[11px] text-slate-400 space-y-0.5">
+                        <div>Sample Cases: <strong className="text-emerald-400">{q.sampleTestCases?.length || 1}</strong></div>
+                        <div>Hidden Cases: <strong className="text-[#ffd700]">{q.hiddenTestCases?.length || 1}</strong></div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* Modal Actions */}
+            <div className="flex items-center justify-end gap-3 pt-4 border-t border-[#c5a059]/30">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setIsJsonModalOpen(false)}
+                disabled={isImportingJson}
+              >
+                Cancel
+              </Button>
+              <button
+                type="button"
+                onClick={handleConfirmJsonImport}
+                disabled={isImportingJson || parsedQuestionsPreview.length === 0}
+                className={`btn-ww-primary !py-2.5 !px-6 text-xs font-cinzel font-bold tracking-wider rounded-lg flex items-center gap-2 shadow-[0_0_20px_rgba(255,215,0,0.4)] ${
+                  parsedQuestionsPreview.length === 0 ? "opacity-50 cursor-not-allowed" : ""
+                }`}
+              >
+                {isImportingJson ? (
+                  <>
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                    <span>Importing Questions...</span>
+                  </>
+                ) : (
+                  <>
+                    <CheckCircle2 className="w-4 h-4" />
+                    <span>CONFIRM &amp; IMPORT ({parsedQuestionsPreview.length}) QUESTIONS</span>
+                  </>
+                )}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
+import * as XLSX from "xlsx";
 import {
   Users,
   Search,
@@ -21,6 +22,9 @@ import {
   Building,
   GraduationCap,
   Copy,
+  FileSpreadsheet,
+  UploadCloud,
+  FileUp,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { modalAlert, modalConfirm } from "@/components/ui/modal-popup";
@@ -69,6 +73,20 @@ export default function RegistrationsManagementPage() {
   const [membersForm, setMembersForm] = useState<
     { name: string; registerNumber: string; email: string; mobile: string }[]
   >([]);
+
+  // Modal: Import CSV / Excel
+  const [isImportModalOpen, setIsImportModalOpen] = useState(false);
+  const [rawFileName, setRawFileName] = useState("");
+  const [parsedTeamsPreview, setParsedTeamsPreview] = useState<
+    {
+      teamName: string;
+      collegeName: string;
+      department: string;
+      members: { name: string; registerNumber: string; email: string; mobile: string }[];
+    }[]
+  >([]);
+  const [importError, setImportError] = useState<string | null>(null);
+  const [isImporting, setIsImporting] = useState(false);
 
   // 1. Fetch config and team summaries
   const loadInitialData = async () => {
@@ -219,6 +237,177 @@ export default function RegistrationsManagementPage() {
     }
   };
 
+  // Download Sample CSV template
+  const handleDownloadTemplate = () => {
+    const csvContent =
+      "Team Name,College / Institution Name,Department,Member 1 Name,Member 1 Roll No,Member 1 Email,Member 1 Mobile,Member 2 Name,Member 2 Roll No,Member 2 Email,Member 2 Mobile\n" +
+      '"Phoenix Coders","Ayya Nadar Janaki Ammal College (Autonomous)","Department of Computer Applications (UG and PG)","John Doe","24MCA01","john@example.com","9876543210","Jane Smith","24MCA02","jane@example.com","9876543211"\n' +
+      '"Byte Wizards","Ayya Nadar Janaki Ammal College (Autonomous)","Department of Computer Applications (UG and PG)","Alex Ray","24MCA03","alex@example.com","9876543212","Emma Watson","24MCA04","emma@example.com","9876543213"';
+
+    const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "codathan_teams_template.csv";
+    link.click();
+    URL.revokeObjectURL(url);
+  };
+
+  // Parse CSV or Excel file
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setRawFileName(file.name);
+    setImportError(null);
+
+    const reader = new FileReader();
+    reader.onload = (evt) => {
+      try {
+        const buffer = evt.target?.result;
+        const workbook = XLSX.read(buffer, { type: "array" });
+        const sheetName = workbook.SheetNames[0];
+        const sheet = workbook.Sheets[sheetName];
+        const rawJson: any[] = XLSX.utils.sheet_to_json(sheet, { defval: "" });
+
+        if (!rawJson || rawJson.length === 0) {
+          setImportError("Uploaded spreadsheet contains no records.");
+          return;
+        }
+
+        const parsed: {
+          teamName: string;
+          collegeName: string;
+          department: string;
+          members: { name: string; registerNumber: string; email: string; mobile: string }[];
+        }[] = [];
+
+        for (const row of rawJson) {
+          const getVal = (...keys: string[]) => {
+            const rowKeys = Object.keys(row);
+            for (const k of keys) {
+              const matched = rowKeys.find((rk) => rk.trim().toLowerCase() === k.toLowerCase());
+              if (matched && String(row[matched]).trim()) return String(row[matched]).trim();
+            }
+            return "";
+          };
+
+          const teamName = getVal("team name", "team", "team_name", "squad name", "squad");
+          const collegeName =
+            getVal(
+              "college / institution name",
+              "college name",
+              "college",
+              "institution name",
+              "institution"
+            ) || "Ayya Nadar Janaki Ammal College (Autonomous)";
+          const department =
+            getVal("department name", "department", "dept") ||
+            "Department of Computer Applications (UG and PG)";
+
+          const members: { name: string; registerNumber: string; email: string; mobile: string }[] = [];
+          for (let m = 1; m <= 4; m++) {
+            const mName = getVal(
+              `member ${m} name`,
+              `member_${m}_name`,
+              `member${m} name`,
+              `member ${m}`,
+              m === 1 ? "leader name" : ""
+            );
+            const mRoll = getVal(
+              `member ${m} roll no`,
+              `member ${m} rollno`,
+              `member ${m} register number`,
+              `member_${m}_rollno`,
+              `member${m} roll`,
+              `member ${m} roll`,
+              m === 1 ? "leader roll no" : ""
+            );
+            const mEmail = getVal(
+              `member ${m} email`,
+              `member_${m}_email`,
+              `member${m} email`,
+              m === 1 ? "leader email" : ""
+            );
+            const mMobile = getVal(
+              `member ${m} mobile`,
+              `member_${m}_mobile`,
+              `member${m} mobile`,
+              m === 1 ? "leader mobile" : ""
+            );
+
+            if (mName || mRoll) {
+              members.push({
+                name: mName || `Member ${m}`,
+                registerNumber: mRoll || `REG-${m}`,
+                email: mEmail,
+                mobile: mMobile,
+              });
+            }
+          }
+
+          if (teamName) {
+            parsed.push({
+              teamName,
+              collegeName,
+              department,
+              members,
+            });
+          }
+        }
+
+        if (parsed.length === 0) {
+          setImportError("No valid teams found. Please ensure your file has 'Team Name' and member columns.");
+          return;
+        }
+
+        setParsedTeamsPreview(parsed);
+      } catch (err: any) {
+        setImportError(err.message || "Failed to parse spreadsheet file.");
+      }
+    };
+    reader.readAsArrayBuffer(file);
+  };
+
+  // Submit bulk imported teams
+  const handleConfirmBulkImport = async () => {
+    if (parsedTeamsPreview.length === 0) return;
+    setIsImporting(true);
+    setImportError(null);
+
+    try {
+      const res = await fetch("/api/admin/registrations", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "bulk_create",
+          teams: parsedTeamsPreview,
+        }),
+      });
+
+      const json = await res.json();
+      if (json.success) {
+        setIsImportModalOpen(false);
+        setParsedTeamsPreview([]);
+        setRawFileName("");
+        await loadInitialData();
+        if (json.teams?.[0]?.id) {
+          fetchSelectedTeam(json.teams[0].id);
+        }
+        modalAlert(
+          `Successfully registered ${json.count} teams! Each team's Leader Roll Number acts as their login password.`,
+          "Bulk Import Successful",
+          "info"
+        );
+      } else {
+        setImportError(json.error || "Failed to import teams.");
+      }
+    } catch (err: any) {
+      setImportError(err.message || "Network error during bulk import.");
+    } finally {
+      setIsImporting(false);
+    }
+  };
+
   // Status Change (Approve / Reject)
   const handleStatusChange = async (teamId: string, action: "approve" | "reject") => {
     let reason = "";
@@ -307,6 +496,19 @@ export default function RegistrationsManagementPage() {
           <Button variant="outline" size="sm" onClick={exportCSV}>
             <Download className="w-3.5 h-3.5 mr-1.5" /> Export CSV
           </Button>
+          <button
+            type="button"
+            onClick={() => {
+              setImportError(null);
+              setParsedTeamsPreview([]);
+              setRawFileName("");
+              setIsImportModalOpen(true);
+            }}
+            className="px-4 py-2.5 rounded-lg bg-[#161d2f] border border-[#c5a059]/50 text-[#ffd700] hover:bg-[#c5a059]/20 font-cinzel text-xs font-bold tracking-wider flex items-center gap-2 transition-all shadow-md"
+          >
+            <FileSpreadsheet className="w-4 h-4 text-[#ffd700]" />
+            <span>IMPORT CSV / EXCEL</span>
+          </button>
           <button
             onClick={handleOpenAddModal}
             className="btn-ww-primary !py-2.5 !px-4 text-xs font-cinzel font-bold tracking-wider rounded-lg flex items-center gap-2 shadow-[0_0_20px_rgba(255,215,0,0.35)]"
@@ -789,6 +991,158 @@ export default function RegistrationsManagementPage() {
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+      {/* MODAL 2: BULK IMPORT CSV / EXCEL */}
+      {isImportModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 backdrop-blur-md animate-fadeIn">
+          <div className="relative w-full max-w-3xl rounded-2xl bg-[#0c0e15] border border-[#ffd700]/50 shadow-[0_0_50px_rgba(255,215,0,0.25)] p-6 sm:p-7 space-y-6 max-h-[90vh] overflow-y-auto">
+            {/* Header */}
+            <div className="flex items-center justify-between border-b border-[#c5a059]/30 pb-3">
+              <div className="flex items-center gap-2.5">
+                <FileSpreadsheet className="w-5 h-5 text-[#ffd700]" />
+                <h2 className="font-cinzel text-base sm:text-lg font-bold text-[#ffd700] tracking-wider uppercase">
+                  Bulk Import Teams via CSV / Excel
+                </h2>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsImportModalOpen(false)}
+                className="text-slate-400 hover:text-white p-1 rounded-lg hover:bg-white/10"
+              >
+                <XCircle className="w-5 h-5" />
+              </button>
+            </div>
+
+            {/* Template Download & Instructions */}
+            <div className="p-4 rounded-xl bg-[#121624] border border-[#c5a059]/40 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="space-y-1">
+                <p className="text-xs font-cinzel font-bold text-[#ffd700]">
+                  Need the spreadsheet format?
+                </p>
+                <p className="text-[11px] text-slate-300 font-sans">
+                  Download our pre-configured CSV template containing team details and member columns.
+                </p>
+              </div>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={handleDownloadTemplate}
+                className="shrink-0"
+              >
+                <Download className="w-3.5 h-3.5 mr-1.5" /> Download Template
+              </Button>
+            </div>
+
+            {/* File Dropzone */}
+            <div className="border-2 border-dashed border-[#c5a059]/50 hover:border-[#ffd700] rounded-xl p-6 text-center space-y-3 bg-[#06070a]/60 transition-colors">
+              <UploadCloud className="w-10 h-10 text-[#ffd700] mx-auto animate-bounce" />
+              <div className="space-y-1">
+                <p className="text-xs font-cinzel font-bold text-slate-200">
+                  Select CSV or Excel (.xlsx, .xls) file
+                </p>
+                <p className="text-[11px] text-slate-400">
+                  Drag and drop or browse from your computer
+                </p>
+              </div>
+              <label className="inline-block cursor-pointer px-4 py-2 rounded-lg bg-[#1a2035] border border-[#c5a059]/50 text-[#ffd700] hover:bg-[#c5a059]/20 font-cinzel text-xs font-bold tracking-wider transition-all">
+                <span>Browse File</span>
+                <input
+                  type="file"
+                  accept=".csv, application/vnd.openxmlformats-officedocument.spreadsheetml.sheet, application/vnd.ms-excel"
+                  onChange={handleFileChange}
+                  className="hidden"
+                />
+              </label>
+              {rawFileName && (
+                <p className="text-xs font-mono text-emerald-400 font-bold pt-1">
+                  Selected: {rawFileName}
+                </p>
+              )}
+            </div>
+
+            {/* Error Banner */}
+            {importError && (
+              <div className="p-3.5 rounded-lg bg-rose-950/70 border border-rose-500/60 text-rose-200 text-xs flex items-center gap-2">
+                <AlertCircle className="w-4 h-4 text-rose-400 shrink-0" />
+                <span>{importError}</span>
+              </div>
+            )}
+
+            {/* Parsed Preview Table */}
+            {parsedTeamsPreview.length > 0 && (
+              <div className="space-y-3">
+                <div className="flex items-center justify-between">
+                  <span className="font-cinzel text-xs font-bold text-[#ffd700] uppercase tracking-wider">
+                    Ready to Import: {parsedTeamsPreview.length} Squads Found
+                  </span>
+                  <span className="text-[10px] text-emerald-400 font-mono font-bold">
+                    ✓ IDs Will Be Auto-Generated Sequentially
+                  </span>
+                </div>
+
+                <div className="max-h-56 overflow-y-auto rounded-xl border border-[#c5a059]/30 bg-[#06070a]">
+                  <table className="w-full text-left text-xs font-sans">
+                    <thead className="bg-[#121624] text-[#ffd700] font-cinzel text-[11px] uppercase border-b border-[#c5a059]/30 sticky top-0">
+                      <tr>
+                        <th className="p-2.5">#</th>
+                        <th className="p-2.5">Team Name</th>
+                        <th className="p-2.5">College</th>
+                        <th className="p-2.5">Members</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-800 text-slate-300">
+                      {parsedTeamsPreview.map((t, idx) => (
+                        <tr key={idx} className="hover:bg-white/5 font-mono text-[11px]">
+                          <td className="p-2.5 text-[#e7ca7a] font-bold">{idx + 1}</td>
+                          <td className="p-2.5 text-white font-bold">{t.teamName}</td>
+                          <td className="p-2.5 text-slate-400 truncate max-w-[200px]">{t.collegeName}</td>
+                          <td className="p-2.5 text-emerald-300">
+                            {t.members.length > 0
+                              ? t.members.map((m) => `${m.name} (${m.registerNumber})`).join(", ")
+                              : "No members parsed"}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            )}
+
+            {/* Modal Actions */}
+            <div className="flex items-center justify-end gap-3 pt-4 border-t border-[#c5a059]/30">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setIsImportModalOpen(false)}
+                disabled={isImporting}
+              >
+                Cancel
+              </Button>
+              <button
+                type="button"
+                onClick={handleConfirmBulkImport}
+                disabled={isImporting || parsedTeamsPreview.length === 0}
+                className={`btn-ww-primary !py-2.5 !px-6 text-xs font-cinzel font-bold tracking-wider rounded-lg flex items-center gap-2 shadow-[0_0_20px_rgba(255,215,0,0.4)] ${
+                  parsedTeamsPreview.length === 0 ? "opacity-50 cursor-not-allowed" : ""
+                }`}
+              >
+                {isImporting ? (
+                  <>
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                    <span>Importing Squads...</span>
+                  </>
+                ) : (
+                  <>
+                    <CheckCircle2 className="w-4 h-4" />
+                    <span>CONFIRM &amp; IMPORT ({parsedTeamsPreview.length}) TEAMS</span>
+                  </>
+                )}
+              </button>
+            </div>
           </div>
         </div>
       )}
