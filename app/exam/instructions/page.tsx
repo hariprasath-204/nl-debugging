@@ -19,14 +19,14 @@ import {
   Sparkles,
 } from "lucide-react";
 
-export interface RuleSection {
+interface RuleSection {
   id: number;
   title: string;
-  icon: React.ComponentType<{ className?: string }>;
+  icon?: React.ComponentType<{ className?: string }>;
   points: string[];
 }
 
-export const OFFICIAL_CONTEST_RULES: RuleSection[] = [
+const OFFICIAL_CONTEST_RULES: RuleSection[] = [
   {
     id: 1,
     title: "Team Rules",
