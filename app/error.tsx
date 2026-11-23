@@ -14,7 +14,32 @@ export default function ErrorPage({
 }) {
   useEffect(() => {
     console.error("Application error:", error);
+
+    // Auto-reload on deployment chunk mismatch so the browser loads the latest deployed build
+    if (
+      error?.name === "ChunkLoadError" ||
+      error?.message?.includes("Loading chunk") ||
+      error?.message?.includes("failed to fetch")
+    ) {
+      const storageKey = "last_chunk_reload";
+      const lastReload = typeof window !== "undefined" ? sessionStorage.getItem(storageKey) : null;
+      const now = Date.now();
+      if (!lastReload || now - parseInt(lastReload, 10) > 8000) {
+        if (typeof window !== "undefined") {
+          sessionStorage.setItem(storageKey, String(now));
+          window.location.reload();
+        }
+      }
+    }
   }, [error]);
+
+  const handleReload = () => {
+    if (typeof window !== "undefined") {
+      window.location.reload();
+    } else {
+      reset();
+    }
+  };
 
   return (
     <div className="flex-1 flex items-center justify-center p-6 min-h-[60vh]">
@@ -24,11 +49,13 @@ export default function ErrorPage({
         </div>
         <h2 className="text-xl font-bold text-white mb-2">Something went wrong</h2>
         <p className="text-sm text-slate-400 mb-6 leading-relaxed">
-          {error?.message || "An unexpected system error occurred. Your existing code session remains protected."}
+          {error?.message?.includes("Loading chunk")
+            ? "A newer version of the competition portal was deployed. Please click reload to update."
+            : error?.message || "An unexpected system error occurred. Your existing code session remains protected."}
         </p>
         <div className="flex items-center justify-center gap-3">
-          <Button variant="primary" onClick={() => reset()}>
-            <RefreshCw className="w-4 h-4 mr-2" /> Try Again
+          <Button variant="primary" onClick={handleReload}>
+            <RefreshCw className="w-4 h-4 mr-2" /> Reload Page
           </Button>
           <Link href="/">
             <Button variant="outline">
