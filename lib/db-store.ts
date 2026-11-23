@@ -348,6 +348,7 @@ interface DataStore {
   questions: Map<string, Question>;
   drafts: Map<string, CodeDraft>;
   submissions: Map<string, Submission>;
+  testCaseRuns: Map<string, Submission>;
   verifications: Map<string, FaceVerificationRecord[]>;
   copyPasteLogs: CopyPasteLog[];
   tabSwitchLogs: TabSwitchLog[];
@@ -362,6 +363,7 @@ export const appStore: DataStore = {
   questions: new Map<string, Question>(defaultQuestions.map((q) => [q.id, q])),
   drafts: new Map<string, CodeDraft>(),
   submissions: new Map<string, Submission>(),
+  testCaseRuns: new Map<string, Submission>(),
   verifications: new Map<string, FaceVerificationRecord[]>(),
   copyPasteLogs: [],
   tabSwitchLogs: [],
@@ -1061,11 +1063,13 @@ export function getTeamTabSwitchCount(teamId: string): number {
   return appStore.tabSwitchLogs.filter((l) => l.teamId === teamId).length;
 }
 
-export function getAllSubmissions(): Submission[] {
-  return Array.from(appStore.submissions.values()).sort((a, b) => b.submittedAt - a.submittedAt);
+export function getAllSubmissions(includeAll: boolean = false): Submission[] {
+  const all = Array.from(appStore.submissions.values()).sort((a, b) => b.submittedAt - a.submittedAt);
+  if (includeAll) return all;
+  return all.filter((s) => s.allPassed === true);
 }
 
-export async function getAllSubmissionsAsync(): Promise<Submission[]> {
+export async function getAllSubmissionsAsync(includeAll: boolean = false): Promise<Submission[]> {
   if (db) {
     try {
       const snap = await getDocs(collection(db, "submissions"));
@@ -1077,11 +1081,48 @@ export async function getAllSubmissionsAsync(): Promise<Submission[]> {
       });
     } catch (e) {}
   }
-  return Array.from(appStore.submissions.values()).sort((a, b) => b.submittedAt - a.submittedAt);
+  const all = Array.from(appStore.submissions.values()).sort((a, b) => b.submittedAt - a.submittedAt);
+  // Default: Return ONLY 100% passed submissions for Submissions Management and Leaderboard
+  if (includeAll) return all;
+  return all.filter((s) => s.allPassed === true);
+}
+
+export async function saveTestCaseRunAsync(run: Submission): Promise<void> {
+  appStore.testCaseRuns.set(run.id, run);
+  if (db) {
+    try {
+      await setDoc(doc(db, "testcase_runs", run.id), cleanForFirestore(run), { merge: true });
+    } catch (err) {
+      console.error("Failed to save testcase run to Firestore:", err);
+    }
+  }
+}
+
+export async function getAllTestCaseRunsAsync(): Promise<Submission[]> {
+  if (db) {
+    try {
+      const snap = await getDocs(collection(db, "testcase_runs"));
+      snap.forEach((d) => {
+        const item = d.data() as Submission;
+        if (item && item.id) {
+          appStore.testCaseRuns.set(item.id, item);
+        }
+      });
+    } catch (e) {}
+  }
+
+  // Combine testcase_runs with all submissions so Test Case & Code Results has complete historical visibility
+  const combinedMap = new Map<string, Submission>(appStore.testCaseRuns);
+  for (const [id, sub] of appStore.submissions.entries()) {
+    if (!combinedMap.has(id)) {
+      combinedMap.set(id, sub);
+    }
+  }
+  return Array.from(combinedMap.values()).sort((a, b) => b.submittedAt - a.submittedAt);
 }
 
 export function getSubmissionById(id: string): Submission | undefined {
-  return appStore.submissions.get(id);
+  return appStore.submissions.get(id) || appStore.testCaseRuns.get(id);
 }
 
 // Submissions and Hidden Test Evaluation (Stored in Firebase Firestore)
@@ -1159,13 +1200,25 @@ export async function evaluateSubmission(
   submission.tabSwitchCount = getTeamTabSwitchCount(submission.teamId);
   submission.evaluations = testResults;
 
-  appStore.submissions.set(submission.id, submission);
+  // 1. ALWAYS store in testCaseRuns (Menu 15: Test Case & Code Results)
+  await saveTestCaseRunAsync(submission);
 
-  // Persist submission directly to Firebase Firestore
-  if (db) {
-    await setDoc(doc(db, "submissions", submission.id), cleanForFirestore(submission)).catch((err) =>
-      console.error("Failed to save submission to Firestore:", err)
-    );
+  // 2. ONLY store in submissions if ALL test cases are passed!
+  if (allPassed) {
+    appStore.submissions.set(submission.id, submission);
+    if (db) {
+      await setDoc(doc(db, "submissions", submission.id), cleanForFirestore(submission)).catch((err) =>
+        console.error("Failed to save submission to Firestore:", err)
+      );
+    }
+  } else {
+    // If not all test cases passed, ensure it is NOT stored in submissions
+    appStore.submissions.delete(submission.id);
+    if (db) {
+      try {
+        await deleteDoc(doc(db, "submissions", submission.id));
+      } catch (_) {}
+    }
   }
 
   if (team) {
@@ -1347,15 +1400,22 @@ export async function resetEventAsync(): Promise<{ success: boolean; message: st
     }
   }
 
-  // 3. Clear all Submissions (Menus 12, 13, 14, 15: Submissions, Evaluations, Leaderboard, Test Case Results)
+  // 3. Clear all Submissions and Test Case Runs (Menus 12, 13, 14, 15: Submissions, Evaluations, Leaderboard, Test Case Results)
   appStore.submissions.clear();
+  appStore.testCaseRuns.clear();
   if (db) {
     try {
-      const subSnap = await getDocs(collection(db, "submissions"));
-      const deletePromises = subSnap.docs.map((d) => deleteDoc(doc(db, "submissions", d.id)));
+      const [subSnap, tcSnap] = await Promise.all([
+        getDocs(collection(db, "submissions")),
+        getDocs(collection(db, "testcase_runs")),
+      ]);
+      const deletePromises = [
+        ...subSnap.docs.map((d) => deleteDoc(doc(db, "submissions", d.id))),
+        ...tcSnap.docs.map((d) => deleteDoc(doc(db, "testcase_runs", d.id))),
+      ];
       await Promise.all(deletePromises);
     } catch (e) {
-      console.error("Failed to clear submissions in Firestore:", e);
+      console.error("Failed to clear submissions/testcase_runs in Firestore:", e);
     }
   }
 

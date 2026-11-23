@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import {
   appStore,
   getAllSubmissionsAsync,
+  getAllTestCaseRunsAsync,
   getTeamCopyPasteCount,
   getTeamTabSwitchCount,
   getTeamAsync,
@@ -12,8 +13,28 @@ export async function GET(req: Request) {
   try {
     const { searchParams } = new URL(req.url);
     const teamId = searchParams.get("teamId");
+    const type = searchParams.get("type"); // "testcases" or undefined
 
-    const submissions = await getAllSubmissionsAsync();
+    // 1. If fetching for Test Case & Code Results menu (Menu 15), return all testcase runs
+    if (type === "testcases") {
+      const allRuns = await getAllTestCaseRunsAsync();
+      if (teamId) {
+        const teamRuns = allRuns.filter((s) => s.teamId === teamId);
+        return NextResponse.json({
+          success: true,
+          submission: teamRuns[0] || null,
+          submissions: teamRuns,
+        });
+      }
+      return NextResponse.json({
+        success: true,
+        submission: allRuns[0] || null,
+        submissions: allRuns,
+      });
+    }
+
+    // 2. Default: ONLY return official submissions where all test cases passed (Menu 12 & Menu 13)
+    const submissions = await getAllSubmissionsAsync(false);
 
     if (teamId) {
       const teamSubmissions = submissions.filter((s) => s.teamId === teamId);
@@ -53,47 +74,62 @@ export async function GET(req: Request) {
       const collegeName = team?.collegeName || subs[0]?.collegeName || "Collegiate Arena";
       const language = subs[0]?.language?.toUpperCase() || "CPP";
 
-      // Aggregate test cases, scores, and lines of code across all submitted questions
-      let totalPassed = 0;
-      let totalTests = 0;
-      let scoreSum = 0;
-      let totalLOC = 0;
-      let allPassed = subs.length > 0;
-
+      // Group passed submissions by unique questionId so each question is only counted ONCE!
+      const uniqueSolvedQuestions = new Map<string, Submission>();
       for (const s of subs) {
-        totalPassed += s.passedCount || 0;
-        totalTests += s.totalHiddenTests || 4;
-        scoreSum += s.score || 0;
-        totalLOC += s.linesOfCode || (s.sourceCode ? s.sourceCode.split("\n").length : 0);
-        if (!s.allPassed) {
-          allPassed = false;
+        if (!s.allPassed) continue;
+        const qKey = s.questionId || s.id;
+        const existing = uniqueSolvedQuestions.get(qKey);
+        if (!existing || s.submittedAt > existing.submittedAt) {
+          uniqueSolvedQuestions.set(qKey, s);
         }
       }
 
-      const avgScore = subs.length > 0 ? Math.round(scoreSum / subs.length) : 0;
+      const solvedList = Array.from(uniqueSolvedQuestions.values());
+      const totalQuestionsCount = 5; // Tournament consists of 5 questions
+      const tournamentTotalTests = totalQuestionsCount * 3; // Exactly 15 tests total (3 tests per question)
 
-      // Extract individual question solve times
+      let totalPassed = 0;
+      let totalTests = tournamentTotalTests;
+      let totalLOC = 0;
+
+      for (const sq of solvedList) {
+        totalPassed += sq.passedCount || 3;
+        totalLOC += sq.linesOfCode || (sq.sourceCode ? sq.sourceCode.split("\n").length : 0);
+      }
+
+      // If team solved all 5 questions, cap passed at exactly 15 and tests at 15
+      if (solvedList.length >= totalQuestionsCount) {
+        totalPassed = tournamentTotalTests;
+        totalTests = tournamentTotalTests;
+      } else if (solvedList.length > 0) {
+        totalPassed = solvedList.length * 3;
+        totalTests = tournamentTotalTests;
+      }
+
+      const isAllSolved = solvedList.length >= totalQuestionsCount && totalPassed === tournamentTotalTests;
+      const avgScore = isAllSolved ? 100 : Math.round((totalPassed / (totalTests || 1)) * 100);
+
+      // Extract individual question solve times (only for completed questions)
       const questionTimings: QuestionTiming[] = [];
-      if (team?.questionSolveTimes) {
+      if (team?.questionSolveTimes && Object.keys(team.questionSolveTimes).length > 0) {
         Object.values(team.questionSolveTimes).forEach((qt) => {
           questionTimings.push(qt);
         });
       } else {
-        // Fallback from submission records
-        subs.forEach((s) => {
-          if (s.questionId || s.questionSolveTimeFormatted) {
-            questionTimings.push({
-              questionId: s.questionId || s.id,
-              questionTitle: s.questionTitle || "Mission Challenge",
-              startedAt: s.startTime || s.submittedAt - 60000,
-              submittedAt: s.submittedAt,
-              timeTakenSeconds: s.questionSolveTimeSeconds || (s.timeTakenMinutes || 1) * 60,
-              timeTakenFormatted: s.questionSolveTimeFormatted || s.timeTakenFormatted || "1m",
-              passedCount: s.passedCount,
-              totalTests: s.totalHiddenTests,
-              score: s.score,
-            });
-          }
+        // Fallback from unique solved questions
+        solvedList.forEach((s) => {
+          questionTimings.push({
+            questionId: s.questionId || s.id,
+            questionTitle: s.questionTitle || "Mission Challenge",
+            startedAt: s.startTime || s.submittedAt - 60000,
+            submittedAt: s.submittedAt,
+            timeTakenSeconds: s.questionSolveTimeSeconds || (s.timeTakenMinutes || 1) * 60,
+            timeTakenFormatted: s.questionSolveTimeFormatted || s.timeTakenFormatted || "1m",
+            passedCount: s.passedCount || 3,
+            totalTests: s.totalHiddenTests || 3,
+            score: s.score || 100,
+          });
         });
       }
 
@@ -136,11 +172,11 @@ export async function GET(req: Request) {
         teamId: tId,
         teamName,
         collegeName,
-        solved: allPassed && subs.length > 0,
+        solved: isAllSolved,
         score: avgScore,
         netScore,
         testCasesPassed: totalPassed,
-        totalTestCases: totalTests || 4,
+        totalTestCases: totalTests,
         linesOfCode: totalLOC,
         startTime,
         endTime,

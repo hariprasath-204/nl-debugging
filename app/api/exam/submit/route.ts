@@ -9,6 +9,7 @@ import {
   saveCodeDraft,
   getMasterConfigAsync,
   saveSubmissionAsync,
+  saveTestCaseRunAsync,
   defaultQuestion,
 } from "@/lib/db-store";
 import { validateSessionAsync } from "@/lib/session-lock";
@@ -198,21 +199,37 @@ export async function POST(req: Request) {
     const qSecs = qDurationSec % 60;
     const qDurationFormatted = `${qMins}m ${qSecs.toString().padStart(2, "0")}s`;
 
-    // Record individual question solve timing on team record
-    if (!team.questionSolveTimes) {
-      team.questionSolveTimes = {};
+    const allPassed = evaluated.allPassed === true;
+
+    // Attach to evaluated submission record and persist with question info
+    evaluated.questionId = qId;
+    evaluated.questionTitle = resolvedQuestion.title;
+    evaluated.questionSolveTimeSeconds = qDurationSec;
+    evaluated.questionSolveTimeFormatted = qDurationFormatted;
+
+    // Record individual question solve timing on team record ONLY if all test cases passed
+    if (allPassed) {
+      if (!team.questionSolveTimes) {
+        team.questionSolveTimes = {};
+      }
+      team.questionSolveTimes[qId] = {
+        questionId: qId,
+        questionTitle: resolvedQuestion.title,
+        startedAt: qStartedAt,
+        submittedAt: now,
+        timeTakenSeconds: qDurationSec,
+        timeTakenFormatted: qDurationFormatted,
+        passedCount: evaluated.passedCount || 0,
+        totalTests: evaluated.totalHiddenTests || 0,
+        score: evaluated.score || 0,
+      };
+
+      // ONLY save to official submissions store (Menu 12 & Menu 14) if ALL test cases passed!
+      await saveSubmissionAsync(evaluated);
+    } else {
+      // Save exclusively to testcase runs (Menu 15: Test Case & Code Results)
+      await saveTestCaseRunAsync(evaluated);
     }
-    team.questionSolveTimes[qId] = {
-      questionId: qId,
-      questionTitle: resolvedQuestion.title,
-      startedAt: qStartedAt,
-      submittedAt: now,
-      timeTakenSeconds: qDurationSec,
-      timeTakenFormatted: qDurationFormatted,
-      passedCount: evaluated.passedCount || 0,
-      totalTests: evaluated.totalHiddenTests || 0,
-      score: evaluated.score || 0,
-    };
 
     // Calculate overall finish time
     const totalDurationSec = Math.max(1, Math.floor((now - (team.startedAt || now)) / 1000));
@@ -220,15 +237,6 @@ export async function POST(req: Request) {
     const totalSecs = totalDurationSec % 60;
     team.totalFinishTimeSeconds = totalDurationSec;
     team.totalFinishTimeFormatted = `${totalMins}m ${totalSecs.toString().padStart(2, "0")}s`;
-
-    // Attach to evaluated submission record and persist with question info
-    evaluated.questionId = qId;
-    evaluated.questionTitle = resolvedQuestion.title;
-    evaluated.questionSolveTimeSeconds = qDurationSec;
-    evaluated.questionSolveTimeFormatted = qDurationFormatted;
-    await saveSubmissionAsync(evaluated);
-
-    const allPassed = evaluated.allPassed === true;
 
     if (allPassed) {
       if (!team.completedQuestionIds) {

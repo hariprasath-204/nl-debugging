@@ -34,7 +34,7 @@ function TestCaseResultsContent() {
   const fetchSubmissions = async () => {
     setIsLoading(true);
     try {
-      const res = await fetch("/api/admin/submissions");
+      const res = await fetch("/api/admin/submissions?type=testcases");
       const data = await res.json();
       if (data.success && data.submissions) {
         setSubmissions(data.submissions);
