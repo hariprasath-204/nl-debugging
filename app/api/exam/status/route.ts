@@ -14,7 +14,12 @@ export async function GET(req: Request) {
     const teamId = searchParams.get("teamId");
 
     const now = Date.now();
-    const durationMinutes = Number(config.event.durationMinutes || config.examination.durationMinutes || 120);
+    const durationMinutes = Number(
+      config.timerSettings?.totalEventMinutes ||
+      config.event?.durationMinutes ||
+      config.examination?.durationMinutes ||
+      120
+    );
 
     let examEndTimestamp = 0;
     if (config.event.examEndAt) {

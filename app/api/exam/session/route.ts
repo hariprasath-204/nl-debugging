@@ -76,7 +76,12 @@ export async function POST(req: Request) {
     }
 
     const now = Date.now();
-    const durationMinutes = Number(config.event.durationMinutes || config.examination.durationMinutes || 120);
+    const durationMinutes = Number(
+      config.timerSettings?.totalEventMinutes ||
+      config.event?.durationMinutes ||
+      config.examination?.durationMinutes ||
+      120
+    );
     const DURATION_MS = durationMinutes * 60 * 1000;
 
     // Synchronized Global Event Timer Calculation

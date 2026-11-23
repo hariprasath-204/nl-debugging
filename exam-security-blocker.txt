@@ -223,46 +223,13 @@ class ExamSecurityManager {
       return false;
     }
 
-    // E. BLOCK PROHIBITED CTRL / META SHORTCUTS (ALLOWING ESSENTIAL CODING SHORTCUTS)
+    // E. BLOCK ALL CTRL AND META SHORTCUTS (INCLUDING CTRL+C, CTRL+Z, CTRL+V, WIN+SHIFT+S)
     if (isCtrlOrMeta) {
-      // Allowed editor commands inside Monaco/Code Editor:
-      // Ctrl+C (Copy), Ctrl+V (Paste), Ctrl+X (Cut), Ctrl+Z (Undo), Ctrl+Y (Redo),
-      // Ctrl+A (Select All), Ctrl+F (Find in file), Ctrl+/ (Comment code), Ctrl+S (Save draft)
-      const isAllowedEditorKey =
-        (key === "C" && !e.shiftKey) ||
-        (key === "V" && !e.shiftKey) ||
-        (key === "X" && !e.shiftKey) ||
-        (key === "Z" && !e.shiftKey) ||
-        (key === "Z" && e.shiftKey)  ||
-        (key === "Y" && !e.shiftKey) ||
-        (key === "A" && !e.shiftKey) ||
-        (key === "F" && !e.shiftKey) ||
-        key === "/" ||
-        (key === "S" && !e.shiftKey);
-
-      if (!isAllowedEditorKey) {
-        // Block:
-        // Ctrl+W (Close Tab)
-        // Ctrl+T (New Tab)
-        // Ctrl+N (New Window)
-        // Ctrl+R (Reload)
-        // Ctrl+U (View Source)
-        // Ctrl+P (Print)
-        // Ctrl+H (History)
-        // Ctrl+J (Downloads)
-        // Ctrl+D (Bookmark)
-        // Ctrl+L / Ctrl+E / Ctrl+K (Address bar)
-        // Ctrl+O (Open file)
-        // Ctrl+Q (Quit browser)
-        // Ctrl+Tab / Ctrl+PageUp / Ctrl+PageDown (Switch Tab)
-        // Ctrl+1 through Ctrl+9 (Tab index switch)
-        // Ctrl+Shift+I / J / C (DevTools)
-        e.preventDefault();
-        e.stopPropagation();
-        e.stopImmediatePropagation();
-        this.onViolation("prohibited_ctrl_shortcut");
-        return false;
-      }
+      e.preventDefault();
+      e.stopPropagation();
+      e.stopImmediatePropagation();
+      this.onViolation("shortcut_blocked");
+      return false;
     }
 
     // F. BLOCK BACKSPACE OUTSIDE TEXT INPUTS (PREVENT BROWSER BACK NAVIGATION)

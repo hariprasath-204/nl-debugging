@@ -209,39 +209,31 @@ export function useFullscreenGate({
         return false;
       }
 
-      // --- D. Block Meta/Windows/Command key alone ---
-      if (e.key === "Meta" || e.key === "OS" || e.key === "Command") {
+      // --- E. Block ALL Meta / Windows / Command Keys & Shortcuts (e.g. Win+Shift+S) ---
+      if (e.key === "Meta" || e.key === "OS" || e.key === "Command" || e.metaKey) {
         e.preventDefault();
         e.stopPropagation();
         e.stopImmediatePropagation();
+        try {
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText("");
+          }
+        } catch (_) {}
+        if (stageRef.current === 2) {
+          onViolationRef.current?.("meta_key_attempt");
+        }
         return false;
       }
 
-      // --- E. Block Prohibited Ctrl / Meta Combinations ---
+      // --- F. BLOCK ALL CTRL SHORTCUTS (Ctrl+C, Ctrl+V, Ctrl+Z, Ctrl+X, Ctrl+A, Ctrl+Y, Ctrl+S, etc.) ---
       if (isCtrlOrMeta) {
-        // Allowed editor typing shortcuts in Monaco:
-        // C (copy), V (paste), X (cut), Z (undo), Y (redo), A (select all), F (find), / (comment)
-        const isAllowedEditorKey =
-          (key === "C" && !e.shiftKey) || // Copy
-          (key === "V" && !e.shiftKey) || // Paste
-          (key === "X" && !e.shiftKey) || // Cut
-          (key === "Z" && !e.shiftKey) || // Undo
-          (key === "Z" && e.shiftKey) ||  // Redo (Ctrl+Shift+Z)
-          (key === "Y" && !e.shiftKey) || // Redo
-          (key === "A" && !e.shiftKey) || // Select all
-          (key === "F" && !e.shiftKey) || // Find inside editor
-          key === "/" ||                  // Comment code
-          (key === "S" && !e.shiftKey);   // Save draft within app
-
-        if (!isAllowedEditorKey) {
-          // Block all browser controls: Ctrl+W, Ctrl+T, Ctrl+N, Ctrl+R, Ctrl+U,
-          // Ctrl+P, Ctrl+H, Ctrl+J, Ctrl+D, Ctrl+L, Ctrl+E, Ctrl+K, Ctrl+O, Ctrl+Q,
-          // Ctrl+Tab, Ctrl+PageUp, Ctrl+PageDown, Ctrl+1..9, Ctrl+Shift+I/J/C, etc.
-          e.preventDefault();
-          e.stopPropagation();
-          e.stopImmediatePropagation();
-          return false;
+        e.preventDefault();
+        e.stopPropagation();
+        e.stopImmediatePropagation();
+        if (stageRef.current === 2) {
+          onViolationRef.current?.("shortcut_blocked");
         }
+        return false;
       }
 
       // --- F. Block Backspace when outside editable inputs (Prevents browser Back navigation) ---
@@ -339,11 +331,28 @@ export function useFullscreenGate({
       e.preventDefault();
     };
 
+    // 9. Block clipboard copy, cut, and paste events completely
+    const handleClipboard = (e: ClipboardEvent) => {
+      e.preventDefault();
+      e.stopPropagation();
+      e.stopImmediatePropagation();
+      if (stageRef.current === 2) {
+        onViolationRef.current?.("clipboard_blocked");
+      }
+      return false;
+    };
+
     // Register all traps with useCapture = true to intercept before children
     document.addEventListener("fullscreenchange", handleFullscreenChange);
     document.addEventListener("webkitfullscreenchange", handleFullscreenChange);
     window.addEventListener("keydown", handleKeyDown, true);
     window.addEventListener("keyup", handleKeyUp, true);
+    window.addEventListener("copy", handleClipboard, true);
+    window.addEventListener("cut", handleClipboard, true);
+    window.addEventListener("paste", handleClipboard, true);
+    document.addEventListener("copy", handleClipboard, true);
+    document.addEventListener("cut", handleClipboard, true);
+    document.addEventListener("paste", handleClipboard, true);
     window.addEventListener("contextmenu", handleContextMenu, true);
     window.addEventListener("beforeunload", handleBeforeUnload);
     window.addEventListener("popstate", handlePopState);
@@ -358,6 +367,12 @@ export function useFullscreenGate({
       document.removeEventListener("webkitfullscreenchange", handleFullscreenChange);
       window.removeEventListener("keydown", handleKeyDown, true);
       window.removeEventListener("keyup", handleKeyUp, true);
+      window.removeEventListener("copy", handleClipboard, true);
+      window.removeEventListener("cut", handleClipboard, true);
+      window.removeEventListener("paste", handleClipboard, true);
+      document.removeEventListener("copy", handleClipboard, true);
+      document.removeEventListener("cut", handleClipboard, true);
+      document.removeEventListener("paste", handleClipboard, true);
       window.removeEventListener("contextmenu", handleContextMenu, true);
       window.removeEventListener("beforeunload", handleBeforeUnload);
       window.removeEventListener("popstate", handlePopState);

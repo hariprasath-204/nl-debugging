@@ -64,6 +64,7 @@ export default function ExamPage() {
   const [activeQuestionDeadlineAt, setActiveQuestionDeadlineAt] = useState<number>(0);
   const [completedQuestionIds, setCompletedQuestionIds] = useState<string[]>([]);
   const [timerSettings, setTimerSettings] = useState<TimerSettingsConfig | null>(null);
+  const [durationMinutes, setDurationMinutes] = useState<number>(120);
   const [isSelectingMission, setIsSelectingMission] = useState<boolean>(false);
 
   // Editor and console state
@@ -250,6 +251,12 @@ export default function ExamPage() {
         }
         if (exam.timerSettings) {
           setTimerSettings(exam.timerSettings);
+          if (exam.timerSettings.totalEventMinutes) {
+            setDurationMinutes(Number(exam.timerSettings.totalEventMinutes));
+          }
+        }
+        if (exam.durationMinutes) {
+          setDurationMinutes(Number(exam.durationMinutes));
         }
 
         // Dynamic Question Loading
@@ -906,6 +913,9 @@ public class Main {
           if (data.features) {
             setFeatures(data.features);
           }
+          if (data.durationMinutes) {
+            setDurationMinutes(Number(data.durationMinutes));
+          }
           if (data.isExamGateOpen === false) {
             setInitError("The examination arena is currently locked by event administrators.");
             return;
@@ -1040,7 +1050,7 @@ public class Main {
 
             <div className="ww-card p-5 space-y-2">
               <h3 className="font-cinzel text-sm font-bold text-[#ffd700] flex items-center gap-2">
-                <span>✦</span> 120-Minute Server Countdown
+                <span>✦</span> {durationMinutes}-Minute Server Countdown
               </h3>
               <p className="text-xs text-slate-300 leading-relaxed font-sans">
                 The timer is server-authoritative. Use the SAVE CODE button to save your code drafts manually. Final submission will save and evaluate your solution.

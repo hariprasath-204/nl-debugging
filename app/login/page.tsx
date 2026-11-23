@@ -25,6 +25,7 @@ export default function LoginPage() {
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [isAlreadyLoggedInError, setIsAlreadyLoggedInError] = useState(false);
   const [isTeamLoginDisabled, setIsTeamLoginDisabled] = useState(false);
+  const [durationMinutes, setDurationMinutes] = useState<number>(120);
 
   // Generate or read stable browser device fingerprint
   const [deviceId, setDeviceId] = useState<string>("");
@@ -42,13 +43,20 @@ export default function LoginPage() {
     localStorage.removeItem("codathan_session_token");
     localStorage.removeItem("codathan_team_data");
 
-    // Check if team login is globally enabled via config
+    // Check if team login is globally enabled via config and fetch duration
     fetch("/api/config")
       .then((r) => r.json())
       .then((data) => {
-        if (data.success && data.config?.features) {
-          if (data.config.features.teamLogin === false) {
+        if (data.success && data.config) {
+          if (data.config.features?.teamLogin === false) {
             setIsTeamLoginDisabled(true);
+          }
+          const dur =
+            data.config.timerSettings?.totalEventMinutes ||
+            data.config.event?.durationMinutes ||
+            data.config.examination?.durationMinutes;
+          if (dur) {
+            setDurationMinutes(Number(dur));
           }
         }
       })
@@ -148,7 +156,7 @@ export default function LoginPage() {
               💻 1 PC Enforced
             </span>
             <span className="px-2 py-0.5 rounded bg-[#10131e] border border-[#c5a059]/25 text-[#ffd700]">
-              ⏱️ 120-Min Arena
+              ⏱️ {durationMinutes}-Min Arena
             </span>
             <span className="px-2 py-0.5 rounded bg-[#10131e] border border-[#c5a059]/25 text-[#ffd700]">
               🛡️ Live Session Lock
