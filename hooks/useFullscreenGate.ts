@@ -11,6 +11,7 @@ export interface UseFullscreenGateReturn {
   stage: 1 | 2;
   isFullscreen: boolean;
   isSupported: boolean;
+  isBlurred: boolean;
   errorMessage: string | null;
   showOverlay: boolean;
   enterFullscreen: () => Promise<boolean>;
@@ -25,6 +26,7 @@ export function useFullscreenGate({
   const [stage, setStage] = useState<1 | 2>(1);
   const [isFullscreen, setIsFullscreen] = useState<boolean>(false);
   const [isSupported, setIsSupported] = useState<boolean>(true);
+  const [isBlurred, setIsBlurred] = useState<boolean>(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   const stageRef = useRef<1 | 2>(1);
@@ -32,6 +34,9 @@ export function useFullscreenGate({
 
   const onViolationRef = useRef(onViolation);
   onViolationRef.current = onViolation;
+
+  const isAltPressedRef = useRef(false);
+  const isMetaPressedRef = useRef(false);
 
   // Check browser API support on client mount
   useEffect(() => {
@@ -49,6 +54,7 @@ export function useFullscreenGate({
   // Request Fullscreen and Keyboard Lock (Must be invoked directly by user gesture click)
   const enterFullscreen = useCallback(async (): Promise<boolean> => {
     setErrorMessage(null);
+    setIsBlurred(false);
     if (typeof document === "undefined") return false;
 
     const docEl = document.documentElement as any;
@@ -68,21 +74,43 @@ export function useFullscreenGate({
         await requestFs.call(docEl);
       }
 
-      // Chromium Keyboard Lock API: Lock Escape and Function keys so Esc does not exit fullscreen
+      // Chromium Keyboard Lock API: Lock ALL keys (including Alt, Tab, Escape, Win/Meta)
       const nav = navigator as any;
       if (nav.keyboard && typeof nav.keyboard.lock === "function") {
         try {
-          await nav.keyboard.lock(["Escape", "F11", "F12"]);
-        } catch (lockErr) {
+          // Empty arguments locks ALL keys across the keyboard
+          await nav.keyboard.lock();
+        } catch (_) {
           try {
-            await nav.keyboard.lock();
-          } catch (_) {
+            await nav.keyboard.lock([
+              "Escape",
+              "Tab",
+              "AltLeft",
+              "AltRight",
+              "MetaLeft",
+              "MetaRight",
+              "ContextMenu",
+              "F1",
+              "F2",
+              "F3",
+              "F4",
+              "F5",
+              "F6",
+              "F7",
+              "F8",
+              "F9",
+              "F10",
+              "F11",
+              "F12",
+            ]);
+          } catch (lockErr) {
             console.warn("navigator.keyboard.lock() non-fatal warning:", lockErr);
           }
         }
       }
 
       setIsFullscreen(true);
+      setIsBlurred(false);
       setStage(2);
       return true;
     } catch (err: any) {
@@ -96,6 +124,9 @@ export function useFullscreenGate({
   const releaseAll = useCallback(() => {
     if (typeof window === "undefined" || typeof document === "undefined") return;
 
+    isAltPressedRef.current = false;
+    isMetaPressedRef.current = false;
+
     const nav = navigator as any;
     if (nav.keyboard && typeof nav.keyboard.unlock === "function") {
       try {
@@ -108,6 +139,8 @@ export function useFullscreenGate({
         document.exitFullscreen().catch(() => {});
       } catch (_) {}
     }
+
+    setIsBlurred(false);
   }, []);
 
   // Main listener effect: ONLY block shortcut keys; ONLY increase flag when moving to another page/tab/window
@@ -138,9 +171,20 @@ export function useFullscreenGate({
       }
     };
 
-    // 2. Window Blur & Tab Visibility Change (User moves to another page, tab, or application -> INCREASES FLAG)
+    // 2. Window Blur (User switches app with Alt+Tab, Win+Shift+S snipping tool, or clicks outside)
     const handleBlur = () => {
+      isAltPressedRef.current = false;
+      isMetaPressedRef.current = false;
+
+      // Wipe clipboard immediately to destroy any snipped screenshots
+      try {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText("");
+        }
+      } catch (_) {}
+
       if (stageRef.current === 2) {
+        setIsBlurred(true);
         setIsFullscreen(false);
         if (document.fullscreenElement) {
           try {
@@ -151,8 +195,19 @@ export function useFullscreenGate({
       }
     };
 
+    // 3. Tab Visibility Change (User switches tabs or minimizes window)
     const handleVisibilityChange = () => {
+      isAltPressedRef.current = false;
+      isMetaPressedRef.current = false;
+
+      try {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText("");
+        }
+      } catch (_) {}
+
       if (document.hidden && stageRef.current === 2) {
+        setIsBlurred(true);
         setIsFullscreen(false);
         if (document.fullscreenElement) {
           try {
@@ -163,15 +218,41 @@ export function useFullscreenGate({
       }
     };
 
-    // 3. Block all prohibited shortcut keys (Ctrl + any key, Alt + any key, Win + Shift + S, PrtScn, Esc, F1-F12)
+    // 4. Window Focus (When candidate returns, ensure clipboard is sterile)
+    const handleFocus = () => {
+      isAltPressedRef.current = false;
+      isMetaPressedRef.current = false;
+      try {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText("");
+        }
+      } catch (_) {}
+    };
+
+    // 5. Block all prohibited shortcut keys (Ctrl + any key, Alt + any key, Win + Shift + S, PrtScn, Esc, F1-F12)
     // NOTE: For shortcut keys, we ONLY block them silently without increasing the violation flag.
     const handleKeyDown = (e: KeyboardEvent) => {
       const key = e.key ? e.key.toUpperCase() : "";
       const isCtrl = e.ctrlKey;
       const isAlt = e.altKey || e.key === "Alt" || e.code === "AltLeft" || e.code === "AltRight";
-      const isMeta = e.metaKey || e.key === "Meta" || e.key === "OS" || e.key === "Command";
+      const isMeta =
+        e.metaKey ||
+        e.key === "Meta" ||
+        e.key === "OS" ||
+        e.key === "Command" ||
+        e.code === "OSLeft" ||
+        e.code === "OSRight" ||
+        e.code === "MetaLeft" ||
+        e.code === "MetaRight";
 
-      // --- A. Block ALL Ctrl + any key combinations (Ctrl+C, Ctrl+V, Ctrl+Z, Ctrl+X, Ctrl+A, Ctrl+S, Ctrl+W, etc.) ---
+      if (isAlt) {
+        isAltPressedRef.current = true;
+      }
+      if (isMeta) {
+        isMetaPressedRef.current = true;
+      }
+
+      // --- A. Block ALL Ctrl + any key combinations ---
       if (isCtrl) {
         e.preventDefault();
         e.stopPropagation();
@@ -179,7 +260,7 @@ export function useFullscreenGate({
         return false;
       }
 
-      // --- B. Block ALL Alt + any key combinations (Alt+Tab, Alt+F4, Alt+Left, Alt+Right, or single Alt) ---
+      // --- B. Block ALL Alt + any key combinations (Alt+Tab, Alt+F4, or single Alt) ---
       if (isAlt) {
         e.preventDefault();
         e.stopPropagation();
@@ -187,8 +268,22 @@ export function useFullscreenGate({
         return false;
       }
 
-      // --- C. Block Win + Shift + S & ALL Meta/Windows/Command Keys ---
-      if (isMeta || (e.shiftKey && (key === "S" || key === "3" || key === "4") && (isMeta || isCtrl))) {
+      // --- C. Block Tab key when Alt is held (Alt+Tab lock) ---
+      if (e.key === "Tab" || e.code === "Tab" || e.keyCode === 9) {
+        if (isAlt || isAltPressedRef.current) {
+          e.preventDefault();
+          e.stopPropagation();
+          e.stopImmediatePropagation();
+          return false;
+        }
+      }
+
+      // --- D. Block Win + Shift + S & ALL Meta/Windows/Command Keys ---
+      if (
+        isMeta ||
+        isMetaPressedRef.current ||
+        (e.shiftKey && (key === "S" || key === "3" || key === "4") && (isMeta || isMetaPressedRef.current || isCtrl))
+      ) {
         e.preventDefault();
         e.stopPropagation();
         e.stopImmediatePropagation();
@@ -200,7 +295,22 @@ export function useFullscreenGate({
         return false;
       }
 
-      // --- D. Block PrintScreen (prtsrc) on keydown & wipe clipboard buffer ---
+      // --- E. Block Shift + S when Meta was pressed ---
+      if (e.shiftKey && (key === "S" || e.code === "KeyS")) {
+        if (isMeta || isMetaPressedRef.current || isCtrl || isAlt) {
+          e.preventDefault();
+          e.stopPropagation();
+          e.stopImmediatePropagation();
+          try {
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+              navigator.clipboard.writeText("");
+            }
+          } catch (_) {}
+          return false;
+        }
+      }
+
+      // --- F. Block PrintScreen (prtsrc) on keydown & wipe clipboard buffer ---
       if (
         e.key === "PrintScreen" ||
         e.keyCode === 44 ||
@@ -218,7 +328,7 @@ export function useFullscreenGate({
         return false;
       }
 
-      // --- E. Block Escape Key completely ---
+      // --- G. Block Escape Key completely ---
       if (e.key === "Escape" || e.keyCode === 27 || e.code === "Escape") {
         e.preventDefault();
         e.stopPropagation();
@@ -226,7 +336,7 @@ export function useFullscreenGate({
         return false;
       }
 
-      // --- F. Block Function keys F1 through F12 ---
+      // --- H. Block Function keys F1 through F12 ---
       if (
         (e.keyCode >= 112 && e.keyCode <= 123) ||
         /^F([1-9]|1[0-2])$/i.test(e.key)
@@ -238,8 +348,32 @@ export function useFullscreenGate({
       }
     };
 
-    // 4. Block KeyUp on PrintScreen to wipe clipboard data instantly
+    // 6. Block KeyUp on PrintScreen, Alt, Meta to wipe clipboard data instantly
     const handleKeyUp = (e: KeyboardEvent) => {
+      if (e.key === "Alt" || e.code === "AltLeft" || e.code === "AltRight") {
+        isAltPressedRef.current = false;
+        e.preventDefault();
+        e.stopPropagation();
+      }
+
+      if (
+        e.key === "Meta" ||
+        e.key === "OS" ||
+        e.code === "OSLeft" ||
+        e.code === "OSRight" ||
+        e.code === "MetaLeft" ||
+        e.code === "MetaRight"
+      ) {
+        isMetaPressedRef.current = false;
+        e.preventDefault();
+        e.stopPropagation();
+        try {
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText("");
+          }
+        } catch (_) {}
+      }
+
       if (e.key === "PrintScreen" || e.keyCode === 44 || e.code === "PrintScreen") {
         e.preventDefault();
         e.stopPropagation();
@@ -251,21 +385,21 @@ export function useFullscreenGate({
       }
     };
 
-    // 5. Prevent Context Menu (Right Click Inspection) - ONLY block
+    // 7. Prevent Context Menu (Right Click Inspection) - ONLY block
     const handleContextMenu = (e: MouseEvent) => {
       e.preventDefault();
       e.stopPropagation();
       return false;
     };
 
-    // 6. Before Unload Warning (Blocks accidental tab/window closure)
+    // 8. Before Unload Warning (Blocks accidental tab/window closure)
     const handleBeforeUnload = (e: BeforeUnloadEvent) => {
       e.preventDefault();
       e.returnValue = "Leaving the tournament will void your active exam session.";
       return "Leaving the tournament will void your active exam session.";
     };
 
-    // 7. Block clipboard copy, cut, and paste events completely - ONLY block
+    // 9. Block clipboard copy, cut, and paste events completely - ONLY block
     const handleClipboard = (e: ClipboardEvent) => {
       e.preventDefault();
       e.stopPropagation();
@@ -278,6 +412,7 @@ export function useFullscreenGate({
     document.addEventListener("webkitfullscreenchange", handleFullscreenChange);
     document.addEventListener("visibilitychange", handleVisibilityChange);
     window.addEventListener("blur", handleBlur);
+    window.addEventListener("focus", handleFocus);
     window.addEventListener("keydown", handleKeyDown, true);
     window.addEventListener("keyup", handleKeyUp, true);
     window.addEventListener("copy", handleClipboard, true);
@@ -295,6 +430,7 @@ export function useFullscreenGate({
       document.removeEventListener("webkitfullscreenchange", handleFullscreenChange);
       document.removeEventListener("visibilitychange", handleVisibilityChange);
       window.removeEventListener("blur", handleBlur);
+      window.removeEventListener("focus", handleFocus);
       window.removeEventListener("keydown", handleKeyDown, true);
       window.removeEventListener("keyup", handleKeyUp, true);
       window.removeEventListener("copy", handleClipboard, true);
@@ -316,13 +452,14 @@ export function useFullscreenGate({
     };
   }, [enabled]);
 
-  // Overlay is active when candidate is in Stage 2 but exited fullscreen
-  const showOverlay = stage === 2 && !isFullscreen;
+  // Overlay is active when candidate is in Stage 2 and (not in fullscreen OR window lost focus/blurred)
+  const showOverlay = stage === 2 && (!isFullscreen || isBlurred);
 
   return {
     stage,
     isFullscreen,
     isSupported,
+    isBlurred,
     errorMessage,
     showOverlay,
     enterFullscreen,
