@@ -110,13 +110,13 @@ export function useFullscreenGate({
     }
   }, []);
 
-  // Main listener effect for proctoring enforcement & shortcut security traps
+  // Main listener effect: ONLY block shortcut keys; ONLY increase flag when moving to another page/tab/window
   useEffect(() => {
     if (!enabled || typeof window === "undefined" || typeof document === "undefined") {
       return;
     }
 
-    // 1. Fullscreen Change Handler
+    // 1. Fullscreen Change Handler (Exiting fullscreen = moving out of exam -> INCREASES FLAG)
     const handleFullscreenChange = () => {
       const activeEl =
         document.fullscreenElement ||
@@ -131,13 +131,14 @@ export function useFullscreenGate({
         }
       } else {
         setIsFullscreen(false);
+        // User exited fullscreen: increase flag value
         if (stageRef.current === 2) {
           onViolationRef.current?.("fullscreen_exit");
         }
       }
     };
 
-    // 2. Window Blur & Tab Visibility Change (Catches Alt+Tab, App Switching, Tab Switching)
+    // 2. Window Blur & Tab Visibility Change (User moves to another page, tab, or application -> INCREASES FLAG)
     const handleBlur = () => {
       if (stageRef.current === 2) {
         setIsFullscreen(false);
@@ -162,29 +163,48 @@ export function useFullscreenGate({
       }
     };
 
-    // 3. Block all prohibited shortcut keys (Esc, F1-F12, Alt combos, Ctrl combos, Meta, Win+Shift+S, PrtScn)
+    // 3. Block all prohibited shortcut keys (Ctrl + any key, Alt + any key, Win + Shift + S, PrtScn, Esc, F1-F12)
+    // NOTE: For shortcut keys, we ONLY block them silently without increasing the violation flag.
     const handleKeyDown = (e: KeyboardEvent) => {
       const key = e.key ? e.key.toUpperCase() : "";
-      const isCtrlOrMeta = e.ctrlKey || e.metaKey;
+      const isCtrl = e.ctrlKey;
       const isAlt = e.altKey || e.key === "Alt" || e.code === "AltLeft" || e.code === "AltRight";
+      const isMeta = e.metaKey || e.key === "Meta" || e.key === "OS" || e.key === "Command";
 
-      // --- A. Block Escape Key completely ---
-      if (e.key === "Escape" || e.keyCode === 27 || e.code === "Escape") {
+      // --- A. Block ALL Ctrl + any key combinations (Ctrl+C, Ctrl+V, Ctrl+Z, Ctrl+X, Ctrl+A, Ctrl+S, Ctrl+W, etc.) ---
+      if (isCtrl) {
         e.preventDefault();
         e.stopPropagation();
         e.stopImmediatePropagation();
-        if (stageRef.current === 2) {
-          onViolationRef.current?.("escape_key_attempt");
-        }
         return false;
       }
 
-      // --- B. Block PrintScreen & Screen Capture Shortcuts ---
+      // --- B. Block ALL Alt + any key combinations (Alt+Tab, Alt+F4, Alt+Left, Alt+Right, or single Alt) ---
+      if (isAlt) {
+        e.preventDefault();
+        e.stopPropagation();
+        e.stopImmediatePropagation();
+        return false;
+      }
+
+      // --- C. Block Win + Shift + S & ALL Meta/Windows/Command Keys ---
+      if (isMeta || (e.shiftKey && (key === "S" || key === "3" || key === "4") && (isMeta || isCtrl))) {
+        e.preventDefault();
+        e.stopPropagation();
+        e.stopImmediatePropagation();
+        try {
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText("");
+          }
+        } catch (_) {}
+        return false;
+      }
+
+      // --- D. Block PrintScreen (prtsrc) on keydown & wipe clipboard buffer ---
       if (
         e.key === "PrintScreen" ||
         e.keyCode === 44 ||
         e.code === "PrintScreen" ||
-        (isCtrlOrMeta && e.shiftKey && (key === "S" || key === "3" || key === "4")) ||
         (isAlt && (e.key === "PrintScreen" || e.keyCode === 44))
       ) {
         e.preventDefault();
@@ -195,13 +215,18 @@ export function useFullscreenGate({
             navigator.clipboard.writeText("");
           }
         } catch (_) {}
-        if (stageRef.current === 2) {
-          onViolationRef.current?.("screenshot_attempt");
-        }
         return false;
       }
 
-      // --- C. Block Function keys F1 through F12 ---
+      // --- E. Block Escape Key completely ---
+      if (e.key === "Escape" || e.keyCode === 27 || e.code === "Escape") {
+        e.preventDefault();
+        e.stopPropagation();
+        e.stopImmediatePropagation();
+        return false;
+      }
+
+      // --- F. Block Function keys F1 through F12 ---
       if (
         (e.keyCode >= 112 && e.keyCode <= 123) ||
         /^F([1-9]|1[0-2])$/i.test(e.key)
@@ -209,44 +234,6 @@ export function useFullscreenGate({
         e.preventDefault();
         e.stopPropagation();
         e.stopImmediatePropagation();
-        return false;
-      }
-
-      // --- D. Block Alt Combinations (Alt+Tab, Alt+F4, Alt+Left, Alt+Right, Alt key) ---
-      if (isAlt) {
-        e.preventDefault();
-        e.stopPropagation();
-        e.stopImmediatePropagation();
-        if (stageRef.current === 2) {
-          onViolationRef.current?.("alt_key_attempt");
-        }
-        return false;
-      }
-
-      // --- E. Block ALL Meta / Windows / Command Keys & Shortcuts (e.g. Win+Shift+S) ---
-      if (e.key === "Meta" || e.key === "OS" || e.key === "Command" || e.metaKey) {
-        e.preventDefault();
-        e.stopPropagation();
-        e.stopImmediatePropagation();
-        try {
-          if (navigator.clipboard && navigator.clipboard.writeText) {
-            navigator.clipboard.writeText("");
-          }
-        } catch (_) {}
-        if (stageRef.current === 2) {
-          onViolationRef.current?.("meta_key_attempt");
-        }
-        return false;
-      }
-
-      // --- F. BLOCK ALL CTRL SHORTCUTS (Ctrl+C, Ctrl+V, Ctrl+Z, Ctrl+X, Ctrl+A, Ctrl+Y, Ctrl+S, Ctrl+W, Ctrl+T, Ctrl+N, Ctrl+U, etc.) ---
-      if (isCtrlOrMeta) {
-        e.preventDefault();
-        e.stopPropagation();
-        e.stopImmediatePropagation();
-        if (stageRef.current === 2) {
-          onViolationRef.current?.("shortcut_blocked");
-        }
         return false;
       }
     };
@@ -261,13 +248,10 @@ export function useFullscreenGate({
             navigator.clipboard.writeText("");
           }
         } catch (_) {}
-        if (stageRef.current === 2) {
-          onViolationRef.current?.("screenshot_attempt");
-        }
       }
     };
 
-    // 5. Prevent Context Menu (Right Click Inspection)
+    // 5. Prevent Context Menu (Right Click Inspection) - ONLY block
     const handleContextMenu = (e: MouseEvent) => {
       e.preventDefault();
       e.stopPropagation();
@@ -281,14 +265,11 @@ export function useFullscreenGate({
       return "Leaving the tournament will void your active exam session.";
     };
 
-    // 7. Block clipboard copy, cut, and paste events completely
+    // 7. Block clipboard copy, cut, and paste events completely - ONLY block
     const handleClipboard = (e: ClipboardEvent) => {
       e.preventDefault();
       e.stopPropagation();
       e.stopImmediatePropagation();
-      if (stageRef.current === 2) {
-        onViolationRef.current?.("clipboard_blocked");
-      }
       return false;
     };
 
