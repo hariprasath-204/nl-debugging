@@ -10,6 +10,7 @@ import {
   CheckCircle2,
   AlertCircle,
   Award,
+  ShieldCheck,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
@@ -17,6 +18,19 @@ export default function ExamEndedPage() {
   const [teamId, setTeamId] = useState<string>("");
 
   useEffect(() => {
+    // Release all proctoring locks, keys, and fullscreen upon reaching ended page
+    if (typeof document !== "undefined" && document.fullscreenElement) {
+      try {
+        document.exitFullscreen().catch(() => {});
+      } catch (_) {}
+    }
+    const nav = typeof navigator !== "undefined" ? (navigator as any) : null;
+    if (nav?.keyboard && typeof nav.keyboard.unlock === "function") {
+      try {
+        nav.keyboard.unlock();
+      } catch (_) {}
+    }
+
     const tId = sessionStorage.getItem("codathan_team_id") || localStorage.getItem("codathan_team_id");
     if (tId) setTeamId(tId);
   }, []);
@@ -49,6 +63,12 @@ export default function ExamEndedPage() {
           <p className="text-slate-300">
             The coding arena has been closed. All candidate progress and submissions have been safely stored for official judging and leaderboard compilation.
           </p>
+        </div>
+
+        {/* Security & Keys Released Badge */}
+        <div className="p-4 rounded-xl bg-emerald-950/70 border border-emerald-500/50 text-emerald-200 text-xs sm:text-sm flex items-center justify-center gap-3 shadow-[0_0_20px_rgba(16,185,129,0.15)] text-center font-cinzel font-bold">
+          <ShieldCheck className="w-5 h-5 text-emerald-400 shrink-0" />
+          <span>TOURNAMENT CONCLUDED • ALL SECURITY RESTRICTIONS &amp; KEYBOARD SHORTCUTS ARE RELEASED</span>
         </div>
 
         {/* Squad info */}

@@ -812,16 +812,16 @@ public class Main {
     }
   };
 
-  // 6. Handle timer expiry / timeout auto-flush
+  // 6. Handle timer expiry / timeout auto-flush (NO ALERT BOX - shows saving loading screen then navigates to ended)
   const isExpiringRef = useRef<boolean>(false);
   const handleExpireTimeout = useCallback(async () => {
     if (isExpiringRef.current) return;
     isExpiringRef.current = true;
 
-    // Show Auto-submission Loading Modal
+    // Show Auto-submission Loading Modal (NO ALERT BOX)
     setAutoSubmitLoading({
       title: "Championship Duration Expired",
-      message: "Total event time has reached zero. Sealing and auto-submitting your mission code to the server... Please wait.",
+      message: "Total event time has reached zero. Saving and sealing your final mission code to the server archives... Please wait.",
     });
 
     try {
@@ -845,19 +845,58 @@ public class Main {
       console.warn("Auto-submit on timeout warning:", e);
     }
 
-    // Dismiss Auto-submission Loading Modal
-    setAutoSubmitLoading(null);
+    // Brief delay so saving progress is visible to the candidate
+    await new Promise((r) => setTimeout(r, 1500));
 
-    // Display Timeout popup message to user
-    await modalAlert(
-      "The tournament timer has expired! Your final code solution has been auto-submitted and sealed. Proceeding to tournament conclusion.",
-      "Championship Time Expired",
-      "warning"
-    );
-
+    // Release all keys, unlock keyboard, and exit fullscreen
     releaseAll();
-    router.push("/exam/timeout");
-  }, [teamId, sessionToken, teamData, language, sourceCode, copyPasteCount, tabSwitchCount, router, activeQuestionId]);
+
+    // Automatically navigate to ended page (NO ALERT POPUP)
+    router.push("/exam/ended");
+  }, [teamId, sessionToken, teamData, language, sourceCode, copyPasteCount, tabSwitchCount, router, activeQuestionId, releaseAll]);
+
+  // Handle Event Ended by Admin (NO ALERT BOX - shows saving loading screen then navigates to ended)
+  const isEndingRef = useRef<boolean>(false);
+  const handleEventEnded = useCallback(async () => {
+    if (isEndingRef.current) return;
+    isEndingRef.current = true;
+
+    // Show Auto-submission Loading Modal (NO ALERT BOX)
+    setAutoSubmitLoading({
+      title: "Event Concluded by Administrator",
+      message: "The tournament has been concluded by the event administration. Saving and sealing your final code to the server archives... Please wait.",
+    });
+
+    try {
+      const leader = teamData?.members?.find((m: any) => m.isLeader) || teamData?.members?.[0];
+      await fetch("/api/exam/submit", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          teamId,
+          token: sessionToken,
+          questionId: activeQuestionId,
+          memberId: leader?.id,
+          language,
+          sourceCode,
+          copyPasteCount,
+          tabSwitchCount,
+          isTimeout: true,
+        }),
+      });
+    } catch (e) {
+      console.warn("Auto-submit on event end warning:", e);
+    }
+
+    // Brief delay so saving progress is visible to the candidate
+    await new Promise((r) => setTimeout(r, 1500));
+
+    // Release all keys, unlock keyboard, and exit fullscreen
+    releaseAll();
+
+    // Automatically navigate to ended page (NO ALERT POPUP)
+    router.push("/exam/ended");
+  }, [teamId, sessionToken, teamData, language, sourceCode, copyPasteCount, tabSwitchCount, router, activeQuestionId, releaseAll]);
 
   // 7. Background Event State Polling (checks for admin END EVENT, TIMEOUT, or PAUSE)
   useEffect(() => {
@@ -876,7 +915,7 @@ public class Main {
             return;
           }
           if (data.isEnded) {
-            router.push("/exam/ended");
+            handleEventEnded();
             return;
           }
           if (data.isExpired || data.remainingMs <= 0) {
