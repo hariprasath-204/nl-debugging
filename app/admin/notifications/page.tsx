@@ -411,9 +411,9 @@ export default function NotificationManagementPage() {
             type="button"
             onClick={() =>
               applyPreset({
-                title: "⌨️ Guide: How to Place User Input in STDIN Box",
+                title: "⌨️ Guide: How Standard Input (STDIN) Works",
                 message:
-                  "To test with custom inputs: 1) Click the 'CUSTOM STDIN' tab directly beneath the Monaco code editor. 2) Type or paste your input values matching the problem format (e.g., test cases count, followed by space or newline-separated values). 3) Click 'RUN CODE' to execute. Your program reads standard input via cin / Scanner(System.in).",
+                  "When you click 'RUN CODE', the question's sample input is automatically supplied to your program. Do not print interactive prompts like 'Enter number : '. Read directly using cin >> or Scanner(System.in) according to the problem input specification.",
                 target: "active",
                 priority: "high",
               })

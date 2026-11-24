@@ -205,6 +205,7 @@ export interface Submission {
   status: "queued" | "evaluating" | "completed" | "manual_review";
   passedCount?: number;
   totalHiddenTests?: number;
+  totalTests?: number;
   score?: number;
   allPassed?: boolean;
   linesOfCode?: number;

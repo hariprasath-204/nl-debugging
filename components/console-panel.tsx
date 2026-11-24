@@ -223,13 +223,13 @@ export function ConsolePanel({
                             Input Error (java.util.NoSuchElementException)
                           </p>
                           <p className="text-slate-300 leading-relaxed text-[11px]">
-                            Your code called <code className="bg-black/50 text-amber-300 px-1 py-0.5 rounded font-mono">Scanner.nextInt()</code> or <code className="bg-black/50 text-amber-300 px-1 py-0.5 rounded font-mono">sc.next()</code>, but no input was provided in standard input (STDIN).
+                            Your code called <code className="bg-black/50 text-amber-300 px-1 py-0.5 rounded font-mono">Scanner.nextInt()</code> or <code className="bg-black/50 text-amber-300 px-1 py-0.5 rounded font-mono">sc.next()</code>, but reached the end of input (no more tokens available in STDIN).
                           </p>
                           <p className="text-slate-300 leading-relaxed text-[11px]">
-                            1. Click the <strong className="text-[#ffd700]">Custom Stdin</strong> tab above and supply your test input numbers.
+                            1. Ensure your program only reads the exact number of inputs specified in the problem statement, or check <code className="bg-black/50 text-emerald-300 px-1 py-0.5 rounded font-mono">sc.hasNextInt()</code> before reading.
                           </p>
                           <p className="text-slate-300 leading-relaxed text-[11px]">
-                            2. Do <strong className="text-rose-400">NOT</strong> use prompts like <code className="bg-black/50 text-rose-300 px-1 py-0.5 rounded font-mono">System.out.print(&quot;Enter the number : &quot;)</code> in competitive programming — read directly from <code className="bg-black/50 text-emerald-300 px-1 py-0.5 rounded font-mono">sc.nextInt()</code>.
+                            2. Do <strong className="text-rose-400">NOT</strong> use prompts like <code className="bg-black/50 text-rose-300 px-1 py-0.5 rounded font-mono">System.out.print(&quot;Enter the number : &quot;)</code> in competitive programming — test inputs are automatically piped into <code className="bg-black/50 text-emerald-300 px-1 py-0.5 rounded font-mono">sc.nextInt()</code> when you click &quot;Run Code&quot;.
                           </p>
                         </div>
                       </div>

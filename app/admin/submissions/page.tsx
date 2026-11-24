@@ -191,7 +191,7 @@ export default function SubmissionsEvaluationPage() {
                   </td>
                   <td className="p-3.5">
                     <span className="font-mono font-bold text-emerald-400">
-                      {sub.passedCount || 0} / {sub.totalHiddenTests || 3}
+                      {sub.passedCount ?? 0} / {sub.totalHiddenTests ?? sub.totalTests ?? 0}
                     </span>
                   </td>
                   <td className="p-3.5">

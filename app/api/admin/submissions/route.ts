@@ -6,6 +6,7 @@ import {
   getTeamCopyPasteCount,
   getTeamTabSwitchCount,
   getTeamAsync,
+  getAllQuestionsAsync,
 } from "@/lib/db-store";
 import { Submission, LeaderboardEntry, QuestionTiming } from "@/types";
 
@@ -15,26 +16,69 @@ export async function GET(req: Request) {
     const teamId = searchParams.get("teamId");
     const type = searchParams.get("type"); // "testcases" or undefined
 
+    // Dynamically retrieve all questions from Firebase Firestore
+    const allQuestions = await getAllQuestionsAsync();
+    const publishedQuestions = allQuestions.filter((q) => q.published !== false);
+    const activeQuestions = publishedQuestions.length > 0 ? publishedQuestions : allQuestions;
+
+    // Build question map and calculate total test cases dynamically across active event questions in Firebase
+    const questionTestsMap = new Map<string, { title: string; hiddenCount: number }>();
+    let totalEventTestCases = 0;
+
+    for (const q of activeQuestions) {
+      const hiddenCount = Array.isArray(q.hiddenTestCases) ? q.hiddenTestCases.length : 0;
+      questionTestsMap.set(q.id, {
+        title: q.title,
+        hiddenCount,
+      });
+      totalEventTestCases += hiddenCount;
+    }
+
+    // Dynamic total test cases across questions (fallback to questions count * 3 only if zero test cases defined)
+    if (totalEventTestCases === 0) {
+      totalEventTestCases = Math.max(1, activeQuestions.length * 3);
+    }
+
     // 1. If fetching for Test Case & Code Results menu (Menu 15), return all testcase runs
     if (type === "testcases") {
       const allRuns = await getAllTestCaseRunsAsync();
+      for (const run of allRuns) {
+        if (!run.totalHiddenTests || run.totalHiddenTests === 0) {
+          const qInfo = questionTestsMap.get(run.questionId || "");
+          if (qInfo && qInfo.hiddenCount > 0) {
+            run.totalHiddenTests = qInfo.hiddenCount;
+          }
+        }
+      }
       if (teamId) {
         const teamRuns = allRuns.filter((s) => s.teamId === teamId);
         return NextResponse.json({
           success: true,
           submission: teamRuns[0] || null,
           submissions: teamRuns,
+          totalEventTestCases,
         });
       }
       return NextResponse.json({
         success: true,
         submission: allRuns[0] || null,
         submissions: allRuns,
+        totalEventTestCases,
       });
     }
 
     // 2. Default: ONLY return official submissions where all test cases passed (Menu 12 & Menu 13)
     const submissions = await getAllSubmissionsAsync(false);
+
+    // Populate totalHiddenTests dynamically from Firebase for any submissions
+    for (const sub of submissions) {
+      if (!sub.totalHiddenTests || sub.totalHiddenTests === 0) {
+        const qInfo = questionTestsMap.get(sub.questionId || "");
+        if (qInfo && qInfo.hiddenCount > 0) {
+          sub.totalHiddenTests = qInfo.hiddenCount;
+        }
+      }
+    }
 
     if (teamId) {
       const teamSubmissions = submissions.filter((s) => s.teamId === teamId);
@@ -42,6 +86,7 @@ export async function GET(req: Request) {
         success: true,
         submission: teamSubmissions[0] || null,
         submissions: teamSubmissions,
+        totalEventTestCases,
       });
     }
 
@@ -77,61 +122,61 @@ export async function GET(req: Request) {
       // Group passed submissions by unique questionId so each question is only counted ONCE!
       const uniqueSolvedQuestions = new Map<string, Submission>();
       for (const s of subs) {
-        if (!s.allPassed) continue;
+        if (!s.allPassed && (s.passedCount || 0) === 0) continue;
         const qKey = s.questionId || s.id;
         const existing = uniqueSolvedQuestions.get(qKey);
-        if (!existing || s.submittedAt > existing.submittedAt) {
+        if (!existing || (s.passedCount || 0) > (existing.passedCount || 0) || s.submittedAt > existing.submittedAt) {
           uniqueSolvedQuestions.set(qKey, s);
         }
       }
 
       const solvedList = Array.from(uniqueSolvedQuestions.values());
-      const totalQuestionsCount = 5; // Tournament consists of 5 questions
-      const tournamentTotalTests = totalQuestionsCount * 3; // Exactly 15 tests total (3 tests per question)
+      const totalQuestionsCount = activeQuestions.length;
 
       let totalPassed = 0;
-      let totalTests = tournamentTotalTests;
       let totalLOC = 0;
 
-      for (const sq of solvedList) {
-        totalPassed += sq.passedCount || 3;
-        totalLOC += sq.linesOfCode || (sq.sourceCode ? sq.sourceCode.split("\n").length : 0);
-      }
-
-      // If team solved all 5 questions, cap passed at exactly 15 and tests at 15
-      if (solvedList.length >= totalQuestionsCount) {
-        totalPassed = tournamentTotalTests;
-        totalTests = tournamentTotalTests;
-      } else if (solvedList.length > 0) {
-        totalPassed = solvedList.length * 3;
-        totalTests = tournamentTotalTests;
-      }
-
-      const isAllSolved = solvedList.length >= totalQuestionsCount && totalPassed === tournamentTotalTests;
-      const avgScore = isAllSolved ? 100 : Math.round((totalPassed / (totalTests || 1)) * 100);
-
-      // Extract individual question solve times (only for completed questions)
+      // Extract individual question solve times (from team record or unique submissions)
       const questionTimings: QuestionTiming[] = [];
       if (team?.questionSolveTimes && Object.keys(team.questionSolveTimes).length > 0) {
         Object.values(team.questionSolveTimes).forEach((qt) => {
           questionTimings.push(qt);
+          totalPassed += typeof qt.passedCount === "number" ? qt.passedCount : (qt.totalTests || 3);
         });
       } else {
         // Fallback from unique solved questions
         solvedList.forEach((s) => {
+          const qInfo = questionTestsMap.get(s.questionId || s.id);
+          const qTotal = qInfo?.hiddenCount || s.totalHiddenTests || 3;
+          const pCount = typeof s.passedCount === "number" ? s.passedCount : qTotal;
+          totalPassed += pCount;
           questionTimings.push({
             questionId: s.questionId || s.id,
-            questionTitle: s.questionTitle || "Mission Challenge",
+            questionTitle: s.questionTitle || qInfo?.title || "Mission Challenge",
             startedAt: s.startTime || s.submittedAt - 60000,
             submittedAt: s.submittedAt,
             timeTakenSeconds: s.questionSolveTimeSeconds || (s.timeTakenMinutes || 1) * 60,
             timeTakenFormatted: s.questionSolveTimeFormatted || s.timeTakenFormatted || "1m",
-            passedCount: s.passedCount || 3,
-            totalTests: s.totalHiddenTests || 3,
+            passedCount: pCount,
+            totalTests: s.totalHiddenTests || qTotal,
             score: s.score || 100,
           });
         });
       }
+
+      // Compute total lines of code from submissions
+      for (const sq of solvedList) {
+        totalLOC += sq.linesOfCode || (sq.sourceCode ? sq.sourceCode.split("\n").length : 0);
+      }
+
+      // Cap totalPassed at dynamic total test cases across all active event questions
+      if (totalPassed > totalEventTestCases) {
+        totalPassed = totalEventTestCases;
+      }
+
+      const totalTests = totalEventTestCases;
+      const isAllSolved = solvedList.length >= totalQuestionsCount && totalPassed >= totalEventTestCases;
+      const avgScore = isAllSolved ? 100 : Math.round((totalPassed / (totalTests || 1)) * 100);
 
       // Timing calculations
       const firstSubTime = subs.length > 0 ? Math.min(...subs.map((s) => s.submittedAt)) : Date.now();
@@ -243,6 +288,7 @@ export async function GET(req: Request) {
       success: true,
       submissions,
       leaderboard,
+      totalEventTestCases,
     });
   } catch (err: any) {
     return NextResponse.json(

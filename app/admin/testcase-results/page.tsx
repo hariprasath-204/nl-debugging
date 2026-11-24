@@ -129,7 +129,7 @@ function TestCaseResultsContent() {
           >
             {submissions.map((sub) => (
               <option key={sub.id} value={sub.id}>
-                {sub.teamId} — {sub.teamName} [{sub.questionTitle || sub.questionId || "Mission"}] ({sub.passedCount || 0}/{sub.totalHiddenTests || 3} Passed) - {new Date(sub.submittedAt).toLocaleTimeString()}
+                {sub.teamId} — {sub.teamName} [{sub.questionTitle || sub.questionId || "Mission"}] ({sub.passedCount ?? 0}/{sub.totalHiddenTests ?? sub.totalTests ?? 0} Passed) - {new Date(sub.submittedAt).toLocaleTimeString()}
               </option>
             ))}
           </select>
@@ -198,7 +198,7 @@ function TestCaseResultsContent() {
                   </span>
                 ) : (
                   <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-500/10 border border-amber-500/40 text-amber-400 font-cinzel text-xs font-bold">
-                    <AlertCircle className="w-4 h-4" /> PARTIAL PASS ({selectedSubmission.passedCount || 0}/{selectedSubmission.totalHiddenTests || 3})
+                    <AlertCircle className="w-4 h-4" /> PARTIAL PASS ({selectedSubmission.passedCount ?? 0}/{selectedSubmission.totalHiddenTests ?? selectedSubmission.totalTests ?? 0})
                   </span>
                 )}
               </div>
@@ -209,7 +209,7 @@ function TestCaseResultsContent() {
               <div className="bg-[#06070a] p-3 rounded-lg border border-[#c5a059]/20">
                 <span className="text-[10px] font-cinzel text-[#c5a059] block uppercase">Test Cases Passed</span>
                 <span className="text-lg font-cinzel font-bold text-[#ffd700]">
-                  {selectedSubmission.passedCount || 0} / {selectedSubmission.totalHiddenTests || 4}
+                  {selectedSubmission.passedCount ?? 0} / {selectedSubmission.totalHiddenTests ?? selectedSubmission.totalTests ?? 0}
                 </span>
               </div>
 
