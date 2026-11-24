@@ -18,7 +18,7 @@ export async function GET(req: Request) {
       config.timerSettings?.totalEventMinutes ||
       config.event?.durationMinutes ||
       config.examination?.durationMinutes ||
-      120
+      0
     );
 
     let examEndTimestamp = 0;
@@ -75,6 +75,8 @@ export async function GET(req: Request) {
       isExamGateOpen: config.features?.examination !== false,
       features: config.features,
       durationMinutes,
+      timerSettings: config.timerSettings || null,
+      perQuestionMinutes: Number(config.timerSettings?.perQuestionMinutes || 0),
       examStartAt: config.event.examStartAt,
       examEndAt: config.event.examEndAt,
       deadlineAt: examEndTimestamp,

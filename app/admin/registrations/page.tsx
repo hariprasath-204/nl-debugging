@@ -546,7 +546,7 @@ export default function RegistrationsManagementPage() {
         <div className="p-4 rounded-xl bg-[#0c0e15] border border-[#c5a059]/30 space-y-1">
           <span className="font-cinzel text-xs text-[#e7ca7a] font-bold">Login Password Rule</span>
           <div className="text-sm font-extrabold text-amber-300 font-mono pt-1">
-            LEADER ROLL NO
+            LEADER REGISTRATION NO
           </div>
           <span className="text-[11px] text-slate-400">Candidate Auth Token</span>
         </div>
@@ -678,7 +678,7 @@ export default function RegistrationsManagementPage() {
                 Participant Credentials &amp; Member Roster ({selectedTeam.members?.length || 0} Members)
               </h3>
               <span className="text-[11px] text-amber-300 font-sans">
-                ⭐ Team Leader Roll Number is the candidate login password.
+                ⭐ Team Leader Registration Number is the candidate login password.
               </span>
             </div>
 
@@ -873,7 +873,7 @@ export default function RegistrationsManagementPage() {
                     2. Member Roster ({membersForm.length} Members Required by Config)
                   </h4>
                   <span className="text-[11px] font-sans text-amber-300">
-                    Leader Roll No will be the team password.
+                    Leader Registration No will be the team password.
                   </span>
                 </div>
 

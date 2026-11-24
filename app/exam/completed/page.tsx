@@ -67,7 +67,7 @@ export default function ExamCompletedPage() {
         <div className="relative w-32 h-40 mx-auto [animation:candleFloat_5s_ease-in-out_infinite]">
           <Image
             src="/hp-assets/harry-chibi.png"
-            alt="Harry Potter Victory"
+            alt="Victory Avatar"
             fill
             sizes="128px"
             className="object-contain drop-shadow-[0_0_25px_rgba(255,215,0,0.5)]"

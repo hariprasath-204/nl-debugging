@@ -25,7 +25,7 @@ export default function TeamDashboard() {
   const router = useRouter();
   const [team, setTeam] = useState<any>(null);
   const [isLoading, setIsLoading] = useState<boolean>(true);
-  const [durationMinutes, setDurationMinutes] = useState<number>(120);
+  const [durationMinutes, setDurationMinutes] = useState<number>(0);
   const [eventStatus, setEventStatus] = useState<string>("ready_to_start");
 
   useEffect(() => {
@@ -183,40 +183,19 @@ export default function TeamDashboard() {
           {team.members.map((m: any, idx: number) => (
             <div
               key={idx}
-              className="ww-card p-4 flex items-center gap-4"
+              className="ww-card p-4 flex flex-col justify-center space-y-1"
             >
-              <div className="w-14 h-16 rounded-lg bg-[#0c0e15] border border-[#c5a059]/40 overflow-hidden shrink-0 relative">
-                {m.photoUrl ? (
-                  <img src={m.photoUrl} alt={m.name} className="w-full h-full object-cover" />
-                ) : (
-                  <div className="w-full h-full flex items-center justify-center text-xs text-slate-500 font-sans">
-                    No Pic
-                  </div>
+              <div className="flex items-center gap-1.5">
+                <span className="font-cinzel text-sm font-bold text-slate-100 truncate block">
+                  {m.name}
+                </span>
+                {m.isLeader && (
+                  <span title="Team Leader">
+                    <Crown className="w-3.5 h-3.5 text-[#ffd700] shrink-0" />
+                  </span>
                 )}
               </div>
-
-              <div className="truncate space-y-1">
-                <div className="flex items-center gap-1.5">
-                  <span className="font-cinzel text-sm font-bold text-slate-100 truncate block">
-                    {m.name}
-                  </span>
-                  {m.isLeader && (
-                    <span title="Team Leader">
-                      <Crown className="w-3.5 h-3.5 text-[#ffd700] shrink-0" />
-                    </span>
-                  )}
-                </div>
-                <span className="text-xs text-slate-400 block font-mono">{m.registerNumber}</span>
-                <div className="flex items-center gap-1 text-[11px] font-sans">
-                  {m.verified ? (
-                    <span className="text-emerald-400 flex items-center gap-1 font-semibold">
-                      <CheckCircle2 className="w-3 h-3" /> Enrolment Verified
-                    </span>
-                  ) : (
-                    <span className="text-amber-400 font-medium">Pending Verification</span>
-                  )}
-                </div>
-              </div>
+              <span className="text-xs text-slate-400 block font-mono">{m.registerNumber}</span>
             </div>
           ))}
         </div>

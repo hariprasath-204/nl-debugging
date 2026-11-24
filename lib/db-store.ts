@@ -16,7 +16,7 @@ import {
   RuleSectionItem,
 } from "@/types";
 import { siteConfig } from "@/config/site";
-import { executeCodeOnProvider } from "./onlinecompiler";
+import { executeCodeOnProvider, setOnlineCompilerKeys } from "./onlinecompiler";
 import { executionQueue } from "./execution-queue";
 import { db } from "./firebase";
 import {
@@ -166,11 +166,15 @@ const defaultMasterConfig: MasterEventConfig = {
     customInputSizeLimitKb: 16,
   },
   apiKeys: {
+    onlineCompilerKeys: [
+      process.env.ONLINECOMPILER_API_KEY || "a6ed2c1539a350079a242c2c2deecc36",
+    ],
+    onlineCompilerKeysMasked: [
+      "a6ed2c15••••••••••••••••••••••••deecc36",
+    ],
     onlineCompilerKeyMasked: "a6ed2c15••••••••••••••••••••••••deecc36",
     onlineCompilerUrl: "https://api.onlinecompiler.io/api/v2/piston/execute",
-    cloudinaryCloudName: "onjsvmxe",
-    cloudinaryApiKeyMasked: "16321••••••••••85",
-    cloudinaryUploadPreset: "codathan_uploads",
+    activeKeyIndex: 0,
     adminSecretKeyMasked: "admin••••",
     lastTested: Date.now(),
     lastTestStatus: "success",
@@ -329,11 +333,11 @@ const defaultMasterConfig: MasterEventConfig = {
     rulesSections: DEFAULT_RULE_SECTIONS,
     decreeSealText: "SEALED BY ORDER OF THE COMPETITION JURY",
     mascotLeft: {
-      name: "Harry Potter",
+      name: "Tournament Guide",
       quote: "Courage, logic, and clean syntax conquer all.",
     },
     mascotRight: {
-      name: "Hermione Granger",
+      name: "Arena Guide",
       quote: "Study the test constraints; optimize every loop!",
     },
 
@@ -396,8 +400,8 @@ const defaultMasterConfig: MasterEventConfig = {
     },
   ],
   timerSettings: {
-    totalEventMinutes: 120,
-    perQuestionMinutes: 30,
+    totalEventMinutes: 0,
+    perQuestionMinutes: 0,
     enablePerQuestionTimer: true,
     strictRoundLocking: true,
     strictQuestionLocking: true,
@@ -519,14 +523,14 @@ function mergeMasterConfig(base: MasterEventConfig, remote: Partial<MasterEventC
       ),
     },
     timerSettings: {
-      totalEventMinutes: 120,
-      perQuestionMinutes: 30,
       enablePerQuestionTimer: true,
       strictRoundLocking: true,
       strictQuestionLocking: true,
       autoSubmitOnQuestionExpiry: true,
       ...(base.timerSettings || {}),
       ...(remote.timerSettings || {}),
+      totalEventMinutes: Number(remote.timerSettings?.totalEventMinutes || remote.event?.durationMinutes || base.timerSettings?.totalEventMinutes || 0),
+      perQuestionMinutes: Number(remote.timerSettings?.perQuestionMinutes || base.timerSettings?.perQuestionMinutes || 0),
     },
     menus: Array.isArray(remote.menus)
       ? remote.menus
@@ -582,6 +586,11 @@ export function getMasterConfig(): MasterEventConfig {
       appStore.config.announcements = [];
     }
   }
+
+  // Synchronize in-memory compiler API keys with the failover array
+  if (appStore.config.apiKeys?.onlineCompilerKeys) {
+    setOnlineCompilerKeys(appStore.config.apiKeys.onlineCompilerKeys);
+  }
   return appStore.config;
 }
 
@@ -635,6 +644,11 @@ export async function getMasterConfigAsync(): Promise<MasterEventConfig> {
       appStore.config.announcements = [];
     }
   }
+
+  // Synchronize in-memory compiler API keys with the failover array
+  if (appStore.config.apiKeys?.onlineCompilerKeys) {
+    setOnlineCompilerKeys(appStore.config.apiKeys.onlineCompilerKeys);
+  }
   return appStore.config;
 }
 
@@ -677,6 +691,11 @@ export function updateMasterConfig(
     } else {
       appStore.config.announcements = [];
     }
+  }
+
+  // Synchronize in-memory compiler API keys with the failover array
+  if (appStore.config.apiKeys?.onlineCompilerKeys) {
+    setOnlineCompilerKeys(appStore.config.apiKeys.onlineCompilerKeys);
   }
 
   // Persist directly to Firebase Firestore
@@ -1249,9 +1268,9 @@ export async function getAllSubmissionsAsync(includeAll: boolean = false): Promi
     } catch (e) {}
   }
   const all = Array.from(appStore.submissions.values()).sort((a, b) => b.submittedAt - a.submittedAt);
-  // Default: Return ONLY 100% passed submissions for Submissions Management and Leaderboard
+  // Return 100% passed submissions, or auto-submitted submissions where at least one testcase passed
   if (includeAll) return all;
-  return all.filter((s) => s.allPassed === true);
+  return all.filter((s) => s.allPassed === true || (s.passedCount !== undefined && s.passedCount > 0));
 }
 
 export async function saveTestCaseRunAsync(run: Submission): Promise<void> {

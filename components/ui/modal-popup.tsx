@@ -183,8 +183,6 @@ export function PopupProvider({ children }: { children: React.ReactNode }) {
           borderColor: "border-rose-500",
           glowColor: "shadow-[0_0_35px_rgba(244,63,94,0.35)]",
           defaultTitle: "Incident Notice",
-          characterName: "Harry Potter",
-          characterRole: "Gryffindor Seeker",
           characterImg: "/hp-assets/harry-chibi.png",
         };
       case "warning":
@@ -193,8 +191,6 @@ export function PopupProvider({ children }: { children: React.ReactNode }) {
           borderColor: "border-amber-400",
           glowColor: "shadow-[0_0_35px_rgba(245,158,11,0.35)]",
           defaultTitle: "Cautionary Decree",
-          characterName: "Harry Potter",
-          characterRole: "Gryffindor Seeker",
           characterImg: "/hp-assets/harry-chibi.png",
         };
       case "success":
@@ -203,8 +199,6 @@ export function PopupProvider({ children }: { children: React.ReactNode }) {
           borderColor: "border-emerald-400",
           glowColor: "shadow-[0_0_35px_rgba(16,185,129,0.35)]",
           defaultTitle: "Protocol Sanctioned",
-          characterName: "Hermione Granger",
-          characterRole: "Gryffindor Prefect",
           characterImg: "/hp-assets/hermione-chibi.png",
         };
       case "confirm":
@@ -213,8 +207,6 @@ export function PopupProvider({ children }: { children: React.ReactNode }) {
           borderColor: "border-[#ffd700]",
           glowColor: "shadow-[0_0_40px_rgba(255,215,0,0.35)]",
           defaultTitle: "Confirmation Decree",
-          characterName: "Harry Potter",
-          characterRole: "Gryffindor Seeker",
           characterImg: "/hp-assets/harry-chibi.png",
         };
       case "info":
@@ -224,8 +216,6 @@ export function PopupProvider({ children }: { children: React.ReactNode }) {
           borderColor: "border-[#ffd700]",
           glowColor: "shadow-[0_0_40px_rgba(255,215,0,0.35)]",
           defaultTitle: "Competition Notice",
-          characterName: "Harry Potter",
-          characterRole: "Gryffindor Seeker",
           characterImg: "/hp-assets/harry-chibi.png",
         };
     }
@@ -233,8 +223,6 @@ export function PopupProvider({ children }: { children: React.ReactNode }) {
 
   const style = getVariantStyles();
   const isConfirm = popup.variant === "confirm" || Boolean(popup.cancelText);
-  const characterName = popup.character === "hermione" ? "Hermione Granger" : style.characterName;
-  const characterRole = popup.character === "hermione" ? "Gryffindor Prefect" : style.characterRole;
   const characterImg = popup.character === "hermione" ? "/hp-assets/hermione-chibi.png" : style.characterImg;
 
   return (
@@ -270,7 +258,7 @@ export function PopupProvider({ children }: { children: React.ReactNode }) {
               <div className="flex items-center gap-2 border-b border-[#ffd700]/25 pb-2.5">
                 {style.icon}
                 <span className="font-cinzel font-bold text-xs sm:text-sm tracking-widest text-[#ffd700] uppercase">
-                  {characterName}
+                  {style.defaultTitle}
                 </span>
               </div>
 
@@ -333,19 +321,12 @@ export function PopupProvider({ children }: { children: React.ReactNode }) {
               <div className="absolute inset-0 rounded-full bg-[#ffd700]/25 blur-2xl animate-pulse" />
               <Image
                 src={characterImg}
-                alt={characterName}
+                alt="Guide Avatar"
                 fill
                 sizes="128px"
                 className="object-contain drop-shadow-[0_10px_25px_rgba(0,0,0,0.95)]"
                 priority
               />
-            </div>
-
-            {/* 4. Bottom Character Role Label */}
-            <div className="text-center pointer-events-none">
-              <span className="font-cinzel text-xs font-extrabold tracking-widest text-[#ffd700] uppercase drop-shadow-[0_2px_10px_rgba(255,215,0,0.6)]">
-                {characterRole}
-              </span>
             </div>
           </div>
         </div>

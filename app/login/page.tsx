@@ -2,7 +2,6 @@
 
 import React, { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
-import Link from "next/link";
 import Image from "next/image";
 import { siteConfig } from "@/config/site";
 import {
@@ -25,7 +24,6 @@ export default function LoginPage() {
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [isAlreadyLoggedInError, setIsAlreadyLoggedInError] = useState(false);
   const [isTeamLoginDisabled, setIsTeamLoginDisabled] = useState(false);
-  const [durationMinutes, setDurationMinutes] = useState<number>(120);
 
   // Generate or read stable browser device fingerprint
   const [deviceId, setDeviceId] = useState<string>("");
@@ -50,13 +48,6 @@ export default function LoginPage() {
         if (data.success && data.config) {
           if (data.config.features?.teamLogin === false) {
             setIsTeamLoginDisabled(true);
-          }
-          const dur =
-            data.config.timerSettings?.totalEventMinutes ||
-            data.config.event?.durationMinutes ||
-            data.config.examination?.durationMinutes;
-          if (dur) {
-            setDurationMinutes(Number(dur));
           }
         }
       })
@@ -129,38 +120,19 @@ export default function LoginPage() {
       <div className="max-w-5xl xl:max-w-6xl w-full space-y-6 relative z-10 my-auto">
         {/* Prestige Header & Branding */}
         <div className="text-center space-y-3">
-          <div className="inline-flex flex-col items-center justify-center px-6 sm:px-8 py-2.5 sm:py-3 rounded-2xl border-2 border-[#ffd700]/50 bg-gradient-to-b from-[#161c2e]/98 via-[#0e1220]/98 to-[#080a14]/98 backdrop-blur-xl shadow-[0_0_25px_rgba(255,215,0,0.2)] text-center space-y-1">
-            <span className="font-cinzel text-xs sm:text-sm md:text-base font-extrabold uppercase tracking-widest text-[#ffd700] drop-shadow-[0_2px_8px_rgba(0,0,0,0.9)]">
+          <div className="inline-flex flex-col items-center justify-center px-8 sm:px-12 py-3.5 sm:py-4 rounded-2xl border-2 border-[#ffd700]/60 bg-gradient-to-b from-[#161c2e]/98 via-[#0e1220]/98 to-[#080a14]/98 backdrop-blur-xl shadow-[0_0_30px_rgba(255,215,0,0.25)] text-center space-y-1.5">
+            <span className="font-cinzel text-base sm:text-lg md:text-xl font-black uppercase tracking-wider text-[#ffd700] drop-shadow-[0_2px_10px_rgba(0,0,0,0.95)]">
               AYYA NADAR JANAKI AMMAL COLLEGE (AUTONOMOUS)
             </span>
-            <span className="font-cinzel text-[11px] sm:text-xs md:text-sm text-amber-200/95 font-bold tracking-wider">
-              Department of Computer Applications (UG and PG)
+            <span className="font-cinzel text-xs sm:text-sm md:text-base text-amber-200/95 font-bold tracking-wide">
+              DEPARTMENT OF COMPUTER APPLICATIONS (UG AND PG)
             </span>
           </div>
 
           <div>
             <h1 className="text-2xl sm:text-3xl font-cinzel font-extrabold text-[#ffd700] tracking-wider drop-shadow-[0_2px_12px_rgba(0,0,0,0.9)]">
-              Candidate Authentication
+              Codathon Authentication
             </h1>
-            <p className="text-xs text-slate-300 font-sans mt-1">
-              Battle of Hogwarts Coding Arena • Inter-Collegiate Programming League
-            </p>
-          </div>
-
-          {/* Quick Arena Decree Pills */}
-          <div className="flex flex-wrap items-center justify-center gap-2 pt-1 text-[10px] font-cinzel text-slate-400">
-            <span className="px-2 py-0.5 rounded bg-[#10131e] border border-[#c5a059]/25 text-[#ffd700]">
-              ⚔️ 2-Member Squad
-            </span>
-            <span className="px-2 py-0.5 rounded bg-[#10131e] border border-[#c5a059]/25 text-[#ffd700]">
-              💻 1 PC Enforced
-            </span>
-            <span className="px-2 py-0.5 rounded bg-[#10131e] border border-[#c5a059]/25 text-[#ffd700]">
-              ⏱️ {durationMinutes}-Min Arena
-            </span>
-            <span className="px-2 py-0.5 rounded bg-[#10131e] border border-[#c5a059]/25 text-[#ffd700]">
-              🛡️ Live Session Lock
-            </span>
           </div>
         </div>
 
@@ -206,21 +178,21 @@ export default function LoginPage() {
 
         {/* Boy Guide on Left, Centered Login Form */}
         <div className="relative w-full flex flex-col lg:block items-center justify-center">
-          {/* Left Column: Harry Potter Chibi Boy Guide */}
+          {/* Left Column: Guide Avatar */}
           <div className="lg:absolute lg:left-0 xl:left-4 lg:top-1/2 lg:-translate-y-1/2 flex flex-col items-center justify-center select-none space-y-3 py-4 mb-6 lg:mb-0 z-20">
             {/* Speech bubble */}
             <div className="relative w-full max-w-[270px] bg-gradient-to-br from-[#181d30]/95 via-[#0e111d]/98 to-[#090b14]/98 border border-[#ffd700]/60 rounded-2xl p-4 shadow-[0_10px_30px_rgba(0,0,0,0.8),0_0_20px_rgba(255,215,0,0.2)] text-left backdrop-blur-md">
               <div className="flex items-center justify-between text-[11px] font-cinzel font-bold text-[#ffd700] tracking-wider pb-1.5 border-b border-[#c5a059]/30">
                 <span className="flex items-center gap-1.5">
                   <Sparkles className="w-3.5 h-3.5 text-[#ffd700]" />
-                  Harry Potter
+                  Arena Guide
                 </span>
                 <span className="text-[10px] text-emerald-400 font-sans font-semibold">Guide</span>
               </div>
               <p className="font-sans text-xs text-slate-100 leading-relaxed pt-2.5 font-medium">
-                Enter Team id and Leader rollno to enter the event.
+                Enter Team ID and Leader Registration No to enter the event.
               </p>
-              {/* Pointer pointing down to Harry */}
+              {/* Pointer pointing down */}
               <div className="absolute -bottom-2 left-1/2 -translate-x-1/2 w-4 h-4 bg-[#0e111d] border-r border-b border-[#ffd700]/60 transform rotate-45" />
             </div>
 
@@ -228,16 +200,13 @@ export default function LoginPage() {
             <div className="relative w-36 h-48 sm:w-44 sm:h-56 transition-transform duration-500 hover:scale-105">
               <Image
                 src="/hp-assets/harry-chibi.png"
-                alt="Harry Potter"
+                alt="Guide Avatar"
                 fill
                 sizes="(max-width: 640px) 144px, 176px"
                 className="object-contain drop-shadow-[0_10px_25px_rgba(0,0,0,0.9)] drop-shadow-[0_0_25px_rgba(255,215,0,0.35)]"
                 priority
               />
             </div>
-            <span className="font-cinzel text-xs font-bold text-[#ffd700] tracking-widest">
-              Hogwarts Champion
-            </span>
           </div>
 
           {/* Centered Grand Arena Gateway Form */}
@@ -292,12 +261,12 @@ export default function LoginPage() {
                 </span>
               </div>
 
-              {/* Input 2: Leader Roll No as Password */}
+              {/* Input 2: Leader Registration No as Password */}
               <div className="space-y-1.5">
                 <label className="flex items-center justify-between font-cinzel text-xs font-bold text-[#e7ca7a] tracking-wider">
                   <span className="flex items-center gap-1.5">
                     <KeyRound className="w-3.5 h-3.5 text-[#ffd700]" />
-                    LEADER ROLL NO (PASSWORD) *
+                    LEADER REGISTRATION NO (PASSWORD) *
                   </span>
                 </label>
 
@@ -312,7 +281,7 @@ export default function LoginPage() {
                   />
                 </div>
                 <span className="text-[10.5px] text-slate-400 font-sans block">
-                  The designated team leader&apos;s collegiate roll number is your password.
+                  The designated team leader&apos;s collegiate registration number is your password.
                 </span>
               </div>
 
@@ -345,16 +314,6 @@ export default function LoginPage() {
                 )}
               </button>
             </form>
-
-            {/* Helper link (Staff portal only, New Registration removed) */}
-            <div className="text-center font-cinzel text-xs pt-3 border-t border-[#c5a059]/25 flex items-center justify-end text-[#e7ca7a]">
-              <Link
-                href="/admin/login"
-                className="hover:text-[#ffd700] transition-colors flex items-center gap-1.5"
-              >
-                <span>✦ Staff Portal</span>
-              </Link>
-            </div>
           </div>
         </div>
       </div>

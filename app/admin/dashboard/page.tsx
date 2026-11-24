@@ -268,7 +268,6 @@ export default function AdminDashboardPage() {
               <div className="text-3xl font-extrabold text-white font-mono">
                 {data?.totalTeams || 0}
               </div>
-              <span className="text-[11px] text-slate-400">Target: {data?.targetTeams || "34+"}</span>
             </div>
 
             <div className="p-5 ww-card space-y-1">
@@ -425,7 +424,6 @@ export default function AdminDashboardPage() {
               <div className="text-3xl font-extrabold text-[#ffd700] font-mono">
                 {data?.totalTeams || 0}
               </div>
-              <span className="text-[11px] text-[#c5a059]">Target: {data?.targetTeams || "34+"}</span>
             </div>
 
             <div className="p-5 ww-card space-y-1">
@@ -564,23 +562,23 @@ export default function AdminDashboardPage() {
             </Link>
 
             <Link
-              href="/admin/admin-users"
+              href="/admin/registrations"
               className="p-5 ww-card hover:border-[#ffd700] transition-colors flex items-center justify-between"
             >
               <div>
-                <h4 className="font-cinzel text-sm font-bold text-white">Staff RBAC Access</h4>
-                <p className="text-xs text-slate-400 mt-0.5 font-sans">Assign roles &amp; permissions.</p>
+                <h4 className="font-cinzel text-sm font-bold text-white">Participants</h4>
+                <p className="text-xs text-slate-400 mt-0.5 font-sans">View &amp; manage registered teams.</p>
               </div>
               <ArrowRight className="w-4 h-4 text-[#ffd700]" />
             </Link>
 
             <Link
-              href="/admin/feature-management"
+              href="/admin/submissions"
               className="p-5 ww-card hover:border-[#ffd700] transition-colors flex items-center justify-between"
             >
               <div>
-                <h4 className="font-cinzel text-sm font-bold text-white">Website &amp; Features</h4>
-                <p className="text-xs text-slate-400 mt-0.5 font-sans">Toggle modules &amp; navbar.</p>
+                <h4 className="font-cinzel text-sm font-bold text-white">Submissions</h4>
+                <p className="text-xs text-slate-400 mt-0.5 font-sans">Monitor code solutions &amp; results.</p>
               </div>
               <ArrowRight className="w-4 h-4 text-[#ffd700]" />
             </Link>

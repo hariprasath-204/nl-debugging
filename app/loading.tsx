@@ -24,7 +24,7 @@ export default function GlobalLoading() {
           <div className="relative w-20 h-28 sm:w-24 sm:h-32 [animation:candleFloat_4s_ease-in-out_infinite]">
             <Image
               src="/hp-assets/harry-chibi.png"
-              alt="Harry Potter"
+              alt="Avatar"
               fill
               sizes="96px"
               priority
@@ -54,7 +54,7 @@ export default function GlobalLoading() {
           <div className="relative w-20 h-28 sm:w-24 sm:h-32 [animation:candleFloat_4s_ease-in-out_infinite_1.5s]">
             <Image
               src="/hp-assets/hermione-chibi.png"
-              alt="Hermione Granger"
+              alt="Avatar"
               fill
               sizes="96px"
               priority

@@ -68,9 +68,7 @@ export function ConsolePanel({
       );
     }
     if (!result) {
-      return (
-        <span className="text-xs text-slate-400 font-mono">Idle - Ready to execute</span>
-      );
+      return null;
     }
 
     switch (result.status) {
@@ -113,30 +111,9 @@ export function ConsolePanel({
       <div className="flex items-center justify-between px-4 py-2 bg-[#0c0e15] border-b border-[#c5a059]/30">
         <div className="flex items-center gap-2">
           <Terminal className="w-4 h-4 text-[#ffd700]" />
-          <div className="flex rounded-lg bg-[#06070a] p-0.5 border border-[#c5a059]/30">
-            <button
-              type="button"
-              onClick={() => setTab("output")}
-              className={`px-3 py-1 text-xs font-cinzel font-bold tracking-wider rounded-md transition-all ${
-                currentTab === "output"
-                  ? "bg-[#131722] text-[#ffd700] shadow-sm border border-[#c5a059]/30"
-                  : "text-slate-400 hover:text-white"
-              }`}
-            >
-              Program Output
-            </button>
-            <button
-              type="button"
-              onClick={() => setTab("input")}
-              className={`px-3 py-1 text-xs font-cinzel font-bold tracking-wider rounded-md transition-all ${
-                currentTab === "input"
-                  ? "bg-[#131722] text-[#ffd700] shadow-sm border border-[#c5a059]/30"
-                  : "text-slate-400 hover:text-white"
-              }`}
-            >
-              Custom Stdin
-            </button>
-          </div>
+          <span className="text-xs font-cinzel font-bold tracking-wider text-[#ffd700] px-2.5 py-1 bg-[#131722] rounded-md border border-[#c5a059]/30">
+            Program Output
+          </span>
         </div>
 
         <div className="flex items-center gap-3">
@@ -148,18 +125,6 @@ export function ConsolePanel({
               {result.executionTimeMs}ms
             </span>
           )}
-
-          <Button
-            type="button"
-            variant="cyan"
-            size="sm"
-            onClick={handleRunClick}
-            disabled={isRunning || disabled}
-            title={disabled ? (disabledReason || "Run is disabled by administrator") : "Run Code"}
-            className={`shadow-[#ffd700]/20 ${disabled ? "opacity-50 cursor-not-allowed" : ""}`}
-          >
-            <Play className="w-3.5 h-3.5 mr-1.5 fill-current" /> {disabled ? "Run Disabled" : "Run Code"}
-          </Button>
 
           <button
             type="button"
@@ -174,37 +139,13 @@ export function ConsolePanel({
 
       {/* Content Area */}
       <div className="flex-1 p-3 font-mono text-xs overflow-auto bg-[#06070a]/90">
-        {currentTab === "input" ? (
-          <div className="h-full flex flex-col gap-1.5">
-            <div className="flex items-center justify-between">
-              <label className="text-[#e7ca7a] text-[11px] font-cinzel font-bold">
-                Enter custom standard input (stdin) to pass to your program:
-              </label>
-              {sampleTestCase?.input && (
-                <button
-                  type="button"
-                  onClick={() => setInput(sampleTestCase.input)}
-                  className="text-[10px] text-cyan-400 hover:text-cyan-300 font-mono underline"
-                >
-                  Use Sample Input ({sampleTestCase.input.length > 20 ? sampleTestCase.input.substring(0, 20) + "..." : sampleTestCase.input})
-                </button>
-              )}
+        <div className="h-full">
+          {isRunning ? (
+            <div className="h-full flex items-center justify-center text-slate-400 gap-2 font-cinzel">
+              <Clock className="w-4 h-4 animate-spin text-[#ffd700]" />
+              <span>Executing code via OnlineCompiler engine...</span>
             </div>
-            <textarea
-              value={currentInput}
-              onChange={(e) => setInput(e.target.value)}
-              placeholder={sampleTestCase?.input ? `Sample test case input: ${sampleTestCase.input}` : "e.g. 2\n5\n1 -2 3 -1 2"}
-              className="flex-1 w-full bg-[#0c0e15] border border-[#c5a059]/40 rounded-lg p-3 text-slate-100 placeholder:text-slate-600 focus:outline-none focus:border-[#ffd700] font-mono resize-none leading-relaxed"
-            />
-          </div>
-        ) : (
-          <div className="h-full">
-            {isRunning ? (
-              <div className="h-full flex items-center justify-center text-slate-400 gap-2 font-cinzel">
-                <Clock className="w-4 h-4 animate-spin text-[#ffd700]" />
-                <span>Executing code via OnlineCompiler engine...</span>
-              </div>
-            ) : result ? (
+          ) : result ? (
               <div className="space-y-3">
                 {/* Sample Test Case Match Banner */}
                 {sampleMatch && (
@@ -314,7 +255,6 @@ export function ConsolePanel({
               </div>
             )}
           </div>
-        )}
       </div>
     </div>
   );

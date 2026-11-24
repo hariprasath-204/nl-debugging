@@ -17,7 +17,6 @@ import {
   Key,
   Layers,
   FileCheck2,
-  CheckSquare,
   Sparkles,
   Laptop,
   Trophy,
@@ -50,7 +49,6 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   const router = useRouter();
   const [isAuthorized, setIsAuthorized] = useState<boolean>(false);
   const [currentUser, setCurrentUser] = useState<CurrentAdminUser | null>(null);
-  const [searchMenu, setSearchMenu] = useState<string>("");
 
   useEffect(() => {
     if (pathname === "/admin/login") {
@@ -116,56 +114,49 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     {
       category: "Event & Setup",
       items: [
-        { label: "1. Overview", href: "/admin/dashboard", icon: LayoutDashboard },
-        { label: "2. Event Management", href: "/admin/event", icon: Calendar },
-        { label: "3. General Settings", href: "/admin/general-settings", icon: Settings },
+        { label: "Overview", href: "/admin/dashboard", icon: LayoutDashboard },
+        { label: "Event Management", href: "/admin/event", icon: Calendar },
+        { label: "General Settings", href: "/admin/general-settings", icon: Settings },
       ],
     },
     {
       category: "Teams & Identity",
       items: [
-        { label: "4. Registration Settings", href: "/admin/registration-settings", icon: ClipboardList },
-        { label: "5. Team Configuration", href: "/admin/team-config", icon: Users },
-        { label: "6. Participant Management", href: "/admin/registrations", icon: UserCheck },
+        { label: "Team Configuration", href: "/admin/team-config", icon: Users },
+        { label: "Add Participant", href: "/admin/registrations", icon: UserCheck },
       ],
     },
     {
       category: "Examination & Evaluation",
       items: [
-        { label: "8. Examination Management", href: "/admin/examination-settings", icon: FileCode },
-        { label: "9. Round Setting", href: "/admin/rounds", icon: Layers },
-        { label: "10. Question Setting", href: "/admin/questions", icon: HelpCircle },
-        { label: "11. Timer & Duration Settings", href: "/admin/timer-settings", icon: Clock },
-        { label: "12. Submission Management", href: "/admin/submissions", icon: FileCheck2 },
-        { label: "13. Evaluation Management", href: "/admin/evaluation-management", icon: CheckSquare },
-        { label: "14. Leaderboard Management", href: "/admin/leaderboard", icon: Trophy },
-        { label: "15. Test Case & Code Results", href: "/admin/testcase-results", icon: FileCode2 },
+        { label: "Round Setting", href: "/admin/rounds", icon: Layers },
+        { label: "Question Setting", href: "/admin/questions", icon: HelpCircle },
+        { label: "Timer & Duration Settings", href: "/admin/timer-settings", icon: Clock },
+        { label: "Submission Management", href: "/admin/submissions", icon: FileCheck2 },
+        { label: "Leaderboard Management", href: "/admin/leaderboard", icon: Trophy },
+        { label: "Test Case & Code Results", href: "/admin/testcase-results", icon: FileCode2 },
       ],
     },
     {
       category: "Proctoring & Integrity",
       items: [
-        { label: "16. Copy-Paste Logs", href: "/admin/copy-paste", icon: ClipboardCopy },
-        { label: "17. Tab Switching Monitor", href: "/admin/tab-switching", icon: EyeOff },
-        { label: "18. Session & Device Locks", href: "/admin/sessions", icon: Laptop },
+        { label: "Copy-Paste Logs", href: "/admin/copy-paste", icon: ClipboardCopy },
+        { label: "Tab Switching Monitor", href: "/admin/tab-switching", icon: EyeOff },
+        { label: "Session & Device Locks", href: "/admin/sessions", icon: Laptop },
       ],
     },
     {
       category: "Engine & Hardware",
       items: [
-        { label: "19. OnlineCompiler.io Usage", href: "/admin/compiler-management", icon: Cpu },
-        { label: "20. Cloudinary Storage Settings", href: "/admin/cloudinary-storage", icon: Cloud },
-        { label: "21. Execution Queue", href: "/admin/execution-queue", icon: Layers },
-        { label: "22. API Key Management", href: "/admin/api-keys", icon: Key },
+        { label: "Execution Queue", href: "/admin/execution-queue", icon: Layers },
+        { label: "API Key Management", href: "/admin/api-keys", icon: Key },
       ],
     },
     {
       category: "Platform Control & Logs",
       items: [
-        { label: "23. Notification Broadcast", href: "/admin/notifications", icon: Bell },
-        { label: "24. Website & Feature Control", href: "/admin/feature-management", icon: Sliders },
-        { label: "25. Activity Audit Logs", href: "/admin/activity-logs", icon: History },
-        { label: "26. Admin User Management", href: "/admin/admin-users", icon: UserCog },
+        { label: "Notification Broadcast", href: "/admin/notifications", icon: Bell },
+        { label: "Activity Audit Logs", href: "/admin/activity-logs", icon: History },
       ],
     },
   ];
@@ -195,11 +186,6 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     })
     .filter((group) => group.items.length > 0);
 
-  const totalVisibleModules = menuCategories.reduce(
-    (acc, group) => acc + group.items.length,
-    0
-  );
-
   const handleLogout = () => {
     sessionStorage.removeItem("codathan_admin_auth");
     sessionStorage.removeItem("codathan_admin_user");
@@ -225,83 +211,37 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
               <span className="font-cinzel font-bold text-xs text-[#ffd700] block tracking-wider truncate">
                 {isSuperAdmin ? "ADMIN CONTROL CENTER" : "STAFF CONTROL PORTAL"}
               </span>
-              <span className="text-[10px] text-[#e7ca7a] font-mono block">
-                {isSuperAdmin
-                  ? "26 Working Modules (Full Access)"
-                  : `${totalVisibleModules} Permitted Modules`}
-              </span>
             </div>
-          </div>
-
-          {/* Current Staff User Card */}
-          {currentUser && (
-            <div className="px-2 py-2 rounded-lg bg-[#121520] border border-[#c5a059]/30 space-y-1">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-bold text-white truncate max-w-[150px]">
-                  {currentUser.name}
-                </span>
-                <span
-                  className={`text-[9px] px-1.5 py-0.5 rounded font-mono font-bold uppercase ${
-                    isSuperAdmin
-                      ? "bg-[#ffd700]/20 text-[#ffd700] border border-[#ffd700]/40"
-                      : "bg-cyan-500/20 text-cyan-300 border border-cyan-500/30"
-                  }`}
-                >
-                  {currentUser.role}
-                </span>
-              </div>
-              <div className="text-[10px] text-slate-400 font-mono truncate">
-                {currentUser.email}
-              </div>
-            </div>
-          )}
-
-          {/* Quick Menu Filter */}
-          <div className="px-1 shrink-0">
-            <input
-              type="text"
-              value={searchMenu}
-              onChange={(e) => setSearchMenu(e.target.value)}
-              placeholder={`Search ${totalVisibleModules} modules...`}
-              className="w-full bg-[#06070a] px-2.5 py-1.5 rounded-lg border border-[#c5a059]/30 text-[11px] text-white placeholder:text-slate-500 focus:outline-none focus:border-[#ffd700]"
-            />
           </div>
 
           {/* Navigation Categories */}
           <div className="space-y-4">
-            {menuCategories.map((group, gIdx) => {
-              const filteredItems = group.items.filter((item) =>
-                item.label.toLowerCase().includes(searchMenu.toLowerCase())
-              );
-              if (filteredItems.length === 0) return null;
-
-              return (
-                <div key={gIdx} className="space-y-1">
-                  <span className="px-2 text-[10px] font-cinzel font-bold text-[#c5a059] uppercase tracking-widest block">
-                    {group.category}
-                  </span>
-                  <nav className="space-y-0.5">
-                    {filteredItems.map((item) => {
-                      const Icon = item.icon;
-                      const isActive = pathname === item.href;
-                      return (
-                        <Link
-                          key={item.href}
-                          href={item.href}
-                          className={`flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg text-xs font-medium transition-colors ${isActive
-                            ? "bg-[#c5a059]/25 text-[#ffd700] border border-[#ffd700]/50 shadow-[0_0_10px_rgba(255,215,0,0.2)] font-semibold"
-                            : "text-slate-400 hover:text-[#ffd700] hover:bg-[#c5a059]/10"
-                            }`}
-                        >
-                          <Icon className="w-3.5 h-3.5 shrink-0 text-[#ffd700]" />
-                          <span className="truncate">{item.label}</span>
-                        </Link>
-                      );
-                    })}
-                  </nav>
-                </div>
-              );
-            })}
+            {menuCategories.map((group, gIdx) => (
+              <div key={gIdx} className="space-y-1">
+                <span className="px-2 text-[10px] font-cinzel font-bold text-[#c5a059] uppercase tracking-widest block">
+                  {group.category}
+                </span>
+                <nav className="space-y-0.5">
+                  {group.items.map((item) => {
+                    const Icon = item.icon;
+                    const isActive = pathname === item.href;
+                    return (
+                      <Link
+                        key={item.href}
+                        href={item.href}
+                        className={`flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg text-xs font-medium transition-colors ${isActive
+                          ? "bg-[#c5a059]/25 text-[#ffd700] border border-[#ffd700]/50 shadow-[0_0_10px_rgba(255,215,0,0.2)] font-semibold"
+                          : "text-slate-400 hover:text-[#ffd700] hover:bg-[#c5a059]/10"
+                          }`}
+                      >
+                        <Icon className="w-3.5 h-3.5 shrink-0 text-[#ffd700]" />
+                        <span className="truncate">{item.label}</span>
+                      </Link>
+                    );
+                  })}
+                </nav>
+              </div>
+            ))}
           </div>
         </div>
 

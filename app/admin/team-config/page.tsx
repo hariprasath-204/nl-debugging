@@ -176,16 +176,6 @@ export default function TeamConfigPage() {
             />
             <span className="text-slate-200">Mandatory registered Team Leader designation</span>
           </label>
-
-          <label className="flex items-center gap-3 cursor-pointer text-xs select-none">
-            <input
-              type="checkbox"
-              checked={config.allowMemberReplacement}
-              onChange={(e) => setConfig({ ...config, allowMemberReplacement: e.target.checked })}
-              className="rounded bg-[#0c0e15] border-[#c5a059]/50 accent-[#ffd700] w-4 h-4"
-            />
-            <span className="text-slate-200">Permit administrative member replacement before event start</span>
-          </label>
         </div>
       </div>
     </div>

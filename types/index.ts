@@ -309,12 +309,15 @@ export interface CompilerConfig {
 }
 
 export interface ApiKeysConfig {
+  onlineCompilerKeys?: string[];
+  onlineCompilerKeysMasked?: string[];
   onlineCompilerKeyMasked: string;
   onlineCompilerUrl: string;
-  cloudinaryCloudName: string;
-  cloudinaryApiKeyMasked: string;
-  cloudinaryUploadPreset: string;
-  adminSecretKeyMasked: string;
+  activeKeyIndex?: number;
+  cloudinaryCloudName?: string;
+  cloudinaryApiKeyMasked?: string;
+  cloudinaryUploadPreset?: string;
+  adminSecretKeyMasked?: string;
   lastTested?: number;
   lastTestStatus?: "success" | "failure";
 }

@@ -202,12 +202,12 @@ export default function InstructionsPage() {
 
   return (
     <div className="py-12 px-4 sm:px-6 lg:px-8 max-w-4xl mx-auto w-full space-y-8 bg-transparent text-slate-200">
-      {/* Top Animation Character (Hermione Granger with Spell Book) & Announcement */}
+      {/* Top Animation Character & Announcement */}
       <div className="flex flex-col sm:flex-row items-center justify-center gap-6 text-center sm:text-left">
         <div className="relative w-28 h-36 shrink-0 [animation:candleFloat_6s_ease-in-out_infinite]">
           <Image
             src="/hp-assets/hermione-chibi.png"
-            alt="Hermione Granger"
+            alt="Briefing Guide"
             fill
             sizes="112px"
             priority

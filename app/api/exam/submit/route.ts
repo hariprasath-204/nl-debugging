@@ -207,8 +207,14 @@ export async function POST(req: Request) {
     evaluated.questionSolveTimeSeconds = qDurationSec;
     evaluated.questionSolveTimeFormatted = qDurationFormatted;
 
-    // Record individual question solve timing on team record ONLY if all test cases passed
-    if (allPassed) {
+    const isAutoSubmit = isTimeout === true || body.isAutoSubmit === true;
+
+    // Record individual question solve timing on team record
+    // 1. If manual submit: ONLY if all test cases passed
+    // 2. If auto-submit (time expired): if ANY test case passed, record marks and official submission!
+    const qualifiesForSubmission = allPassed || (isAutoSubmit && (evaluated.passedCount || 0) > 0);
+
+    if (qualifiesForSubmission) {
       if (!team.questionSolveTimes) {
         team.questionSolveTimes = {};
       }
@@ -224,7 +230,7 @@ export async function POST(req: Request) {
         score: evaluated.score || 0,
       };
 
-      // ONLY save to official submissions store (Menu 12 & Menu 14) if ALL test cases passed!
+      // Save to official submissions store (Menu 12 & Menu 14 Leaderboard)
       await saveSubmissionAsync(evaluated);
     } else {
       // Save exclusively to testcase runs (Menu 15: Test Case & Code Results)
@@ -238,19 +244,19 @@ export async function POST(req: Request) {
     team.totalFinishTimeSeconds = totalDurationSec;
     team.totalFinishTimeFormatted = `${totalMins}m ${totalSecs.toString().padStart(2, "0")}s`;
 
-    if (allPassed) {
+    if (allPassed || isAutoSubmit) {
       if (!team.completedQuestionIds) {
         team.completedQuestionIds = [];
       }
       if (qId && !team.completedQuestionIds.includes(qId)) {
         team.completedQuestionIds.push(qId);
       }
-      // Clear active question lock only when all test cases are passed!
+      // Clear active question lock so team moves to next question
       team.activeQuestionId = "";
       team.activeQuestionStartedAt = 0;
       team.activeQuestionDeadlineAt = 0;
     } else {
-      // If test cases did not all pass, KEEP team locked on this question so they can fix it
+      // If manual submit and test cases did not all pass, KEEP team locked on this question so they can fix it
       team.activeQuestionId = qId;
     }
 
@@ -258,8 +264,8 @@ export async function POST(req: Request) {
     const allCompleted = allQuestions.length > 0 && allQuestions.every((q: Question) => team.completedQuestionIds?.includes(q.id));
 
     // Update team status
-    if (isTimeout) {
-      team.examStatus = "timed_out";
+    if (isTimeout && allCompleted) {
+      team.examStatus = "completed";
       team.finishedAt = now;
     } else {
       team.examStatus = allCompleted ? "completed" : "in_progress";
@@ -269,19 +275,19 @@ export async function POST(req: Request) {
     }
     await saveTeamAsync(team);
 
-    // Participant-facing message logic
-    let participantHeading = isTimeout
-      ? "EXAMINATION TIME CONCLUDED"
+    // Participant-facing message logic (hide all marks and testcase counts)
+    let participantHeading = isAutoSubmit
+      ? "QUESTION TIME EXPIRED - AUTO-SUBMITTED"
       : allPassed
       ? "ALL TEST CASES PASSED!"
       : "TESTCASES NOT MATCH";
-    let participantMessage = isTimeout
-      ? "Your examination timer concluded. Your latest code draft has been recorded securely in the archives."
+    let participantMessage = isAutoSubmit
+      ? "Question time expired. Solution auto-saved. Moving to next question."
       : allPassed
       ? "Congratulations! Your solution has successfully passed all test cases. You may now move to the next question."
-      : `Testcases not match! Check your logic and code. (${evaluated.passedCount || 0}/${evaluated.totalHiddenTests || 3} test cases passed). Please review your code logic and try again.`;
-    let statusBadge: "success" | "pending" | "review" | "failed" = isTimeout
-      ? "review"
+      : "Testcases not match! Check your logic and code. All testcases must pass for manual submission, or wait for question time to expire.";
+    let statusBadge: "success" | "pending" | "review" | "failed" = isAutoSubmit
+      ? (evaluated.passedCount && evaluated.passedCount > 0 ? "success" : "failed")
       : allPassed
       ? "success"
       : "failed";
@@ -289,15 +295,17 @@ export async function POST(req: Request) {
     return NextResponse.json({
       success: true,
       allPassed,
-      canMoveToNext: allPassed,
+      canMoveToNext: allPassed || isAutoSubmit,
       passedCount: evaluated.passedCount || 0,
       totalHiddenTests: evaluated.totalHiddenTests || 0,
+      score: evaluated.score || 0,
       submissionId,
       participantHeading,
       participantMessage,
       statusBadge,
       submittedAt: now,
-      isTimeout: !!isTimeout,
+      isTimeout: isAutoSubmit,
+      isAutoSubmit,
       questionId: qId,
       questionSolveTimeSeconds: qDurationSec,
       questionSolveTimeFormatted: qDurationFormatted,

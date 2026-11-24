@@ -146,7 +146,6 @@ export async function POST(req: Request) {
         allowedNavs = [
           "/admin/dashboard",
           "/admin/submissions",
-          "/admin/evaluation-management",
           "/admin/leaderboard",
           "/admin/testcase-results",
         ];

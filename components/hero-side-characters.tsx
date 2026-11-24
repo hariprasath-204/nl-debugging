@@ -48,7 +48,7 @@ export function HeroSideCharacters() {
   return (
     <>
       {/* ----------------------------------------------------------------- */}
-      {/* LEFT EMPTY SPACE: Harry Potter Chibi + Typing Message Box         */}
+      {/* LEFT EMPTY SPACE: Guide Chibi + Typing Message Box         */}
       {/* ----------------------------------------------------------------- */}
       <AnimatePresence>
         {harryVisible && (
@@ -68,7 +68,7 @@ export function HeroSideCharacters() {
               <div className="flex items-center justify-between text-[11px] font-cinzel font-bold text-[#ffd700] tracking-wider pb-1.5 border-b border-[#c5a059]/30">
                 <span className="flex items-center gap-1.5">
                   <Wand2 className="w-3.5 h-3.5 text-[#ffd700]" />
-                  Harry Potter
+                  Tournament Guide
                 </span>
                 <span className="w-2 h-2 rounded-full bg-[#ffd700] animate-ping" />
               </div>
@@ -80,30 +80,27 @@ export function HeroSideCharacters() {
                 )}
               </p>
 
-              {/* Speech bubble pointer pointing down to Harry */}
+              {/* Speech bubble pointer pointing down */}
               <div className="absolute -bottom-2 left-1/2 -translate-x-1/2 w-4 h-4 bg-[#0e111d] border-r border-b border-[#ffd700]/60 transform rotate-45" />
             </motion.div>
 
-            {/* Harry Chibi Avatar */}
+            {/* Avatar */}
             <div className="relative w-28 h-36 xl:w-32 xl:h-40 transition-transform duration-500 hover:scale-105">
               <Image
                 src="/hp-assets/harry-chibi.png"
-                alt="Harry Potter"
+                alt="Guide Avatar"
                 fill
                 sizes="(max-width: 1280px) 112px, 128px"
                 className="object-contain drop-shadow-[0_10px_25px_rgba(0,0,0,0.9)] drop-shadow-[0_0_25px_rgba(255,215,0,0.4)]"
                 priority
               />
             </div>
-            <span className="font-cinzel text-[11px] font-bold text-[#ffd700] tracking-widest mt-1">
-              Gryffindor Seeker
-            </span>
           </motion.div>
         )}
       </AnimatePresence>
 
       {/* ----------------------------------------------------------------- */}
-      {/* RIGHT EMPTY SPACE: Hermione Granger Chibi + "ENTER ARENA" Button   */}
+      {/* RIGHT EMPTY SPACE: Guide Chibi + "ENTER ARENA" Button   */}
       {/* ----------------------------------------------------------------- */}
       <AnimatePresence>
         {hermioneVisible && (
@@ -123,7 +120,7 @@ export function HeroSideCharacters() {
               <div className="flex items-center justify-between text-[11px] font-cinzel font-bold text-[#ffd700] tracking-wider pb-1.5 border-b border-[#c5a059]/30">
                 <span className="flex items-center gap-1.5">
                   <Sparkles className="w-3.5 h-3.5 text-[#ffd700]" />
-                  Hermione Granger
+                  Tournament Guide
                 </span>
                 <span className="text-[10px] text-emerald-400 font-sans font-semibold">Ready!</span>
               </div>
@@ -141,24 +138,21 @@ export function HeroSideCharacters() {
                 <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-1 transition-transform" />
               </Link>
 
-              {/* Speech bubble pointer pointing down to Hermione */}
+              {/* Speech bubble pointer pointing down */}
               <div className="absolute -bottom-2 left-1/2 -translate-x-1/2 w-4 h-4 bg-[#0e111d] border-r border-b border-[#ffd700]/60 transform rotate-45" />
             </motion.div>
 
-            {/* Hermione Chibi Avatar */}
+            {/* Avatar */}
             <div className="relative w-28 h-36 xl:w-32 xl:h-40 transition-transform duration-500 hover:scale-105">
               <Image
                 src="/hp-assets/hermione-chibi.png"
-                alt="Hermione Granger"
+                alt="Guide Avatar"
                 fill
                 sizes="(max-width: 1280px) 112px, 128px"
                 className="object-contain drop-shadow-[0_10px_25px_rgba(0,0,0,0.9)] drop-shadow-[0_0_25px_rgba(255,215,0,0.4)]"
                 priority
               />
             </div>
-            <span className="font-cinzel text-[11px] font-bold text-[#ffd700] tracking-widest mt-1">
-              Hogwarts Scholar
-            </span>
           </motion.div>
         )}
       </AnimatePresence>
@@ -176,14 +170,14 @@ export function HeroSideCharacters() {
             <div className="relative w-14 h-16 shrink-0">
               <Image
                 src="/hp-assets/harry-chibi.png"
-                alt="Harry Potter"
+                alt="Guide Avatar"
                 fill
                 sizes="56px"
                 className="object-contain"
               />
             </div>
             <div className="flex-1 min-w-0">
-              <div className="text-[10px] font-cinzel font-bold text-[#ffd700]">Harry Potter</div>
+              <div className="text-[10px] font-cinzel font-bold text-[#ffd700]">Tournament Guide</div>
               <p className="text-xs text-slate-200 font-sans">{typedText}</p>
             </div>
           </motion.div>
@@ -198,14 +192,14 @@ export function HeroSideCharacters() {
             <div className="relative w-14 h-16 shrink-0">
               <Image
                 src="/hp-assets/hermione-chibi.png"
-                alt="Hermione Granger"
+                alt="Guide Avatar"
                 fill
                 sizes="56px"
                 className="object-contain"
               />
             </div>
             <div className="flex-1 min-w-0 space-y-2">
-              <div className="text-[10px] font-cinzel font-bold text-[#ffd700]">Hermione Granger</div>
+              <div className="text-[10px] font-cinzel font-bold text-[#ffd700]">Tournament Guide</div>
               <Link
                 href="/login"
                 className="btn-ww-primary w-full !py-2 !px-3 rounded text-xs font-cinzel tracking-wider flex items-center justify-center gap-1.5"

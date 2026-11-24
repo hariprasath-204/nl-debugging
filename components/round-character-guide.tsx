@@ -107,7 +107,7 @@ export function RoundCharacterGuide({
               <Sparkles className="w-4 h-4 text-[#ffd700]" />
             )}
             <span className="font-cinzel font-bold text-xs sm:text-sm tracking-widest text-[#ffd700] uppercase">
-              {isHarry ? "Harry Potter" : "Hermione Granger"}
+              Arena Guide
             </span>
           </div>
 
@@ -158,19 +158,12 @@ export function RoundCharacterGuide({
           />
           <Image
             src={isHarry ? "/hp-assets/harry-chibi.png" : "/hp-assets/hermione-chibi.png"}
-            alt={isHarry ? "Harry Potter" : "Hermione Granger"}
+            alt="Arena Guide"
             fill
             sizes="128px"
             className="object-contain drop-shadow-[0_10px_25px_rgba(0,0,0,0.95)]"
             priority
           />
-        </div>
-
-        {/* 4. Bottom Character Role Label (matches 3rd image style) */}
-        <div className="text-center">
-          <span className="font-cinzel text-xs font-extrabold tracking-widest text-[#ffd700] uppercase drop-shadow-[0_2px_10px_rgba(255,215,0,0.6)]">
-            {isHarry ? "Gryffindor Seeker" : "Gryffindor Prefect"}
-          </span>
         </div>
       </motion.div>
     </AnimatePresence>

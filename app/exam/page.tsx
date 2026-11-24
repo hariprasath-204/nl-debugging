@@ -31,6 +31,7 @@ import {
   X,
   Wand2,
   Save,
+  ChevronRight,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useFullscreenGate } from "@/hooks/useFullscreenGate";
@@ -64,8 +65,28 @@ export default function ExamPage() {
   const [activeQuestionDeadlineAt, setActiveQuestionDeadlineAt] = useState<number>(0);
   const [completedQuestionIds, setCompletedQuestionIds] = useState<string[]>([]);
   const [timerSettings, setTimerSettings] = useState<TimerSettingsConfig | null>(null);
-  const [durationMinutes, setDurationMinutes] = useState<number>(120);
+  const [durationMinutes, setDurationMinutes] = useState<number>(0);
   const [isSelectingMission, setIsSelectingMission] = useState<boolean>(false);
+
+  // Per-Question timer & 5-minute warning state (fetched from Firebase)
+  const [perQuestionMinutes, setPerQuestionMinutes] = useState<number>(0);
+  const [questionSecondsRemaining, setQuestionSecondsRemaining] = useState<number>(0);
+  const hasWarned5MinRef = useRef<boolean>(false);
+  const [show5MinWarningToast, setShow5MinWarningToast] = useState<boolean>(false);
+
+  // Admin Stopped Event 1-Minute Grace Period State
+  const [adminGraceSecondsRemaining, setAdminGraceSecondsRemaining] = useState<number | null>(null);
+  const adminGraceStartedAtRef = useRef<number | null>(null);
+
+  // Auto-Submission Modal State (Marks and testcase counts are hidden from participant)
+  const [autoSubmitModal, setAutoSubmitModal] = useState<{
+    isOpen: boolean;
+    isEvaluating: boolean;
+    title: string;
+    message: string;
+    nextQuestionId?: string;
+    isFinalQuestion: boolean;
+  } | null>(null);
 
   // Editor and console state
   const [language, setLanguage] = useState<"cpp" | "java">("cpp");
@@ -254,41 +275,58 @@ export default function ExamPage() {
           if (exam.timerSettings.totalEventMinutes) {
             setDurationMinutes(Number(exam.timerSettings.totalEventMinutes));
           }
+          if (exam.timerSettings.perQuestionMinutes) {
+            setPerQuestionMinutes(Number(exam.timerSettings.perQuestionMinutes));
+          }
         }
         if (exam.durationMinutes) {
           setDurationMinutes(Number(exam.durationMinutes));
         }
 
-        // Dynamic Question Loading
+        // Question Loading & Automatic Linear Question Selection
+        const completed = Array.isArray(exam.completedQuestionIds) ? exam.completedQuestionIds : [];
+        let loadedQuestions: Question[] = [];
         if (Array.isArray(exam.questions) && exam.questions.length > 0) {
-          setQuestionsList(exam.questions);
-          if (exam.activeQuestionId) {
-            const currentQ = exam.questions.find((q: Question) => q.id === exam.activeQuestionId) || exam.questions[0];
-            setQuestion(currentQ);
-            setActiveQuestionId(exam.activeQuestionId);
-            setActiveQuestionDeadlineAt(exam.activeQuestionDeadlineAt || 0);
-          } else {
-            setActiveQuestionId(null);
-            setQuestion(exam.questions[0]);
-          }
+          loadedQuestions = exam.questions;
         } else if (exam.question) {
-          setQuestionsList([exam.question]);
-          setQuestion(exam.question);
-          if (exam.activeQuestionId) {
-            setActiveQuestionId(exam.activeQuestionId);
-            setActiveQuestionDeadlineAt(exam.activeQuestionDeadlineAt || 0);
+          loadedQuestions = [exam.question];
+        }
+        setQuestionsList(loadedQuestions);
+
+        // Find active question: uncompleted question in order
+        let targetQ: Question | null = null;
+        if (loadedQuestions.length > 0) {
+          targetQ = loadedQuestions.find((q: Question) => !completed.includes(q.id)) || loadedQuestions[0];
+          setQuestion(targetQ);
+          setActiveQuestionId(targetQ.id);
+
+          // Initialize Question Timer from Firebase Firestore config
+          const perQMin = Number(
+            exam.timerSettings?.perQuestionMinutes ||
+            exam.perQuestionMinutes ||
+            0
+          );
+          setPerQuestionMinutes(perQMin);
+
+          const qStartKey = `codathan_q_start_${tId}_${targetQ.id}`;
+          const existingStart = sessionStorage.getItem(qStartKey);
+          let startMs = Date.now();
+          if (existingStart && !isNaN(Number(existingStart))) {
+            startMs = Number(existingStart);
+          } else {
+            sessionStorage.setItem(qStartKey, String(startMs));
           }
+          const elapsedSec = Math.floor((Date.now() - startMs) / 1000);
+          const remainingSec = perQMin > 0 ? Math.max(0, perQMin * 60 - elapsedSec) : 0;
+          setQuestionSecondsRemaining(remainingSec);
         }
 
-        // Source code is loaded directly from Firebase Firestore cloud draft only if matching this question
-        const activeQ = exam.activeQuestionId
-          ? (exam.questions?.find((q: Question) => q.id === exam.activeQuestionId) || exam.question)
-          : exam.question || exam.questions?.[0];
-
+        // Source code is loaded directly from draft only if matching this question
+        const activeQ = targetQ;
         const isDraftForThisQ =
           exam.latestDraft?.questionId
             ? exam.latestDraft.questionId === activeQ?.id
-            : !exam.activeQuestionId;
+            : true;
 
         if (isDraftForThisQ && exam.latestDraft?.sourceCode && exam.latestDraft.sourceCode.trim().length > 0) {
           setLanguage(exam.latestDraft.language || "cpp");
@@ -456,9 +494,6 @@ export default function ExamPage() {
         const data = await res.json();
         if (res.ok && data.success) {
           setAutosaveStatus("saved");
-          if (showNotification) {
-            modalAlert("Your solution code has been successfully saved to the server.", "Code Saved", "success");
-          }
           return true;
         } else {
           setAutosaveStatus("error");
@@ -703,11 +738,262 @@ public class Main {
     }
   };
 
-  // Individual Question Timer removed (maintain only whole championship countdown)
-  const isQuestionExpiringRef = useRef<boolean>(false);
-  const handleQuestionExpire = useCallback(async () => { }, []);
+  // Advance to Next Question: clears console, resets timer, loads starter code
+  const advanceToNextQuestion = useCallback(
+    (nextQId: string) => {
+      // 1. Clear output console, stdin and toasts
+      setConsoleResult(null);
+      setCustomStdin("");
+      setSampleToast(null);
+      setIsRunning(false);
 
-  // 5. Final Submission
+      // 2. Close auto-submission modal
+      setAutoSubmitModal(null);
+
+      // 3. Mark previous question as completed
+      if (activeQuestionId) {
+        setCompletedQuestionIds((prev) =>
+          prev.includes(activeQuestionId) ? prev : [...prev, activeQuestionId]
+        );
+      }
+
+      // 4. Reset 5-minute warning
+      hasWarned5MinRef.current = false;
+      setShow5MinWarningToast(false);
+
+      // 5. Load next question
+      const nextQ = questionsList.find((q) => q.id === nextQId);
+      if (!nextQ) {
+        releaseAll();
+        router.push("/exam/completed");
+        return;
+      }
+
+      setQuestion(nextQ);
+      setActiveQuestionId(nextQ.id);
+
+      // 6. Reset question timer for new question from dynamic Firebase perQuestionMinutes
+      const tId = teamId || sessionStorage.getItem("codathan_team_id") || "";
+      const qStartKey = `codathan_q_start_${tId}_${nextQ.id}`;
+      sessionStorage.setItem(qStartKey, String(Date.now()));
+      const activeMinutes = perQuestionMinutes || Number(timerSettings?.perQuestionMinutes || 0);
+      setQuestionSecondsRemaining(activeMinutes > 0 ? activeMinutes * 60 : 0);
+
+      // 7. Load starter code for next question
+      const chosenLang = language || "cpp";
+      const template = getStarterTemplate(chosenLang, nextQ);
+      setSourceCode(normalizeCodeNewlines(template));
+      setAutosaveStatus("saved");
+    },
+    [activeQuestionId, questionsList, releaseAll, router, teamId, perQuestionMinutes, language, getStarterTemplate]
+  );
+
+  // Question Timer Expire Handler: Autosave last typed code & autosubmit, then automatically move to next question
+  const isQuestionExpiringRef = useRef<boolean>(false);
+  const handleQuestionExpire = useCallback(async () => {
+    if (isQuestionExpiringRef.current || !activeQuestionId) return;
+    isQuestionExpiringRef.current = true;
+
+    // Show Auto-Submission Notice Modal (No marks or testcase counts shown)
+    setAutoSubmitModal({
+      isOpen: true,
+      isEvaluating: true,
+      title: "Question Timer Expired",
+      message: "Time has expired for this question. Saving your code draft and recording submission...",
+      isFinalQuestion: false,
+    });
+
+    try {
+      // 1. Autosave last typed code
+      await fetch("/api/exam/autosave", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          teamId,
+          token: sessionToken,
+          questionId: activeQuestionId,
+          language,
+          sourceCode,
+        }),
+      }).catch(() => {});
+      setAutosaveStatus("saved");
+
+      // 2. Submit for auto-evaluation
+      const leader = teamData?.members?.find((m: any) => m.isLeader) || teamData?.members?.[0];
+      await fetch("/api/exam/submit", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          teamId,
+          token: sessionToken,
+          questionId: activeQuestionId,
+          memberId: leader?.id,
+          language,
+          sourceCode,
+          copyPasteCount,
+          tabSwitchCount,
+          isTimeout: true,
+          isAutoSubmit: true,
+        }),
+      });
+
+      // Find next question
+      const currentIdx = questionsList.findIndex((q) => q.id === activeQuestionId);
+      const nextQ = questionsList[currentIdx + 1];
+      const isFinal = !nextQ;
+
+      // Update modal message (Hides all marks and testcase numbers)
+      setAutoSubmitModal({
+        isOpen: true,
+        isEvaluating: false,
+        title: isFinal ? "Championship Concluded" : "Code Saved & Submitted",
+        message: isFinal
+          ? "Your final code has been safely saved. Redirecting to tournament completion..."
+          : "Your solution has been automatically saved. Moving to the next question...",
+        nextQuestionId: nextQ?.id,
+        isFinalQuestion: isFinal,
+      });
+
+      // Automatically move to the next question after brief 1.5s delay
+      setTimeout(() => {
+        if (isFinal) {
+          releaseAll();
+          router.push("/exam/completed");
+        } else if (nextQ) {
+          advanceToNextQuestion(nextQ.id);
+        }
+      }, 1500);
+    } catch (e) {
+      console.error("Auto-submit error:", e);
+      const currentIdx = questionsList.findIndex((q) => q.id === activeQuestionId);
+      const nextQ = questionsList[currentIdx + 1];
+      const isFinal = !nextQ;
+
+      setAutoSubmitModal({
+        isOpen: true,
+        isEvaluating: false,
+        title: "Code Saved",
+        message: "Moving to next question...",
+        nextQuestionId: nextQ?.id,
+        isFinalQuestion: isFinal,
+      });
+
+      setTimeout(() => {
+        if (isFinal) {
+          releaseAll();
+          router.push("/exam/completed");
+        } else if (nextQ) {
+          advanceToNextQuestion(nextQ.id);
+        }
+      }, 1500);
+    } finally {
+      isQuestionExpiringRef.current = false;
+    }
+  }, [activeQuestionId, teamId, sessionToken, language, sourceCode, copyPasteCount, tabSwitchCount, teamData, questionsList, releaseAll, router, advanceToNextQuestion]);
+
+  // Per-Question Countdown Interval and 5-Minute Warning Toast
+  useEffect(() => {
+    if (!activeQuestionId || isLoading || initError || autoSubmitModal?.isOpen) return;
+
+    // If admin triggered 1-minute grace period, pause the question timer
+    if (adminGraceSecondsRemaining !== null) return;
+
+    const interval = setInterval(() => {
+      setQuestionSecondsRemaining((prev) => {
+        if (prev <= 1) {
+          clearInterval(interval);
+          handleQuestionExpire();
+          return 0;
+        }
+
+        // Show 5-minute warning toast when 300s remaining
+        if (prev <= 300 && !hasWarned5MinRef.current) {
+          hasWarned5MinRef.current = true;
+          setShow5MinWarningToast(true);
+          playAlertChime("critical");
+        }
+
+        return prev - 1;
+      });
+    }, 1000);
+
+    return () => clearInterval(interval);
+  }, [activeQuestionId, isLoading, initError, autoSubmitModal?.isOpen, adminGraceSecondsRemaining, playAlertChime, handleQuestionExpire]);
+
+  // Grace Period Expired: Autosubmit current code and go strictly to END PAGE (/exam/ended)
+  const isGraceExpiringRef = useRef<boolean>(false);
+  const handleGraceExpireTimeout = useCallback(async () => {
+    if (isGraceExpiringRef.current) return;
+    isGraceExpiringRef.current = true;
+
+    // Show Auto-submission Loading Screen for Grace Time Expiry
+    setAutoSubmitLoading({
+      title: "1-Minute Grace Period Expired",
+      message: "The event administrator has concluded the event. Saving your code and redirecting to the concluded page...",
+    });
+
+    try {
+      // 1. Autosave last typed code
+      await fetch("/api/exam/autosave", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          teamId,
+          token: sessionToken,
+          questionId: activeQuestionId,
+          language,
+          sourceCode,
+        }),
+      }).catch(() => {});
+
+      // 2. Submit code
+      const leader = teamData?.members?.find((m: any) => m.isLeader) || teamData?.members?.[0];
+      await fetch("/api/exam/submit", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          teamId,
+          token: sessionToken,
+          questionId: activeQuestionId,
+          memberId: leader?.id,
+          language,
+          sourceCode,
+          copyPasteCount,
+          tabSwitchCount,
+          isTimeout: true,
+          isAutoSubmit: true,
+        }),
+      }).catch(() => {});
+    } catch (e) {
+      console.warn("Grace period expire autosubmit error:", e);
+    }
+
+    // Brief delay then unlock and redirect to ended page
+    await new Promise((r) => setTimeout(r, 1200));
+    releaseAll();
+    router.push("/exam/ended");
+  }, [teamId, sessionToken, activeQuestionId, language, sourceCode, teamData, copyPasteCount, tabSwitchCount, releaseAll, router]);
+
+  // Admin Stopped Event 1-Minute Grace Timer Effect: at 00:00, triggers handleGraceExpireTimeout -> /exam/ended
+  useEffect(() => {
+    if (adminGraceSecondsRemaining === null) return;
+
+    const interval = setInterval(() => {
+      setAdminGraceSecondsRemaining((prev) => {
+        if (prev === null) return null;
+        if (prev <= 1) {
+          clearInterval(interval);
+          handleGraceExpireTimeout();
+          return 0;
+        }
+        return prev - 1;
+      });
+    }, 1000);
+
+    return () => clearInterval(interval);
+  }, [adminGraceSecondsRemaining, handleGraceExpireTimeout]);
+
+  // 5. Final Submission (Manual Submission by Candidate)
   const handleFinalSubmit = async () => {
     if (!activeQuestionId) return;
     setIsSubmittingFinal(true);
@@ -759,7 +1045,7 @@ public class Main {
       // ONLY ADVANCE IF ALL TEST CASES PASSED!
       if (!data.allPassed || data.canMoveToNext === false) {
         await modalAlert(
-          data.participantMessage || "Testcases not match! Check your logic and code.",
+          data.participantMessage || "Testcases not match! Check your logic and code. All testcases must pass for manual submission, or wait for question time to expire.",
           "Testcases Not Match",
           "error"
         );
@@ -786,28 +1072,21 @@ public class Main {
         });
       }
 
-      const currentQId = activeQuestionId;
-      const updatedCompleted = completedQuestionIds.includes(currentQId)
-        ? completedQuestionIds
-        : [...completedQuestionIds, currentQId];
-      setCompletedQuestionIds(updatedCompleted);
-      setActiveQuestionId(null);
-      setActiveQuestionDeadlineAt(0);
-      setIsHarryDismissed(false);
-      setConsoleResult(null);
-      setSampleToast(null);
+      // Check if next question exists
+      const currentIdx = questionsList.findIndex((q) => q.id === activeQuestionId);
+      const nextQ = questionsList[currentIdx + 1];
 
-      // Check if all questions across all rounds are finished
-      const allDone = questionsList.length > 0 && questionsList.every((q) => updatedCompleted.includes(q.id));
-      if (allDone) {
+      if (!nextQ) {
         sessionStorage.setItem("codathan_completion", JSON.stringify(data));
+        releaseAll();
         router.push("/exam/completed");
       } else {
         await modalAlert(
-          "All test cases passed! Mission completed successfully. Returning to Event Missions to choose your next challenge.",
-          "Mission Solved Successfully",
+          "All test cases passed! Proceeding to the next question.",
+          "All Testcases Passed!",
           "success"
         );
+        advanceToNextQuestion(nextQ.id);
       }
     } catch (err: any) {
       setSubmitError(err.message || "Network error submitting solution.");
@@ -858,47 +1137,16 @@ public class Main {
     router.push("/exam/ended");
   }, [teamId, sessionToken, teamData, language, sourceCode, copyPasteCount, tabSwitchCount, router, activeQuestionId, releaseAll]);
 
-  // Handle Event Ended by Admin (NO ALERT BOX - shows saving loading screen then navigates to ended)
+  // Handle Event Ended by Admin (starts 1-min grace or concludes)
   const isEndingRef = useRef<boolean>(false);
   const handleEventEnded = useCallback(async () => {
-    if (isEndingRef.current) return;
-    isEndingRef.current = true;
-
-    // Show Auto-submission Loading Modal (NO ALERT BOX)
-    setAutoSubmitLoading({
-      title: "Event Concluded by Administrator",
-      message: "The tournament has been concluded by the event administration. Saving and sealing your final code to the server archives... Please wait.",
-    });
-
-    try {
-      const leader = teamData?.members?.find((m: any) => m.isLeader) || teamData?.members?.[0];
-      await fetch("/api/exam/submit", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          teamId,
-          token: sessionToken,
-          questionId: activeQuestionId,
-          memberId: leader?.id,
-          language,
-          sourceCode,
-          copyPasteCount,
-          tabSwitchCount,
-          isTimeout: true,
-        }),
-      });
-    } catch (e) {
-      console.warn("Auto-submit on event end warning:", e);
+    if (adminGraceStartedAtRef.current === null) {
+      adminGraceStartedAtRef.current = Date.now();
+      setAdminGraceSecondsRemaining(60);
+      playAlertChime("critical");
+      return;
     }
-
-    // Brief delay so saving progress is visible to the candidate
-    await new Promise((r) => setTimeout(r, 1500));
-
-    // Release all keys, unlock keyboard, and exit fullscreen
-
-    // Automatically navigate to ended page (NO ALERT POPUP)
-    router.push("/exam/ended");
-  }, [teamId, sessionToken, teamData, language, sourceCode, copyPasteCount, tabSwitchCount, router, activeQuestionId, releaseAll]);
+  }, [playAlertChime]);
 
   // 7. Background Event State Polling (checks for admin END EVENT, TIMEOUT, or PAUSE)
   useEffect(() => {
@@ -914,6 +1162,15 @@ public class Main {
           }
           if (data.durationMinutes) {
             setDurationMinutes(Number(data.durationMinutes));
+          }
+          if (data.timerSettings) {
+            setTimerSettings(data.timerSettings);
+            if (data.timerSettings.perQuestionMinutes) {
+              setPerQuestionMinutes(Number(data.timerSettings.perQuestionMinutes));
+            }
+          }
+          if (data.perQuestionMinutes) {
+            setPerQuestionMinutes(Number(data.perQuestionMinutes));
           }
           if (data.isExamGateOpen === false) {
             setInitError("The examination arena is currently locked by event administrators.");
@@ -1193,371 +1450,100 @@ public class Main {
 
       {/* Main Examination Workspace: Hidden if Fullscreen is Exited */}
       <div className={`${showOverlay ? "hidden" : "flex flex-col h-screen w-full bg-[#06070a] overflow-hidden select-none"}`}>
-        {!activeQuestionId ? (
-          /* ========================================================
-             EVENT MISSIONS DASHBOARD (Codathon Gold & Obsidian Theme)
-             ======================================================== */
-          <div className="flex-1 flex flex-col h-full bg-[#06070a] overflow-y-auto p-4 sm:p-8 font-sans text-slate-200 select-none">
-            {/* Header with Title, Live Total Timer Pill, Sector, Lot */}
-            <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 pb-6 border-b border-[#c5a059]/30">
-              <div className="flex items-center gap-4">
-                <h1 className="text-3xl sm:text-4xl font-extrabold text-[#ffd700] font-cinzel tracking-wider flex items-center gap-3">
-                  <Sparkles className="w-7 h-7 text-[#ffd700]" />
-                  <span>Event Missions</span>
-                </h1>
-                {deadlineAt > 0 && (
-                  <ExamTimer
-                    deadlineAt={deadlineAt}
-                    isPaused={showOverlay}
-                    onExpire={handleExpireTimeout}
-                    label="EVENT TIMER"
-                    theme="gold"
-                  />
-                )}
-              </div>
+        {/* Admin 1-Minute Grace Period Alert Banner */}
+        {adminGraceSecondsRemaining !== null && (
+          <div className="bg-gradient-to-r from-rose-950 via-rose-900 to-rose-950 border-b-2 border-rose-500 px-4 py-2 text-center text-xs font-cinzel font-bold text-rose-200 flex items-center justify-center gap-2 animate-pulse shrink-0">
+            <AlertTriangle className="w-4 h-4 text-rose-400" />
+            <span>
+              ADMIN STOPPED EVENT — 1-MINUTE GRACE PERIOD REMAINING: 00:
+              {String(adminGraceSecondsRemaining).padStart(2, "0")}. FINISH TYPING YOUR CODE. IT WILL BE AUTO-SUBMITTED AT 00:00.
+            </span>
+          </div>
+        )}
 
-              <div className="flex items-center gap-3">
-                <span className="text-sm font-bold text-white font-cinzel">
-                  Lot: <span className="text-[#ffd700] font-mono font-bold">{teamId}</span>
-                </span>
-              </div>
+        {/* Top Examination Control Ribbon */}
+        <div className="h-14 bg-[#0c0e15] border-b border-[#c5a059]/30 px-4 flex items-center justify-between gap-4 shrink-0">
+          <div className="flex items-center gap-3">
+            <div className="flex items-center gap-2">
+              <Terminal className="w-4 h-4 text-[#ffd700]" />
+              <span className="font-cinzel font-bold text-sm tracking-wider text-[#ffd700] hidden sm:inline">
+                {siteConfig.name}
+              </span>
             </div>
 
-            {/* Display ONLY Current Round Questions & Round Progression */}
-            {(() => {
-              const sortedRounds =
-                roundsList.length > 0
-                  ? [...roundsList].sort((a, b) => (a.order || 0) - (b.order || 0))
-                  : [
-                    { id: "round-1", name: "Round 1", order: 1, questionsTarget: 1, createdAt: 0, updatedAt: 0 },
-                    { id: "round-2", name: "Round 2", order: 2, questionsTarget: 1, createdAt: 0, updatedAt: 0 },
-                  ];
-              const safeRoundIndex = Math.min(Math.max(0, currentRoundIndex), sortedRounds.length - 1);
-              const currentRound = sortedRounds[safeRoundIndex] || sortedRounds[0];
-              const roundQuestions = questionsList.filter(
-                (q) => q.roundId === currentRound.id || (!q.roundId && currentRound.order === 1)
-              );
-              const completedInCurrentRound = roundQuestions.filter((q) =>
-                completedQuestionIds.includes(q.id)
-              );
-              const isCurrentRoundFinished =
-                roundQuestions.length > 0 &&
-                roundQuestions.every((q) => completedQuestionIds.includes(q.id));
-              const isLastRound = safeRoundIndex >= sortedRounds.length - 1;
+            <span className="text-[#c5a059]/40">|</span>
 
-              const getOrdinal = (n: number) => {
-                const s = ["th", "st", "nd", "rd"];
-                const v = n % 100;
-                return n + (s[(v - 20) % 10] || s[v] || s[0]);
-              };
-
-              const harryMessage =
-                completedInCurrentRound.length > 0
-                  ? `${getOrdinal(completedInCurrentRound.length)} question complete! Choose next question.`
-                  : `${currentRound.name || `Round ${currentRound.order}`} Started - Select one question`;
-
-              return (
-                <div className="space-y-6 mt-6 max-w-5xl mx-auto w-full">
-                  {/* Round Header Bar with Progress Indicator */}
-                  <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 border-b border-[#c5a059]/30 pb-3">
-                    <div className="flex items-center gap-3">
-                      <div className="w-10 h-10 rounded-xl bg-[#c5a059]/20 border border-[#ffd700]/40 flex items-center justify-center text-[#ffd700] shadow-[0_0_15px_rgba(255,215,0,0.25)]">
-                        <Layers className="w-5 h-5 text-[#ffd700]" />
-                      </div>
-                      <div>
-                        <div className="flex items-center gap-2">
-                          <h2 className="text-2xl font-extrabold text-white font-cinzel tracking-wide">
-                            {currentRound.name || `Round ${currentRound.order}`}
-                          </h2>
-                          <span className="text-xs text-slate-400 font-mono">
-                            (Round {safeRoundIndex + 1} of {sortedRounds.length})
-                          </span>
-                        </div>
-                        <p className="text-xs text-slate-400 font-sans">
-                          {isCurrentRoundFinished
-                            ? "All missions in this round have been successfully completed!"
-                            : `Select a mission to begin. Complete all ${roundQuestions.length} missions to unlock the next round.`}
-                        </p>
-                      </div>
-                    </div>
-
-                    <div className="flex items-center gap-2">
-                      {isCurrentRoundFinished ? (
-                        <span className="flex items-center gap-1.5 text-xs text-emerald-300 bg-emerald-950/40 border border-emerald-500/50 px-4 py-1.5 rounded-full font-cinzel font-bold shadow-[0_0_15px_rgba(16,185,129,0.3)]">
-                          <CheckCircle2 className="w-4 h-4 text-emerald-400" />
-                          <span>ROUND COMPLETED</span>
-                        </span>
-                      ) : (
-                        <span className="flex items-center gap-1.5 text-xs text-[#ffd700] bg-[#c5a059]/20 border border-[#ffd700]/50 px-4 py-1.5 rounded-full font-cinzel font-bold shadow-[0_0_12px_rgba(255,215,0,0.25)]">
-                          <Unlock className="w-3.5 h-3.5 text-[#ffd700]" />
-                          <span>ACTIVE ROUND</span>
-                        </span>
-                      )}
-                    </div>
-                  </div>
-
-                  {/* Active Round Questions List */}
-                  {roundQuestions.length === 0 ? (
-                    <div className="p-8 rounded-2xl bg-[#0c0e15] border border-[#c5a059]/30 text-center text-xs text-slate-400 font-cinzel">
-                      No missions assigned in this round yet.
-                    </div>
-                  ) : (
-                    <div className="space-y-3.5">
-                      {roundQuestions.map((q) => {
-                        const isDone = completedQuestionIds.includes(q.id);
-                        const solveData = teamData?.questionSolveTimes?.[q.id];
-                        return (
-                          <div
-                            key={q.id}
-                            className={`p-5 rounded-2xl border transition-all duration-300 flex flex-col sm:flex-row sm:items-center justify-between gap-4 ${isDone
-                              ? "bg-[#0a140e] border-emerald-500/40 opacity-90 shadow-md"
-                              : "bg-[#0c0e15] border-[#c5a059]/40 hover:border-[#ffd700] hover:shadow-[0_0_25px_rgba(255,215,0,0.18)] transform hover:-translate-y-0.5"
-                              }`}
-                          >
-                            <div className="space-y-1.5">
-                              <div className="flex items-center gap-2.5">
-                                <span className="text-white font-bold text-base font-cinzel tracking-wide">
-                                  {q.title}
-                                </span>
-                              </div>
-                              <div className="flex items-center gap-4 text-xs text-slate-400 font-mono">
-                                <span className="text-[#ffd700] font-bold">{q.points || 10} Points</span>
-                              </div>
-
-                              {/* Question Finished Time Badge on Selection Card */}
-                              {isDone && solveData?.timeTakenFormatted && (
-                                <div className="flex items-center gap-2 pt-1">
-                                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-950/80 border border-emerald-500/50 text-xs font-mono text-emerald-300 font-bold shadow-[0_0_12px_rgba(16,185,129,0.25)]">
-                                    <Clock className="w-3.5 h-3.5 text-[#ffd700]" />
-                                    <span>Finished in: <strong className="text-[#ffd700]">{solveData.timeTakenFormatted}</strong></span>
-                                  </span>
-                                </div>
-                              )}
-                            </div>
-
-                            <div className="shrink-0 flex flex-col sm:items-end gap-1.5">
-                              {isDone ? (
-                                <div className="flex flex-col sm:items-end gap-1">
-                                  <span className="px-4 py-2 rounded-lg bg-emerald-500/20 text-emerald-300 border border-emerald-500/60 font-cinzel font-bold text-xs flex items-center gap-1.5 shadow-[0_0_15px_rgba(16,185,129,0.2)]">
-                                    <CheckCircle2 className="w-4 h-4 text-emerald-400" />
-                                    <span>COMPLETED</span>
-                                  </span>
-                                  {solveData?.timeTakenFormatted && (
-                                    <span className="text-[11px] font-mono text-emerald-400 font-semibold">
-                                      Time: {solveData.timeTakenFormatted}
-                                    </span>
-                                  )}
-                                </div>
-                              ) : (
-                                <Button
-                                  type="button"
-                                  variant="cyan"
-                                  size="md"
-                                  disabled={isSelectingMission}
-                                  onClick={() => handleInitiateMissionSelection(q)}
-                                  className="px-6 py-2.5 font-cinzel tracking-wider uppercase shadow-lg shadow-[#ffd700]/25 hover:brightness-110 active:scale-[0.98] transition-all"
-                                >
-                                  START MISSION
-                                </Button>
-                              )}
-                            </div>
-                          </div>
-                        );
-                      })}
-                    </div>
-                  )}
-
-                  {/* Question Selection Lock Confirmation Modal (Styled in Second Image Style) */}
-                  {showQuestionConfirmModal && pendingQuestionToConfirm && (
-                    <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-4 select-none">
-                      <div className="flex flex-col items-center w-full max-w-lg space-y-0 relative animate-modal-pop">
-                        {/* 1. Speech Bubble on Top with Yellow Border */}
-                        <div className="relative w-full p-5 sm:p-6 rounded-2xl bg-[#0b101d]/98 backdrop-blur-xl border-2 border-[#ffd700] shadow-[0_0_40px_rgba(255,215,0,0.35)] text-left space-y-4">
-                          {/* Close Button */}
-                          <button
-                            onClick={() => {
-                              setShowQuestionConfirmModal(false);
-                              setPendingQuestionToConfirm(null);
-                            }}
-                            className="absolute top-3.5 right-3.5 p-1 rounded-full text-slate-400 hover:text-[#ffd700] hover:bg-white/10 transition-colors"
-                            aria-label="Dismiss Modal"
-                          >
-                            <X className="w-4 h-4" />
-                          </button>
-
-                          {/* Character Header Pill */}
-                          <div className="flex items-center gap-2 border-b border-[#ffd700]/25 pb-2.5">
-                            <Wand2 className="w-4 h-4 text-[#ffd700]" />
-                            <span className="font-cinzel font-bold text-xs sm:text-sm tracking-widest text-[#ffd700] uppercase">
-                              Harry Potter
-                            </span>
-                            <span className="text-[10px] font-mono text-slate-400 ml-auto uppercase bg-[#ffd700]/10 border border-[#ffd700]/30 px-2 py-0.5 rounded-full">
-                              Mission Lock Decree
-                            </span>
-                          </div>
-
-                          <div className="space-y-1">
-                            <h3 className="font-cinzel text-lg sm:text-xl font-bold text-white tracking-wide">
-                              Confirm Question Selection
-                            </h3>
-                            <p className="text-xs text-slate-300 font-sans">
-                              Review your chosen problem parameters before locking into this mission.
-                            </p>
-                          </div>
-
-                          {/* Selected Question Details */}
-                          <div className="p-3.5 rounded-xl bg-[#070913] border border-[#c5a059]/30 space-y-2">
-                            <div className="text-white font-cinzel font-bold text-base flex items-center gap-2">
-                              <Sparkles className="w-4 h-4 text-[#ffd700]" />
-                              <span>{pendingQuestionToConfirm.title}</span>
-                            </div>
-                            <div className="flex items-center gap-3 text-xs text-slate-300 font-mono">
-                              <span className="text-[#ffd700] font-bold">{pendingQuestionToConfirm.points || 10} Points</span>
-                            </div>
-                          </div>
-
-                          {/* Strict Lock Warning Notice */}
-                          <div className="p-3 rounded-xl bg-amber-950/40 border border-amber-500/50 flex items-start gap-2.5">
-                            <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
-                            <div className="text-xs text-amber-200/90 leading-relaxed font-sans">
-                              <strong className="text-amber-300 font-cinzel block mb-0.5">Strict Examination Lock:</strong>
-                              Once confirmed, you <strong>cannot move to another question</strong> until you finish and submit this selected question!
-                            </div>
-                          </div>
-
-                          {/* Action Buttons */}
-                          <div className="flex items-center justify-end gap-3 pt-2 border-t border-[#c5a059]/20">
-                            <Button
-                              type="button"
-                              variant="outline"
-                              disabled={isSelectingMission}
-                              onClick={() => {
-                                setShowQuestionConfirmModal(false);
-                                setPendingQuestionToConfirm(null);
-                              }}
-                              className="border-slate-700 text-slate-300 hover:bg-slate-800 font-cinzel !py-2 !px-4 text-xs"
-                            >
-                              Cancel
-                            </Button>
-                            <Button
-                              type="button"
-                              variant="cyan"
-                              loading={isSelectingMission}
-                              onClick={() => {
-                                if (pendingQuestionToConfirm) {
-                                  handleSelectMission(pendingQuestionToConfirm);
-                                  setShowQuestionConfirmModal(false);
-                                  setPendingQuestionToConfirm(null);
-                                }
-                              }}
-                              className="font-cinzel tracking-wider uppercase shadow-[0_0_20px_rgba(255,215,0,0.3)] !bg-gradient-to-r !from-[#c5a059] !to-[#ffd700] !text-black font-bold !py-2 !px-5 text-xs"
-                            >
-                              Confirm &amp; Start Mission
-                            </Button>
-                          </div>
-                        </div>
-
-                        {/* 2. Downward Speech Bubble Triangular Notch pointing to Character */}
-                        <div className="relative flex justify-center -mt-[2px] z-10 pointer-events-none">
-                          <div className="w-0 h-0 border-l-[11px] border-l-transparent border-r-[11px] border-r-transparent border-t-[11px] border-t-[#ffd700]" />
-                        </div>
-
-                        {/* 3. Chibi Character in Center */}
-                        <div className="relative w-28 h-36 sm:w-32 sm:h-40 flex items-center justify-center my-1 pointer-events-none">
-                          <div className="absolute inset-0 rounded-full bg-[#ffd700]/25 blur-2xl animate-pulse" />
-                          <Image
-                            src="/hp-assets/harry-chibi.png"
-                            alt="Harry Potter"
-                            fill
-                            sizes="128px"
-                            className="object-contain drop-shadow-[0_10px_25px_rgba(0,0,0,0.95)]"
-                            priority
-                          />
-                        </div>
-
-                        {/* 4. Bottom Character Role Label */}
-                        <div className="text-center pointer-events-none">
-                          <span className="font-cinzel text-xs font-extrabold tracking-widest text-[#ffd700] uppercase drop-shadow-[0_2px_10px_rgba(255,215,0,0.6)]">
-                            Gryffindor Seeker
-                          </span>
-                        </div>
-                      </div>
-                    </div>
-                  )}
-
-                  {/* Interactive Dynamic Character Guides */}
-                  {/* Hermione (Girl Character) pops up when current round finishes */}
-                  {isCurrentRoundFinished && (
-                    <RoundCharacterGuide
-                      character="hermione"
-                      message={
-                        isLastRound
-                          ? `${currentRound.name || `Round ${currentRound.order}`} Complete! Outstanding brilliance! All tournament rounds have been completed!`
-                          : `${currentRound.name || `Round ${currentRound.order}`} Complete! Splendid performance. Ready to proceed to the next round?`
-                      }
-                      nextRoundButtonLabel={isLastRound ? "FINISH TOURNAMENT" : "GO TO NEXT ROUND"}
-                      onNextRoundClick={handleAdvanceToNextRound}
-                    />
-                  )}
-
-                  {/* Harry (Boy Character) pops up at round start & updates when a question finishes */}
-                  {!isCurrentRoundFinished && !isHarryDismissed && (
-                    <RoundCharacterGuide
-                      character="harry"
-                      message={harryMessage}
-                      autoHideAfterMs={7000}
-                      onHide={() => setIsHarryDismissed(true)}
-                    />
-                  )}
-                </div>
-              );
-            })()}
+            <div className="flex items-center gap-1.5 font-mono text-xs">
+              <span className="text-[#ffd700] font-bold bg-[#c5a059]/15 px-2 py-0.5 rounded border border-[#ffd700]/30">{teamId}</span>
+              <span className="text-slate-400 hidden md:inline font-sans">({teamData?.teamName})</span>
+            </div>
           </div>
-        ) : (
-          /* ========================================================
-             CODING WORKSPACE (Locked Question + Dual Timers)
-             ======================================================== */
-          <>
-            {/* Top Examination Control Ribbon */}
-            <div className="h-14 bg-[#0c0e15] border-b border-[#c5a059]/30 px-4 flex items-center justify-between gap-4 shrink-0">
-              <div className="flex items-center gap-3">
-                <div className="flex items-center gap-2">
-                  <Terminal className="w-4 h-4 text-[#ffd700]" />
-                  <span className="font-cinzel font-bold text-sm tracking-wider text-[#ffd700] hidden sm:inline">
-                    {siteConfig.name}
-                  </span>
-                </div>
 
-                <span className="text-[#c5a059]/40">|</span>
+          {/* Center: Question Timer (or Admin 1-Minute Grace Timer) & Question Progress */}
+          <div className="flex items-center gap-3">
+            {/* Current Question Progress */}
+            <div className="hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded bg-[#c5a059]/15 border border-[#ffd700]/30 text-[#ffd700] font-cinzel text-xs font-bold">
+              <Sparkles className="w-3.5 h-3.5 text-[#ffd700]" />
+              <span>
+                Question{" "}
+                {questionsList.findIndex((q) => q.id === activeQuestionId) >= 0
+                  ? questionsList.findIndex((q) => q.id === activeQuestionId) + 1
+                  : 1}{" "}
+                of {questionsList.length || 1}
+              </span>
+            </div>
 
-                <div className="flex items-center gap-1.5 font-mono text-xs">
-                  <span className="text-[#ffd700] font-bold bg-[#c5a059]/15 px-2 py-0.5 rounded border border-[#ffd700]/30">{teamId}</span>
-                  <span className="text-slate-400 hidden md:inline font-sans">({teamData?.teamName})</span>
-                </div>
-              </div>
-
-              {/* Center: Total Event Countdown Timer (Whole Time) */}
-              <div className="flex items-center gap-3">
-                {/* Total Event Timer */}
-                {deadlineAt > 0 && (
-                  <ExamTimer
-                    deadlineAt={deadlineAt}
-                    isPaused={showOverlay}
-                    onExpire={handleExpireTimeout}
-                    label="TOTAL"
-                    theme="gold"
-                  />
-                )}
-
-                {/* Question Lock Status */}
-                <span className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-amber-500/15 border border-amber-500/40 text-amber-300 font-mono text-[11px] font-bold">
-                  <Lock className="w-3 h-3 text-amber-400" />
-                  <span>LOCKED TO QUESTION</span>
+            {/* Question Timer (or Admin 1-Minute Grace Timer) */}
+            {adminGraceSecondsRemaining !== null ? (
+              <div className="flex items-center gap-2 px-3 py-1 rounded-lg bg-rose-950/80 border-2 border-rose-500 shadow-[0_0_20px_rgba(244,63,94,0.4)] animate-pulse">
+                <AlertTriangle className="w-4 h-4 text-rose-400" />
+                <span className="font-cinzel text-[11px] font-bold text-rose-200 uppercase tracking-wider">
+                  GRACE TIMER:
                 </span>
+                <span className="font-mono text-sm font-extrabold text-rose-400">
+                  00:{String(adminGraceSecondsRemaining).padStart(2, "0")}
+                </span>
+              </div>
+            ) : (
+              <div
+                className={`flex items-center gap-2 px-3 py-1 rounded-lg border transition-all ${
+                  questionSecondsRemaining <= 300
+                    ? "bg-rose-950/70 border-rose-500/80 shadow-[0_0_15px_rgba(244,63,94,0.3)] animate-pulse"
+                    : "bg-[#06070a] border-[#ffd700]/50 shadow-[0_0_10px_rgba(255,215,0,0.15)]"
+                }`}
+              >
+                <Clock
+                  className={`w-4 h-4 ${
+                    questionSecondsRemaining <= 300 ? "text-rose-400" : "text-[#ffd700]"
+                  }`}
+                />
+                <span
+                  className={`font-cinzel text-[11px] font-bold tracking-wider uppercase ${
+                    questionSecondsRemaining <= 300 ? "text-rose-300" : "text-[#e7ca7a]"
+                  }`}
+                >
+                  QUESTION TIMER:
+                </span>
+                <span
+                  className={`font-mono text-sm font-bold ${
+                    questionSecondsRemaining <= 300 ? "text-rose-400" : "text-[#ffd700]"
+                  }`}
+                >
+                  {String(Math.floor(questionSecondsRemaining / 60)).padStart(2, "0")}:
+                  {String(questionSecondsRemaining % 60).padStart(2, "0")}
+                </span>
+              </div>
+            )}
 
-                {/* Focus Editor Mode / View Question Toggle Button */}
-                {features?.focusEditorMode !== false && (
-                  <Button
+            {/* Question Lock Status */}
+            <span className="hidden md:inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-amber-500/15 border border-amber-500/40 text-amber-300 font-mono text-[11px] font-bold">
+              <Lock className="w-3 h-3 text-amber-400" />
+              <span>LOCKED</span>
+            </span>
+
+            {/* Focus Editor Mode / View Question Toggle Button */}
+            {features?.focusEditorMode !== false && (
+              <Button
                     type="button"
                     variant="outline"
                     size="sm"
@@ -1608,62 +1594,6 @@ public class Main {
                 className={`relative h-full overflow-y-auto border-r border-[#c5a059]/30 transition-all duration-300 ${isFocusMode ? "w-0 hidden" : "w-full md:w-[45%] lg:w-[42%]"
                   } bg-[#0c0e15]/95 text-slate-200 p-6 space-y-6 select-text`}
               >
-                {/* Active Round Mission Indicator / Strict Question Lock Display */}
-                {(() => {
-                  const currentRoundQuestions = questionsList.filter(
-                    (q) => (question?.roundId ? q.roundId === question.roundId : true)
-                  );
-                  const currentRoundName =
-                    roundsList.find((r) => r.id === question?.roundId)?.name || "Current Round";
-
-                  if (timerSettings?.strictQuestionLocking || currentRoundQuestions.length <= 1) {
-                    return (
-                      <div className="flex items-center justify-between py-2 px-3 rounded-lg bg-[#0c0e15] border border-[#c5a059]/40 relative z-10 shadow-sm">
-                        <div className="flex items-center gap-2 overflow-hidden">
-                          <span className="px-2.5 py-0.5 rounded bg-[#ffd700]/15 text-[#ffd700] border border-[#ffd700]/40 font-cinzel text-xs font-bold shrink-0 flex items-center gap-1.5">
-                            <span className="w-1.5 h-1.5 rounded-full bg-[#ffd700] animate-ping" />
-                            {currentRoundName} Mission
-                          </span>
-                          <span className="text-xs font-cinzel text-slate-300 font-bold truncate">
-                            {question?.title}
-                          </span>
-                        </div>
-                        <div className="flex items-center gap-1 text-[10px] font-cinzel tracking-wider px-2 py-0.5 rounded bg-amber-500/15 text-amber-300 border border-amber-500/40 shrink-0">
-                          <Lock className="w-3 h-3 text-amber-400" />
-                          <span>LOCKED TO MISSION</span>
-                        </div>
-                      </div>
-                    );
-                  }
-
-                  return (
-                    <div className="flex items-center gap-2 overflow-x-auto pb-2 relative z-10 border-b border-[#c5a059]/30">
-                      {currentRoundQuestions.map((q, idx) => {
-                        const isActive = q.id === question?.id;
-                        return (
-                          <button
-                            key={q.id || idx}
-                            type="button"
-                            onClick={() => {
-                              setQuestion(q);
-                              setActiveQuestionId(q.id);
-                            }}
-                            className={`px-3 py-1.5 rounded-lg text-xs font-cinzel font-bold transition-all shrink-0 flex items-center gap-1.5 ${isActive
-                              ? "bg-[#ffd700] text-[#06070a] shadow-[0_0_12px_rgba(255,215,0,0.4)] ring-1 ring-[#ffd700]"
-                              : "bg-[#0c0e15] text-slate-300 border border-[#c5a059]/30 hover:border-[#ffd700]/50 hover:text-white"
-                              }`}
-                          >
-                            <span>Problem {idx + 1}</span>
-                            <span className="text-[10px] font-mono opacity-80 truncate max-w-[100px]">
-                              {q.title}
-                            </span>
-                          </button>
-                        );
-                      })}
-                    </div>
-                  );
-                })()}
-
                 {/* Question Header */}
                 <div className="space-y-2 relative z-10 border-b border-[#c5a059]/20 pb-3">
                   <div className="flex items-center justify-between">
@@ -1693,18 +1623,6 @@ public class Main {
                   </div>
                 )}
 
-                {/* Output Format */}
-                {question?.outputFormat && (
-                  <div className="space-y-2 relative z-10 text-xs sm:text-sm">
-                    <h3 className="font-cinzel text-xs uppercase font-bold text-[#e7ca7a] tracking-wider mb-1">
-                      Output Format
-                    </h3>
-                    <pre className="p-3 rounded-lg bg-[#06070a] border border-[#c5a059]/30 text-slate-200 font-mono text-xs whitespace-pre-wrap">
-                      {question?.outputFormat}
-                    </pre>
-                  </div>
-                )}
-
                 {/* Sample Test Cases */}
                 <div className="space-y-4 relative z-10">
                   <h3 className="font-cinzel text-xs uppercase font-bold text-[#e7ca7a] tracking-wider">
@@ -1720,39 +1638,10 @@ public class Main {
                         <span className="text-xs font-cinzel font-bold text-[#ffd700]">
                           Sample Case {idx + 1}
                         </span>
-                        <button
-                          type="button"
-                          onClick={() => copyTestCase(tc.input, idx)}
-                          className="flex items-center gap-1 text-[11px] text-slate-400 hover:text-[#ffd700] transition-colors"
-                        >
-                          {copiedIndex === idx ? (
-                            <>
-                              <Check className="w-3 h-3 text-emerald-400" /> Copied
-                            </>
-                          ) : (
-                            <>
-                              <Copy className="w-3 h-3" /> Copy Stdin
-                            </>
-                          )}
-                        </button>
                       </div>
 
                       <div>
-                        <div className="flex items-center justify-between mb-1">
-                          <span className="text-[11px] text-[#e7ca7a] font-cinzel font-bold">Input:</span>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setCustomStdin(tc.input);
-                              setConsoleTab("input");
-                            }}
-                            className="px-2.5 py-0.5 rounded bg-[#ffd700]/15 hover:bg-[#ffd700]/30 text-[#ffd700] border border-[#ffd700]/40 text-[11px] font-cinzel font-bold tracking-wider flex items-center gap-1 transition-all shadow-sm active:scale-95"
-                            title="Click to automatically fill input into Custom Input console and switch to input tab"
-                          >
-                            <Terminal className="w-3 h-3 text-[#ffd700]" />
-                            <span>Use</span>
-                          </button>
-                        </div>
+                        <span className="text-[11px] text-[#e7ca7a] font-cinzel font-bold block mb-1">Input:</span>
                         <pre className="p-2.5 rounded bg-[#0c0e15] border border-[#c5a059]/20 font-mono text-xs text-slate-200 whitespace-pre-wrap">
                           {tc.input}
                         </pre>
@@ -1764,13 +1653,6 @@ public class Main {
                           {tc.expectedOutput}
                         </pre>
                       </div>
-
-                      {tc.explanation && (
-                        <div className="text-xs text-slate-400 pt-1 border-t border-[#c5a059]/20 font-sans">
-                          <strong className="text-[#ffd700] font-cinzel">Explanation: </strong>
-                          {tc.explanation}
-                        </div>
-                      )}
                     </div>
                   ))}
                 </div>
@@ -1789,11 +1671,18 @@ public class Main {
                     sourceCode={sourceCode}
                     onChange={handleCodeChange}
                     autosaveStatus={autosaveStatus}
-                    onSave={() => handleManualSaveCode(true)}
+                    onSave={() => handleManualSaveCode(false)}
                     onPasteCode={handlePasteCode}
                     defaultTemplate={getStarterTemplate(language, question)}
                     cppDisabled={features?.cppCompiler === false}
                     javaDisabled={features?.javaCompiler === false}
+                    onRun={() => handleRunCode(customStdin || question?.sampleTestCases?.[0]?.input || "")}
+                    isRunning={isRunning}
+                    runDisabled={
+                      features?.customRun === false ||
+                      (language === "cpp" && features?.cppCompiler === false) ||
+                      (language === "java" && features?.javaCompiler === false)
+                    }
                   />
                 </div>
 
@@ -1881,9 +1770,6 @@ public class Main {
                     <div className="flex items-center gap-2 border-b border-[#ffd700]/25 pb-2.5">
                       <Wand2 className="w-4 h-4 text-[#ffd700]" />
                       <span className="font-cinzel font-bold text-xs sm:text-sm tracking-widest text-[#ffd700] uppercase">
-                        Harry Potter
-                      </span>
-                      <span className="text-[10px] font-mono text-slate-400 ml-auto uppercase bg-[#ffd700]/10 border border-[#ffd700]/30 px-2 py-0.5 rounded-full">
                         Submission Decree
                       </span>
                     </div>
@@ -1949,19 +1835,12 @@ public class Main {
                     <div className="absolute inset-0 rounded-full bg-[#ffd700]/25 blur-2xl animate-pulse" />
                     <Image
                       src="/hp-assets/harry-chibi.png"
-                      alt="Harry Potter"
+                      alt="Guide Avatar"
                       fill
                       sizes="128px"
                       className="object-contain drop-shadow-[0_10px_25px_rgba(0,0,0,0.95)]"
                       priority
                     />
-                  </div>
-
-                  {/* 4. Bottom Character Role Label */}
-                  <div className="text-center pointer-events-none">
-                    <span className="font-cinzel text-xs font-extrabold tracking-widest text-[#ffd700] uppercase drop-shadow-[0_2px_10px_rgba(255,215,0,0.6)]">
-                      Gryffindor Seeker
-                    </span>
                   </div>
                 </div>
               </div>
@@ -2047,8 +1926,123 @@ public class Main {
                 })}
               </div>
             )}
-          </>
-        )}
+
+            {/* Auto-Submission Evaluation Modal Popup */}
+            {autoSubmitModal?.isOpen && (
+              <div className="fixed inset-0 z-[110] bg-black/90 backdrop-blur-md flex items-center justify-center p-4 select-none animate-fadeIn">
+                <div className="flex flex-col items-center w-full max-w-lg space-y-0 relative animate-modal-pop">
+                  {/* Speech Bubble */}
+                  <div className="relative w-full p-6 sm:p-7 rounded-2xl bg-[#0b101d]/98 backdrop-blur-xl border-2 border-[#ffd700] shadow-[0_0_50px_rgba(255,215,0,0.35)] text-left space-y-5">
+                    <div className="flex items-center gap-2 border-b border-[#ffd700]/25 pb-3">
+                      <Clock className="w-5 h-5 text-[#ffd700]" />
+                      <span className="font-cinzel font-bold text-sm tracking-widest text-[#ffd700] uppercase">
+                        Autosubmission Report
+                      </span>
+                    </div>
+
+                    <div className="space-y-2">
+                      <h3 className="font-cinzel text-xl font-bold text-white tracking-wide">
+                        {autoSubmitModal.title}
+                      </h3>
+                      <p className="text-xs text-slate-300 font-sans leading-relaxed">
+                        {autoSubmitModal.message}
+                      </p>
+                    </div>
+
+                    {/* Saving and Transition Progress Indicator (Marks and Testcases Hidden) */}
+                    <div className="p-4 rounded-xl bg-[#0c0e15] border border-[#c5a059]/30 flex items-center justify-center gap-3">
+                      <Loader2 className="w-5 h-5 text-[#ffd700] animate-spin" />
+                      <span className="font-mono text-xs text-[#ffd700] tracking-wider uppercase">
+                        {autoSubmitModal.isEvaluating
+                          ? "Saving & Submitting Code..."
+                          : autoSubmitModal.isFinalQuestion
+                          ? "Finalizing tournament results..."
+                          : "Advancing to next question..."}
+                      </span>
+                    </div>
+
+                    {/* Action Button */}
+                    {!autoSubmitModal.isEvaluating && (
+                      <div className="pt-2">
+                        {autoSubmitModal.isFinalQuestion ? (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              releaseAll();
+                              router.push("/exam/completed");
+                            }}
+                            className="btn-ww-primary w-full py-3.5 px-6 rounded-xl font-cinzel font-bold text-xs uppercase tracking-widest flex items-center justify-center gap-2 shadow-[0_0_20px_rgba(255,215,0,0.4)]"
+                          >
+                            <span>Tournament Finished — View Final Results</span>
+                            <CheckCircle2 className="w-4 h-4" />
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              if (autoSubmitModal.nextQuestionId) {
+                                advanceToNextQuestion(autoSubmitModal.nextQuestionId);
+                              }
+                            }}
+                            className="btn-ww-primary w-full py-3.5 px-6 rounded-xl font-cinzel font-bold text-xs uppercase tracking-widest flex items-center justify-center gap-2 shadow-[0_0_20px_rgba(255,215,0,0.4)]"
+                          >
+                            <span>Proceed to Next Question</span>
+                            <ChevronRight className="w-4 h-4" />
+                          </button>
+                        )}
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Downward Speech Bubble Triangular Notch */}
+                  <div className="relative flex justify-center -mt-[2px] z-10 pointer-events-none">
+                    <div className="w-0 h-0 border-l-[11px] border-l-transparent border-r-[11px] border-r-transparent border-t-[11px] border-t-[#ffd700]" />
+                  </div>
+
+                  {/* Chibi Character in Center */}
+                  <div className="relative w-28 h-36 sm:w-32 sm:h-40 flex items-center justify-center my-1 pointer-events-none">
+                    <div className="absolute inset-0 rounded-full bg-[#ffd700]/25 blur-2xl animate-pulse" />
+                    <Image
+                      src="/hp-assets/harry-chibi.png"
+                      alt="Guide Avatar"
+                      fill
+                      sizes="128px"
+                      className="object-contain drop-shadow-[0_10px_25px_rgba(0,0,0,0.95)]"
+                      priority
+                    />
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* 5-Minute Warning Floating Toast Alert */}
+            {show5MinWarningToast && (
+              <div className="fixed top-16 right-6 z-[9999] max-w-md w-full p-4 rounded-2xl bg-amber-950/95 backdrop-blur-xl border-2 border-amber-500 shadow-[0_0_30px_rgba(245,158,11,0.5)] animate-in fade-in slide-in-from-top-4 duration-300 select-none">
+                <div className="flex items-start justify-between gap-3 mb-2">
+                  <div className="flex items-center gap-2">
+                    <div className="w-7 h-7 rounded-lg flex items-center justify-center shrink-0 bg-amber-500/20 text-amber-300 border border-amber-500/50 animate-bounce">
+                      <Clock className="w-4 h-4" />
+                    </div>
+                    <span className="text-[10px] font-mono font-bold uppercase px-2 py-0.5 rounded bg-amber-500/20 text-amber-200 border border-amber-500/40">
+                      TIME WARNING
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setShow5MinWarningToast(false)}
+                    className="text-slate-400 hover:text-white p-1 rounded"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+                <div className="font-cinzel font-bold text-amber-300 text-sm mb-1">
+                  5 Minutes Remaining!
+                </div>
+                <p className="text-xs text-amber-100/90 font-sans leading-relaxed">
+                  You have less than 5 minutes left for this question! Complete your code logic now. When the timer reaches 00:00, your code will be automatically submitted and evaluated for marks.
+                </p>
+              </div>
+            )}
       </div>
     </>
   );

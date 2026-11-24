@@ -9,7 +9,6 @@ import {
   RotateCcw,
   AlertTriangle,
   CheckCircle2,
-  Save,
   Clock,
   Shield,
   Send,
@@ -26,7 +25,6 @@ export default function EventManagementPage() {
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [saveSuccess, setSaveSuccess] = useState<string | null>(null);
   const [isUpdating, setIsUpdating] = useState<boolean>(false);
-  const [durationInput, setDurationInput] = useState<number>(120);
 
   // Live countdown timer state for when event is LIVE
   const [timeRemainingSec, setTimeRemainingSec] = useState<number | null>(null);
@@ -38,9 +36,6 @@ export default function EventManagementPage() {
         if (data.success && data.config) {
           const evt = data.config.event;
           setConfig(evt);
-          if (evt.durationMinutes) {
-            setDurationInput(Number(evt.durationMinutes));
-          }
         }
       })
       .finally(() => setIsLoading(false));
@@ -213,7 +208,6 @@ export default function EventManagementPage() {
     return `${mins.toString().padStart(2, "0")}:${secs.toString().padStart(2, "0")}`;
   };
 
-  const presetDurations = [60, 90, 100, 120, 180];
 
   return (
     <div className="space-y-6 max-w-5xl mx-auto">
@@ -221,16 +215,10 @@ export default function EventManagementPage() {
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-extrabold text-white">Event Lifecycle Management</h1>
-          <p className="text-xs text-slate-400">
-            Control the live operational state, emergency pauses, opening/closing, and official status of NATIONAL LEVEL CODATHAN 2k26.
-          </p>
         </div>
 
         <div className="flex items-center gap-3">
           {getStatusBadge(config.status)}
-          <Button variant="cyan" size="sm" loading={isUpdating} onClick={() => saveEventSettings()}>
-            <Save className="w-3.5 h-3.5 mr-1" /> Save Settings
-          </Button>
         </div>
       </div>
 
@@ -281,7 +269,7 @@ export default function EventManagementPage() {
               </span>
             </div>
             <p className="text-[11px] text-slate-400">
-              Read-Only: Event &amp; question timers cannot be modified here. All duration rules are strictly managed via the dedicated <strong className="text-amber-400 font-mono">12. Timer &amp; Duration Settings</strong> navigation module.
+              Read-Only: Event &amp; question timers cannot be modified here. All duration rules are strictly managed via the dedicated <strong className="text-amber-400 font-mono">Timer &amp; Duration Settings</strong> navigation module.
             </p>
           </div>
 
@@ -346,76 +334,6 @@ export default function EventManagementPage() {
           >
             <RotateCcw className="w-4 h-4 mr-1.5" /> Reset Event
           </Button>
-        </div>
-
-        <div className="flex flex-wrap gap-2 pt-2 border-t border-slate-800 text-xs">
-          <button
-            type="button"
-            onClick={() => handleAction("registration_open", "OPEN REGISTRATION")}
-            className="px-3 py-1.5 rounded-lg bg-navy-950 border border-slate-700 text-slate-300 hover:text-white hover:border-cyan-500"
-          >
-            Open Registration
-          </button>
-          <button
-            type="button"
-            onClick={() => handleAction("registration_closed", "CLOSE REGISTRATION")}
-            className="px-3 py-1.5 rounded-lg bg-navy-950 border border-slate-700 text-slate-300 hover:text-white hover:border-amber-500"
-          >
-            Close Registration
-          </button>
-          <button
-            type="button"
-            onClick={() => handleAction("waiting", "SET WAITING STATE")}
-            className="px-3 py-1.5 rounded-lg bg-navy-950 border border-slate-700 text-slate-300 hover:text-white hover:border-cyan-500"
-          >
-            Set Waiting State
-          </button>
-          <button
-            type="button"
-            onClick={() => handleAction("ready_to_start", "MARK READY")}
-            className="px-3 py-1.5 rounded-lg bg-navy-950 border border-slate-700 text-slate-300 hover:text-white hover:border-cyan-500"
-          >
-            Mark Ready to Start
-          </button>
-        </div>
-      </div>
-
-      {/* Event Details Configuration Form */}
-      <div className="p-6 rounded-2xl bg-slate-900 border border-slate-800 space-y-4 shadow-xl">
-        <h3 className="text-sm font-bold text-white uppercase tracking-wider">
-          Event Metadata
-        </h3>
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <div>
-            <label className="block text-xs font-semibold text-slate-300 mb-1">Event Name</label>
-            <input
-              type="text"
-              value={config.name}
-              onChange={(e) => setConfig({ ...config, name: e.target.value })}
-              className="w-full px-3 py-2 rounded-lg bg-navy-950 border border-slate-700 text-white text-xs"
-            />
-          </div>
-
-          <div>
-            <label className="block text-xs font-semibold text-slate-300 mb-1">Timezone</label>
-            <input
-              type="text"
-              value={config.timezone}
-              onChange={(e) => setConfig({ ...config, timezone: e.target.value })}
-              className="w-full px-3 py-2 rounded-lg bg-navy-950 border border-slate-700 text-white text-xs font-mono"
-            />
-          </div>
-
-          <div className="sm:col-span-2">
-            <label className="block text-xs font-semibold text-slate-300 mb-1">Event Description</label>
-            <textarea
-              rows={3}
-              value={config.description}
-              onChange={(e) => setConfig({ ...config, description: e.target.value })}
-              className="w-full px-3 py-2 rounded-lg bg-navy-950 border border-slate-700 text-white text-xs leading-relaxed"
-            />
-          </div>
         </div>
       </div>
     </div>

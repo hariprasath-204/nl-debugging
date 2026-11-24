@@ -21,8 +21,8 @@ import { TimerSettingsConfig } from "@/types";
 
 export default function TimerSettingsPage() {
   const [timerSettings, setTimerSettings] = useState<TimerSettingsConfig>({
-    totalEventMinutes: 120,
-    perQuestionMinutes: 30,
+    totalEventMinutes: 0,
+    perQuestionMinutes: 0,
     enablePerQuestionTimer: true,
     strictRoundLocking: true,
     strictQuestionLocking: true,
@@ -40,11 +40,18 @@ export default function TimerSettingsPage() {
       const data = await res.json();
       if (data.success && data.config) {
         if (data.config.timerSettings) {
-          setTimerSettings(data.config.timerSettings);
+          setTimerSettings({
+            ...data.config.timerSettings,
+            totalEventMinutes: Number(data.config.timerSettings.totalEventMinutes || data.config.event?.durationMinutes || 0),
+            perQuestionMinutes: Number(data.config.timerSettings.perQuestionMinutes || 0),
+            enablePerQuestionTimer: true,
+            autoSubmitOnQuestionExpiry: true,
+          });
         } else if (data.config.event?.durationMinutes) {
           setTimerSettings((prev) => ({
             ...prev,
-            totalEventMinutes: Number(data.config.event.durationMinutes) || 120,
+            totalEventMinutes: Number(data.config.event.durationMinutes || 0),
+            perQuestionMinutes: Number(data.config.event.perQuestionMinutes || 0),
           }));
         }
       }
@@ -70,10 +77,12 @@ export default function TimerSettingsPage() {
           section: "timerSettings",
           data: {
             ...timerSettings,
-            enablePerQuestionTimer: false,
-            autoSubmitOnQuestionExpiry: false,
+            totalEventMinutes: Number(timerSettings.totalEventMinutes || 0),
+            perQuestionMinutes: Number(timerSettings.perQuestionMinutes || 0),
+            enablePerQuestionTimer: true,
+            autoSubmitOnQuestionExpiry: true,
           },
-          reason: `Admin updated Event (${timerSettings.totalEventMinutes}m) Timer & Progression Rules`,
+          reason: `Admin updated Timer Rules: Question Timer = ${timerSettings.perQuestionMinutes}m, Total Event = ${timerSettings.totalEventMinutes}m`,
         }),
       });
 
@@ -92,6 +101,7 @@ export default function TimerSettingsPage() {
   };
 
   const totalPresets = [60, 90, 100, 120, 180];
+  const questionPresets = [10, 15, 20, 25, 30, 45, 60];
 
   if (isLoading) {
     return (
@@ -196,11 +206,73 @@ export default function TimerSettingsPage() {
           </div>
         </div>
 
-        {/* Section 2: Strict Round & Question Progression Decrees */}
+        {/* Section 2: Individual Question Countdown Timer */}
+        <div className="p-6 sm:p-7 rounded-2xl bg-[#0c0e15] border border-[#c5a059]/40 shadow-[0_0_25px_rgba(197,160,89,0.15)] space-y-5 transition-all duration-300">
+          <div className="flex items-center gap-2.5 text-[#ffd700] font-cinzel font-bold text-sm tracking-wider uppercase border-b border-[#c5a059]/30 pb-3">
+            <Timer className="w-5 h-5 text-[#ffd700]" />
+            <span>2. Individual Question Countdown Timer (Participant Panel)</span>
+          </div>
+          <p className="text-xs text-slate-300 leading-relaxed font-sans">
+            Configures the countdown duration for each individual problem. In the participant terminal, the overall event timer is hidden and only this question countdown runs. When it reaches 0, the code is auto-saved and auto-submitted with proportional marks awarded for any passed testcases.
+          </p>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-5 pt-1">
+            <div>
+              <label className="block text-xs font-bold text-[#e7ca7a] font-cinzel mb-2 uppercase tracking-wider">
+                Question Duration (Minutes)
+              </label>
+              <div className="flex items-center gap-3">
+                <input
+                  type="number"
+                  min={1}
+                  max={180}
+                  value={timerSettings.perQuestionMinutes || 30}
+                  onChange={(e) =>
+                    setTimerSettings({
+                      ...timerSettings,
+                      perQuestionMinutes: Math.max(1, parseInt(e.target.value) || 0),
+                    })
+                  }
+                  className="w-36 px-3.5 py-2.5 rounded-xl bg-[#06070a] border border-[#c5a059]/40 text-[#ffd700] font-mono font-bold text-base focus:border-[#ffd700] focus:ring-1 focus:ring-[#ffd700]/30 focus:outline-none transition-all shadow-inner"
+                />
+                <span className="text-xs text-slate-400 font-cinzel font-bold">Minutes per Question</span>
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold text-[#e7ca7a] font-cinzel mb-2 uppercase tracking-wider">
+                Quick Presets
+              </label>
+              <div className="flex flex-wrap gap-2">
+                {questionPresets.map((mins) => (
+                  <button
+                    key={mins}
+                    type="button"
+                    onClick={() =>
+                      setTimerSettings({
+                        ...timerSettings,
+                        perQuestionMinutes: mins,
+                      })
+                    }
+                    className={`px-3 py-1.5 rounded-lg text-xs font-mono font-bold transition-all ${
+                      (timerSettings.perQuestionMinutes || 30) === mins
+                        ? "bg-gradient-to-r from-[#9e7832] via-[#c5a059] to-[#ffd700] text-[#06070a] shadow-md shadow-[#ffd700]/25 border border-[#ffe89e]"
+                        : "bg-[#06070a] text-slate-300 border border-[#c5a059]/40 hover:border-[#ffd700] hover:text-[#ffd700]"
+                    }`}
+                  >
+                    {mins}m
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Section 3: Strict Round & Question Progression Decrees */}
         <div className="p-6 sm:p-7 rounded-2xl bg-[#0c0e15] border border-[#c5a059]/40 shadow-[0_0_25px_rgba(197,160,89,0.15)] space-y-5 transition-all duration-300">
           <div className="flex items-center gap-2.5 text-[#ffd700] font-cinzel font-bold text-sm tracking-wider uppercase border-b border-[#c5a059]/30 pb-3">
             <Lock className="w-5 h-5 text-[#ffd700]" />
-            <span>2. Strict Round &amp; Question Progression Decrees</span>
+            <span>3. Strict Progression Decrees</span>
           </div>
           <p className="text-xs text-slate-300 leading-relaxed font-sans">
             Enforces strict competitive sequence gating. Round 1 locks all subsequent rounds until completed, and question selection locks the editor terminal until finalized.

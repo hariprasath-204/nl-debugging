@@ -8,7 +8,7 @@ export default function RedirectToUnifiedControl() {
   const router = useRouter();
 
   useEffect(() => {
-    router.replace("/admin/feature-management");
+    router.replace("/admin/dashboard");
   }, [router]);
 
   return (

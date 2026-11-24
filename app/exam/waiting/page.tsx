@@ -207,31 +207,19 @@ export default function ExamWaitingPage() {
               <span className="text-xs text-slate-400 font-sans">{team.teamName}</span>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
               {team.members?.map((m: any, idx: number) => (
                 <div
                   key={idx}
-                  className="p-3 rounded-lg bg-[#0c0e15] border border-[#c5a059]/20 flex items-center gap-3"
+                  className="p-3.5 rounded-lg bg-[#0c0e15] border border-[#c5a059]/20 flex flex-col justify-center space-y-1"
                 >
-                  <div className="w-10 h-12 rounded bg-slate-900 border border-[#c5a059]/30 overflow-hidden shrink-0">
-                    {m.photoUrl ? (
-                      <img src={m.photoUrl} alt={m.name} className="w-full h-full object-cover" />
-                    ) : (
-                      <div className="w-full h-full flex items-center justify-center text-[10px] text-slate-500 font-sans">
-                        No Pic
-                      </div>
-                    )}
-                  </div>
-                  <div className="truncate text-xs">
-                    <span className="font-cinzel font-bold text-slate-200 block truncate flex items-center gap-1">
-                      {m.name}
-                      {m.isLeader && <Crown className="w-3 h-3 text-[#ffd700] shrink-0" />}
-                    </span>
-                    <span className="text-slate-400 font-mono text-[11px] block">{m.registerNumber}</span>
-                    <span className="text-emerald-400 text-[10px] flex items-center gap-1">
-                      <CheckCircle2 className="w-3 h-3" /> Ready
-                    </span>
-                  </div>
+                  <span className="font-cinzel font-bold text-slate-200 block truncate flex items-center gap-1.5 text-xs sm:text-sm">
+                    {m.name}
+                    {m.isLeader && <Crown className="w-3.5 h-3.5 text-[#ffd700] shrink-0" />}
+                  </span>
+                  <span className="text-slate-400 font-mono text-[11px] sm:text-xs block">
+                    {m.registerNumber}
+                  </span>
                 </div>
               ))}
             </div>

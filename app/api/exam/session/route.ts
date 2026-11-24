@@ -80,7 +80,7 @@ export async function POST(req: Request) {
       config.timerSettings?.totalEventMinutes ||
       config.event?.durationMinutes ||
       config.examination?.durationMinutes ||
-      120
+      0
     );
     const DURATION_MS = durationMinutes * 60 * 1000;
 
@@ -137,11 +137,11 @@ export async function POST(req: Request) {
 
     const timerSettings = config.timerSettings || {
       totalEventMinutes: durationMinutes,
-      perQuestionMinutes: 30,
-      enablePerQuestionTimer: false,
+      perQuestionMinutes: 0,
+      enablePerQuestionTimer: true,
       strictRoundLocking: true,
       strictQuestionLocking: true,
-      autoSubmitOnQuestionExpiry: false,
+      autoSubmitOnQuestionExpiry: true,
     };
 
     return NextResponse.json({
@@ -164,7 +164,7 @@ export async function POST(req: Request) {
         activeQuestionDeadlineAt: 0,
         completedQuestionIds: team.completedQuestionIds || [],
         timerSettings,
-        perQuestionMinutes: Number(timerSettings.perQuestionMinutes || 30),
+        perQuestionMinutes: Number(timerSettings.perQuestionMinutes || 0),
         latestDraft: existingDraft || {
           questionId: activeQuestion?.id,
           language: "cpp",

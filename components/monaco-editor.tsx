@@ -2,9 +2,10 @@
 
 import React, { useState } from "react";
 import dynamic from "next/dynamic";
-import { Code2, RotateCcw, Check, Loader2, AlertCircle, Save } from "lucide-react";
+import { Code2, RotateCcw, Check, Loader2, AlertCircle, Save, Play } from "lucide-react";
 import { normalizeCodeNewlines } from "@/lib/utils";
 import { modalConfirm } from "./ui/modal-popup";
+import { Button } from "./ui/button";
 
 // Dynamically import Monaco Editor to avoid SSR window errors
 const Editor = dynamic(() => import("@monaco-editor/react"), {
@@ -29,6 +30,9 @@ interface MonacoEditorProps {
   defaultTemplate?: string;
   cppDisabled?: boolean;
   javaDisabled?: boolean;
+  onRun?: () => void;
+  isRunning?: boolean;
+  runDisabled?: boolean;
 }
 
 export function MonacoEditor({
@@ -43,8 +47,11 @@ export function MonacoEditor({
   defaultTemplate = "",
   cppDisabled = false,
   javaDisabled = false,
+  onRun,
+  isRunning = false,
+  runDisabled = false,
 }: MonacoEditorProps) {
-  const [fontSize, setFontSize] = useState<number>(14);
+  const [fontSize, setFontSize] = useState<number>(20);
   const [hasMonacoFailed, setHasMonacoFailed] = useState<boolean>(false);
 
   const handleResetCode = async () => {
@@ -139,24 +146,23 @@ export function MonacoEditor({
             </button>
           )}
 
-          <div className="flex items-center gap-1 text-xs text-slate-400 bg-navy-950 px-2 py-1 rounded border border-slate-800">
-            <span>Font:</span>
-            <button
+          {/* Run Code Button (replaces Font button) */}
+          {onRun && (
+            <Button
               type="button"
-              onClick={() => setFontSize((s) => Math.max(12, s - 1))}
-              className="px-1 hover:text-white"
+              variant="cyan"
+              size="sm"
+              onClick={onRun}
+              disabled={isRunning || runDisabled}
+              title={runDisabled ? "Run is disabled by administrator" : "Run Code"}
+              className={`!py-1 !px-3.5 text-xs font-cinzel font-bold shadow-[#ffd700]/20 ${
+                runDisabled ? "opacity-50 cursor-not-allowed" : ""
+              }`}
             >
-              -
-            </button>
-            <span className="font-mono text-cyan-300">{fontSize}px</span>
-            <button
-              type="button"
-              onClick={() => setFontSize((s) => Math.min(22, s + 1))}
-              className="px-1 hover:text-white"
-            >
-              +
-            </button>
-          </div>
+              <Play className="w-3.5 h-3.5 mr-1.5 fill-current" />
+              <span>{isRunning ? "Running..." : "Run Code"}</span>
+            </Button>
+          )}
 
           <button
             type="button"
@@ -221,7 +227,8 @@ export function MonacoEditor({
               if (text && onPasteCode) onPasteCode(text);
             }}
             readOnly={readOnly}
-            className="w-full h-full p-4 font-mono text-sm bg-navy-950 text-slate-100 border-none outline-none resize-none leading-relaxed"
+            style={{ fontSize: `${fontSize}px` }}
+            className="w-full h-full p-4 font-mono bg-navy-950 text-slate-100 border-none outline-none resize-none leading-relaxed"
           />
         )}
       </div>
