@@ -1,4 +1,4 @@
-# CODATHAN 2K27 - API Documentation
+# DEBUGGING 2K27 - API Documentation
 
 All sensitive operations, biometric evaluation, and compiler communication pass strictly through server-side Next.js route handlers.
 
@@ -17,7 +17,7 @@ Authenticates a team and binds the current hardware device to an atomic session 
   }
   ```
 - **Responses:**
-  - `200 OK`: Login successful, sets HttpOnly `codathan_session_token` cookie.
+  - `200 OK`: Login successful, sets HttpOnly `debugging_session_token` cookie.
   - `409 Conflict`: `ALREADY_LOGGED_IN` - Another computer is actively bound to this team.
   - `403 Forbidden`: Registration pending approval or rejected.
 

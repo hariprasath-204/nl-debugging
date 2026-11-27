@@ -248,7 +248,7 @@ export default function RegistrationsManagementPage() {
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;
-    link.download = "codathan_teams_template.csv";
+    link.download = "debugging_teams_template.csv";
     link.click();
     URL.revokeObjectURL(url);
   };
@@ -473,7 +473,7 @@ export default function RegistrationsManagementPage() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `codathan_teams_export_${Date.now()}.csv`;
+    a.download = `debugging_teams_export_${Date.now()}.csv`;
     a.click();
   };
 

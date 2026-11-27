@@ -1,5 +1,5 @@
 // Test OnlineCompiler.io API endpoint
-const apiKey = "a6ed2c1539a350079a242c2c2deecc36";
+const apiKey = process.env.ONLINECOMPILER_API_KEY || "ccb79ad09699924cb025d0ba0b6690ed";
 const apiUrl = "https://api.onlinecompiler.io/api/v2/piston/execute";
 
 async function testCompiler() {
@@ -12,7 +12,7 @@ async function testCompiler() {
     files: [
       {
         name: "main.cpp",
-        content: `#include <iostream>\nusing namespace std;\nint main() { cout << "CODATHAN_CPP_OK" << endl; return 0; }`
+        content: `#include <iostream>\nusing namespace std;\nint main() { cout << "DEBUGGING_CPP_OK" << endl; return 0; }`
       }
     ],
     stdin: ""

@@ -31,7 +31,7 @@ export default function ExamEndedPage() {
       } catch (_) {}
     }
 
-    const tId = sessionStorage.getItem("codathan_team_id") || localStorage.getItem("codathan_team_id");
+    const tId = sessionStorage.getItem("debugging_team_id") || localStorage.getItem("debugging_team_id");
     if (tId) setTeamId(tId);
   }, []);
 
@@ -50,7 +50,7 @@ export default function ExamEndedPage() {
             Event Ended
           </h1>
           <p className="text-xs text-slate-400 font-sans">
-            NATIONAL LEVEL CODATHAN 2k26 has officially been concluded by the event administration.
+            NATIONAL LEVEL DEBUGGING 2k26 has officially been concluded by the event administration.
           </p>
         </div>
 

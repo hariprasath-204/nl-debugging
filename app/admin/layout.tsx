@@ -28,6 +28,7 @@ import {
   ClipboardCopy,
   EyeOff,
   FileCode2,
+  Code2,
   Cloud,
   Sliders,
   Shield,
@@ -55,7 +56,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
       setIsAuthorized(true);
       return;
     }
-    const auth = sessionStorage.getItem("codathan_admin_auth");
+    const auth = sessionStorage.getItem("debugging_admin_auth");
     if (!auth) {
       router.push("/admin/login");
       return;
@@ -63,8 +64,8 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
 
     // Load admin user profile
     const userStr =
-      sessionStorage.getItem("codathan_admin_user") ||
-      localStorage.getItem("codathan_admin_user");
+      sessionStorage.getItem("debugging_admin_user") ||
+      localStorage.getItem("debugging_admin_user");
     if (userStr) {
       try {
         const parsed: CurrentAdminUser = JSON.parse(userStr);
@@ -129,6 +130,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     {
       category: "Examination & Evaluation",
       items: [
+        { label: "Language Settings", href: "/admin/languages", icon: Code2 },
         { label: "Round Setting", href: "/admin/rounds", icon: Layers },
         { label: "Question Setting", href: "/admin/questions", icon: HelpCircle },
         { label: "Timer & Duration Settings", href: "/admin/timer-settings", icon: Clock },
@@ -187,9 +189,9 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     .filter((group) => group.items.length > 0);
 
   const handleLogout = () => {
-    sessionStorage.removeItem("codathan_admin_auth");
-    sessionStorage.removeItem("codathan_admin_user");
-    localStorage.removeItem("codathan_admin_user");
+    sessionStorage.removeItem("debugging_admin_auth");
+    sessionStorage.removeItem("debugging_admin_user");
+    localStorage.removeItem("debugging_admin_user");
     router.push("/admin/login");
   };
 

@@ -19,6 +19,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { modalAlert, modalConfirm } from "@/components/ui/modal-popup";
 import { EventConfig, EventStatus } from "@/types";
+import { getSyncedNow, syncWithServerTime } from "@/lib/time-sync";
 
 export default function EventManagementPage() {
   const [config, setConfig] = useState<EventConfig | null>(null);
@@ -30,9 +31,13 @@ export default function EventManagementPage() {
   const [timeRemainingSec, setTimeRemainingSec] = useState<number | null>(null);
 
   const fetchConfig = () => {
+    const reqStart = Date.now();
     fetch("/api/config")
       .then((r) => r.json())
       .then((data) => {
+        if (data.serverNow || data.serverTime) {
+          syncWithServerTime(data.serverNow || data.serverTime, reqStart);
+        }
         if (data.success && data.config) {
           const evt = data.config.event;
           setConfig(evt);
@@ -54,7 +59,7 @@ export default function EventManagementPage() {
 
     const updateTimer = () => {
       const endMs = new Date(config.examEndAt).getTime();
-      const diff = Math.max(0, Math.floor((endMs - Date.now()) / 1000));
+      const diff = Math.max(0, Math.floor((endMs - getSyncedNow()) / 1000));
       setTimeRemainingSec(diff);
     };
 
@@ -128,7 +133,7 @@ export default function EventManagementPage() {
     let message = `Are you sure you want to ${label} the event? This affects all participating teams in real-time.`;
 
     if (status === "live") {
-      message = `Start NATIONAL LEVEL CODATHAN 2k26 now? This will launch the synchronized ${mins}-minute countdown across all participant terminals simultaneously.`;
+      message = `Start NATIONAL LEVEL DEBUGGING 2k26 now? This will launch the synchronized ${mins}-minute countdown across all participant terminals simultaneously.`;
     } else if (status === "ended") {
       message = `Are you sure you want to END the event? Active participant terminals will be immediately stopped and redirected to the Ended page.`;
     }

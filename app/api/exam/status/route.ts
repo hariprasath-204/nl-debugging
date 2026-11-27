@@ -34,6 +34,8 @@ export async function GET(req: Request) {
     let teamExamStatus = null;
     let teamAnnouncements: Announcement[] = [];
     const allAnnouncements: Announcement[] = config.announcements || [];
+    let questionRemainingSeconds: number | null = null;
+    let activeQuestionStartedAt: number | null = null;
 
     if (teamId) {
       const team = await getTeamAsync(teamId);
@@ -41,6 +43,14 @@ export async function GET(req: Request) {
         teamExamStatus = team.examStatus;
         const tabSwitchCount = getTeamTabSwitchCount(teamId);
         const copyPasteCount = getTeamCopyPasteCount(teamId);
+
+        // Compute Server-Authoritative Question Timer
+        const perQMinutes = Number(config.timerSettings?.perQuestionMinutes || 0);
+        if (perQMinutes > 0 && team.activeQuestionStartedAt) {
+          const elapsed = Math.max(0, Math.floor((now - team.activeQuestionStartedAt) / 1000));
+          questionRemainingSeconds = Math.max(0, perQMinutes * 60 - elapsed);
+          activeQuestionStartedAt = team.activeQuestionStartedAt;
+        }
 
         teamAnnouncements = allAnnouncements.filter((ann) => {
           if (ann.published === false) return false;
@@ -66,8 +76,21 @@ export async function GET(req: Request) {
     const notificationsAllowed = config.features?.participantNotifications !== false;
     const finalAnnouncements = notificationsAllowed ? teamAnnouncements : [];
 
+    // Calculate synchronized Grace Timer if event has been marked ended by admin
+    let graceEndAt: string | null = null;
+    let graceSecondsRemaining: number | null = null;
+    if (config.event.status === "ended") {
+      const graceEndMs = config.event.graceEndAt
+        ? new Date(config.event.graceEndAt).getTime()
+        : (config.event.eventEndAt ? new Date(config.event.eventEndAt).getTime() + 60000 : now + 60000);
+      graceEndAt = new Date(graceEndMs).toISOString();
+      graceSecondsRemaining = Math.max(0, Math.floor((graceEndMs - now) / 1000));
+    }
+
     return NextResponse.json({
       success: true,
+      serverNow: now,
+      serverTime: now,
       eventStatus: config.event.status,
       isLive: config.event.status === "live",
       isPaused: config.event.status === "paused",
@@ -79,11 +102,15 @@ export async function GET(req: Request) {
       perQuestionMinutes: Number(config.timerSettings?.perQuestionMinutes || 0),
       examStartAt: config.event.examStartAt,
       examEndAt: config.event.examEndAt,
+      graceEndAt,
+      graceSecondsRemaining,
       deadlineAt: examEndTimestamp,
-      serverNow: now,
       remainingMs,
+      remainingSeconds: Math.floor(remainingMs / 1000),
       isExpired,
       teamExamStatus,
+      questionRemainingSeconds,
+      activeQuestionStartedAt,
       announcements: finalAnnouncements,
     });
   } catch (err: any) {

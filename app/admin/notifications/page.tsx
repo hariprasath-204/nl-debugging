@@ -176,18 +176,15 @@ export default function NotificationManagementPage() {
     setAnnouncements(updated);
 
     try {
-      const res = await fetch("/api/config", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          section: "announcements",
-          data: updated,
-          reason: `Revoked announcement ID ${id}`,
-        }),
+      const res = await fetch(`/api/config?announcementId=${encodeURIComponent(id)}`, {
+        method: "DELETE",
       });
       const data = await res.json();
       if (data.success && data.config) {
         setAnnouncements(normalizeAnnouncements(data.config.announcements));
+      } else {
+        alert(data.error || "Failed to delete announcement.");
+        setAnnouncements(currentList);
       }
     } catch (e) {
       alert("Failed to delete announcement.");
@@ -309,7 +306,7 @@ export default function NotificationManagementPage() {
               applyPreset({
                 title: "⚠️ INTEGRITY NOTICE: External Paste Detected!",
                 message:
-                  "External clipboard pasting has been logged. Codathon rules require all code to be authored inside this IDE. Any plagiarized code will result in automatic score nullification.",
+                  "External clipboard pasting has been logged. Debugging rules require all code to be authored inside this IDE. Any plagiarized code will result in automatic score nullification.",
                 target: "copy_paste",
                 priority: "high",
               })

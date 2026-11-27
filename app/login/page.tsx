@@ -29,17 +29,17 @@ export default function LoginPage() {
   const [deviceId, setDeviceId] = useState<string>("");
 
   useEffect(() => {
-    let id = localStorage.getItem("codathan_device_id");
+    let id = localStorage.getItem("debugging_device_id");
     if (!id) {
       id = `dev-${Math.random().toString(36).substring(2, 10)}-${Date.now()}`;
-      localStorage.setItem("codathan_device_id", id);
+      localStorage.setItem("debugging_device_id", id);
     }
     setDeviceId(id);
 
     // Clean any legacy persistent candidate tokens so the login form is always presented
-    localStorage.removeItem("codathan_team_id");
-    localStorage.removeItem("codathan_session_token");
-    localStorage.removeItem("codathan_team_data");
+    localStorage.removeItem("debugging_team_id");
+    localStorage.removeItem("debugging_session_token");
+    localStorage.removeItem("debugging_team_data");
 
     // Check if team login is globally enabled via config and fetch duration
     fetch("/api/config")
@@ -68,11 +68,11 @@ export default function LoginPage() {
 
     const activeDeviceId =
       deviceId ||
-      (typeof window !== "undefined" ? localStorage.getItem("codathan_device_id") : "") ||
+      (typeof window !== "undefined" ? localStorage.getItem("debugging_device_id") : "") ||
       `dev-${Date.now()}`;
     const activeToken =
       typeof window !== "undefined"
-        ? sessionStorage.getItem("codathan_session_token") || localStorage.getItem("codathan_session_token")
+        ? sessionStorage.getItem("debugging_session_token") || localStorage.getItem("debugging_session_token")
         : undefined;
 
     try {
@@ -100,11 +100,11 @@ export default function LoginPage() {
       }
 
       // Store authenticated team session in sessionStorage for active browser lifecycle
-      sessionStorage.setItem("codathan_team_id", data.team.id);
-      sessionStorage.setItem("codathan_session_token", data.team.sessionToken);
-      localStorage.removeItem("codathan_team_id");
-      localStorage.removeItem("codathan_session_token");
-      localStorage.removeItem("codathan_team_data");
+      sessionStorage.setItem("debugging_team_id", data.team.id);
+      sessionStorage.setItem("debugging_session_token", data.team.sessionToken);
+      localStorage.removeItem("debugging_team_id");
+      localStorage.removeItem("debugging_session_token");
+      localStorage.removeItem("debugging_team_data");
 
       // Navigate directly to Examination Instructions
       router.push("/exam/instructions");
@@ -131,7 +131,7 @@ export default function LoginPage() {
 
           <div>
             <h1 className="text-2xl sm:text-3xl font-cinzel font-extrabold text-[#ffd700] tracking-wider drop-shadow-[0_2px_12px_rgba(0,0,0,0.9)]">
-              Codathon Authentication
+              Debugging Authentication
             </h1>
           </div>
         </div>

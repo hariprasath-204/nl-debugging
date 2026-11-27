@@ -7,17 +7,17 @@ import {
   Medal,
   CheckCircle2,
   Clock,
-  Shield,
   Download,
   RefreshCw,
   Code2,
-  AlertTriangle,
-  ExternalLink,
-  Flame,
   Award,
-  Sparkles,
   ChevronDown,
   ChevronUp,
+  Bug,
+  Cpu,
+  Layers,
+  ArrowUpDown,
+  Search,
 } from "lucide-react";
 import { LeaderboardEntry } from "@/types";
 
@@ -25,6 +25,7 @@ export default function AdminLeaderboardPage() {
   const [leaderboard, setLeaderboard] = useState<LeaderboardEntry[]>([]);
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [expandedTimings, setExpandedTimings] = useState<Record<string, boolean>>({});
+  const [searchQuery, setSearchQuery] = useState<string>("");
 
   const fetchLeaderboard = async () => {
     setIsLoading(true);
@@ -60,12 +61,15 @@ export default function AdminLeaderboardPage() {
       "Team ID",
       "Team Name",
       "College Name",
-      "100% Solved",
-      "Score (%)",
-      "Net Score (%)",
-      "Tests Passed",
-      "Total Tests",
-      "Total Finish Time",
+      "Questions Completed (1st Priority)",
+      "Total Questions",
+      "Test Cases Passed (2nd Priority)",
+      "Total Test Cases",
+      "Errors Cleared (3rd Priority)",
+      "Total Errors",
+      "Total Finish Time (4th Priority)",
+      "Lines Changed / Added (5th Priority)",
+      "Total Executions (6th Priority)",
       "Question Solve Times",
       "Tab Switches",
       "Copy Pastes",
@@ -75,7 +79,7 @@ export default function AdminLeaderboardPage() {
 
     const rows = leaderboard.map((entry) => {
       const qTimingsStr = (entry.questionTimings || [])
-        .map((qt, idx) => `Q${idx + 1}: ${qt.timeTakenFormatted}`)
+        .map((qt, idx) => `Q${idx + 1}: ${qt.timeTakenFormatted} (${qt.executionCount || 0} runs)`)
         .join("; ");
 
       return [
@@ -83,12 +87,15 @@ export default function AdminLeaderboardPage() {
         `"${entry.teamId}"`,
         `"${entry.teamName.replace(/"/g, '""')}"`,
         `"${entry.collegeName.replace(/"/g, '""')}"`,
-        entry.solved ? "YES" : "NO",
-        entry.score,
-        entry.netScore !== undefined ? entry.netScore : entry.score,
+        entry.questionsCompleted || 0,
+        entry.totalQuestions || 9,
         entry.testCasesPassed,
         entry.totalTestCases,
+        entry.errorsCleared !== undefined ? entry.errorsCleared : 0,
+        entry.totalErrors || 18,
         `"${entry.totalFinishTimeFormatted || entry.timeTakenFormatted}"`,
+        entry.linesChanged !== undefined ? entry.linesChanged : 0,
+        entry.totalExecutions || 0,
         `"${qTimingsStr}"`,
         entry.tabSwitchCount,
         entry.copyPasteCount,
@@ -101,7 +108,7 @@ export default function AdminLeaderboardPage() {
     const encodedUri = encodeURI(csvContent);
     const link = document.createElement("a");
     link.setAttribute("href", encodedUri);
-    link.setAttribute("download", `codathan_2k26_official_leaderboard_${Date.now()}.csv`);
+    link.setAttribute("download", `national_debugging_2k26_leaderboard_${Date.now()}.csv`);
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
@@ -136,6 +143,13 @@ export default function AdminLeaderboardPage() {
     );
   };
 
+  const filteredLeaderboard = leaderboard.filter(
+    (e) =>
+      e.teamName.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      e.teamId.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      e.collegeName.toLowerCase().includes(searchQuery.toLowerCase())
+  );
+
   const top1 = leaderboard[0];
   const top2 = leaderboard[1];
   const top3 = leaderboard[2];
@@ -150,10 +164,10 @@ export default function AdminLeaderboardPage() {
             <span>STAFF-ONLY CONFIDENTIAL CHAMPIONSHIP STANDINGS</span>
           </div>
           <h1 className="text-2xl sm:text-3xl font-cinzel font-bold text-[#ffd700]">
-            Official Tournament Leaderboard &amp; Winner Determination
+            Official Debugging Tournament Leaderboard
           </h1>
           <p className="text-xs text-slate-400 font-sans mt-1">
-            Deterministic Ranking Hierarchy: 1. 100% Solved Priority &bull; 2. Net Score &bull; 3. Total Tests Passed &bull; 4. Total Finish Time &bull; 5. Fair Play &bull; 6. LOC.
+            Strict Priority Hierarchy: <strong className="text-amber-300">1. Missions Completed</strong> &bull; <strong className="text-amber-300">2. Test Cases Passed</strong> &bull; <strong className="text-emerald-400">3. Errors Cleared</strong> &bull; <strong className="text-amber-300">4. Time Taken</strong> &bull; <strong className="text-cyan-300">5. Fewer Lines Added (Δ)</strong> &bull; <strong className="text-indigo-300">6. Fewer Executions</strong>
           </p>
         </div>
 
@@ -169,11 +183,11 @@ export default function AdminLeaderboardPage() {
           </button>
 
           <Link
-            href="/admin/testcase-results"
+            href="/admin/submissions"
             className="btn-ww-secondary !py-2 !px-3.5 text-xs flex items-center gap-1.5"
           >
             <Code2 className="w-3.5 h-3.5 text-[#ffd700]" />
-            <span>INSPECT TEST OUTPUTS</span>
+            <span>INSPECT SUBMISSIONS</span>
           </Link>
 
           <button
@@ -187,7 +201,42 @@ export default function AdminLeaderboardPage() {
       </div>
 
       {/* ------------------------------------------------------------- */}
-      {/* TOP 3 WINNER PODIUM (CHAMPION, 1ST RUNNER-UP, 2ND RUNNER-UP) */}
+      {/* PRIORITY HIERARCHY PILL BANNER */}
+      {/* ------------------------------------------------------------- */}
+      <div className="p-3.5 rounded-xl bg-navy-950/70 border border-[#c5a059]/30 flex flex-wrap items-center justify-between gap-3 text-xs">
+        <div className="flex items-center gap-2">
+          <Layers className="w-4 h-4 text-[#ffd700]" />
+          <span className="font-cinzel font-bold text-[#ffd700]">Ranking Logic Sequence:</span>
+        </div>
+        <div className="flex flex-wrap items-center gap-2 font-mono text-[11px]">
+          <span className="px-2 py-0.5 rounded bg-amber-500/15 border border-amber-500/40 text-amber-300 font-bold">
+            1º Questions Solved
+          </span>
+          <span className="text-slate-600">→</span>
+          <span className="px-2 py-0.5 rounded bg-blue-500/15 border border-blue-500/40 text-blue-300 font-bold">
+            2º Tests Passed
+          </span>
+          <span className="text-slate-600">→</span>
+          <span className="px-2.5 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-400 text-emerald-300 font-extrabold shadow-sm shadow-emerald-500/20">
+            ★ 3º Errors Cleared
+          </span>
+          <span className="text-slate-600">→</span>
+          <span className="px-2 py-0.5 rounded bg-yellow-500/15 border border-yellow-500/40 text-yellow-300 font-bold">
+            4º Time Taken (Low)
+          </span>
+          <span className="text-slate-600">→</span>
+          <span className="px-2 py-0.5 rounded bg-cyan-500/15 border border-cyan-500/40 text-cyan-300 font-bold">
+            5º Lines Changed (Low Δ)
+          </span>
+          <span className="text-slate-600">→</span>
+          <span className="px-2 py-0.5 rounded bg-purple-500/15 border border-purple-500/40 text-purple-300 font-bold">
+            6º Executions Count (Low)
+          </span>
+        </div>
+      </div>
+
+      {/* ------------------------------------------------------------- */}
+      {/* TOP 3 WINNER PODIUM */}
       {/* ------------------------------------------------------------- */}
       {leaderboard.length > 0 && (
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-2">
@@ -211,39 +260,35 @@ export default function AdminLeaderboardPage() {
               <p className="text-xs text-slate-300 font-sans truncate">{top1.collegeName}</p>
             </div>
 
-            <div className="mt-4 grid grid-cols-2 gap-2 pt-3 border-t border-[#ffd700]/20 text-xs font-mono">
-              <div className="p-2 rounded bg-[#0c0e15] border border-[#c5a059]/30">
-                <span className="text-[10px] text-slate-400 font-sans block">Score &amp; Status</span>
-                <span className="text-[#ffd700] font-bold text-sm">{top1.score}%</span>
-                <span className="text-[10px] text-emerald-400 block font-bold">
-                  {top1.solved ? "✦ ALL TESTS PASSED" : `${top1.testCasesPassed}/${top1.totalTestCases} Tests`}
+            <div className="mt-4 grid grid-cols-3 gap-2 pt-3 border-t border-[#ffd700]/20 text-xs font-mono">
+              <div className="p-2 rounded bg-[#0c0e15] border border-[#c5a059]/30 text-center">
+                <span className="text-[10px] text-slate-400 font-sans block">Solved</span>
+                <span className="text-[#ffd700] font-bold text-sm">
+                  {top1.questionsCompleted || 0} / {top1.totalQuestions || 9}
                 </span>
+                <span className="text-[9px] text-amber-400 block font-bold">1st Priority</span>
               </div>
-              <div className="p-2 rounded bg-[#0c0e15] border border-[#c5a059]/30">
-                <span className="text-[10px] text-slate-400 font-sans block">Total Finish Time</span>
-                <span className="text-amber-300 font-bold text-sm block">
-                  {top1.totalFinishTimeFormatted || top1.timeTakenFormatted}
+              <div className="p-2 rounded bg-[#0c0e15] border border-[#c5a059]/30 text-center">
+                <span className="text-[10px] text-slate-400 font-sans block">Tests</span>
+                <span className="text-blue-300 font-bold text-sm">
+                  {top1.testCasesPassed} / {top1.totalTestCases}
                 </span>
-                <span className="text-[10px] text-slate-400 block font-sans">
-                  {top1.linesOfCode} LOC &bull; {top1.language}
+                <span className="text-[9px] text-blue-400 block font-bold">2nd Priority</span>
+              </div>
+              <div className="p-2 rounded bg-[#0c0e15] border border-emerald-500/40 text-center bg-emerald-950/20">
+                <span className="text-[10px] text-emerald-300 font-sans block font-bold">Errors</span>
+                <span className="text-emerald-400 font-extrabold text-sm">
+                  {top1.errorsCleared || 0} Bugs
                 </span>
+                <span className="text-[9px] text-emerald-400 block font-bold">3rd Priority</span>
               </div>
             </div>
 
-            {/* Individual Question Times Chip */}
-            {top1.questionTimings && top1.questionTimings.length > 0 && (
-              <div className="mt-3 pt-2 border-t border-[#ffd700]/15 flex flex-wrap gap-1.5 items-center">
-                <span className="text-[10px] text-[#ffd700] font-cinzel font-bold">Missions:</span>
-                {top1.questionTimings.map((qt, idx) => (
-                  <span
-                    key={qt.questionId || idx}
-                    className="px-2 py-0.5 rounded bg-[#ffd700]/10 border border-[#ffd700]/30 text-[#ffd700] text-[10px] font-mono font-bold"
-                  >
-                    Q{idx + 1}: {qt.timeTakenFormatted}
-                  </span>
-                ))}
-              </div>
-            )}
+            <div className="mt-2.5 flex items-center justify-between text-[11px] font-mono text-slate-400 pt-2 border-t border-[#ffd700]/15">
+              <span>Time: <strong className="text-[#ffd700]">{top1.totalFinishTimeFormatted || top1.timeTakenFormatted}</strong></span>
+              <span>Lines: <strong className="text-cyan-300">{top1.linesChanged || 0} Δ</strong></span>
+              <span>Runs: <strong className="text-purple-300">{top1.totalExecutions || 0}</strong></span>
+            </div>
           </div>
 
           {/* Rank 2: 1st Runner Up */}
@@ -267,38 +312,32 @@ export default function AdminLeaderboardPage() {
                   <p className="text-xs text-slate-400 font-sans truncate">{top2.collegeName}</p>
                 </div>
 
-                <div className="mt-4 grid grid-cols-2 gap-2 pt-3 border-t border-slate-700/50 text-xs font-mono">
-                  <div className="p-2 rounded bg-[#0c0e15] border border-slate-800">
-                    <span className="text-[10px] text-slate-400 font-sans block">Score &amp; Tests</span>
-                    <span className="text-slate-200 font-bold text-sm">{top2.score}%</span>
-                    <span className="text-[10px] text-emerald-400 block font-bold">
-                      {top2.testCasesPassed}/{top2.totalTestCases} Tests
+                <div className="mt-4 grid grid-cols-3 gap-2 pt-3 border-t border-slate-700/50 text-xs font-mono">
+                  <div className="p-2 rounded bg-[#0c0e15] border border-slate-800 text-center">
+                    <span className="text-[10px] text-slate-400 font-sans block">Solved</span>
+                    <span className="text-slate-200 font-bold text-sm">
+                      {top2.questionsCompleted || 0} / {top2.totalQuestions || 9}
                     </span>
                   </div>
-                  <div className="p-2 rounded bg-[#0c0e15] border border-slate-800">
-                    <span className="text-[10px] text-slate-400 font-sans block">Finish Time</span>
-                    <span className="text-slate-300 font-bold text-sm block">
-                      {top2.totalFinishTimeFormatted || top2.timeTakenFormatted}
+                  <div className="p-2 rounded bg-[#0c0e15] border border-slate-800 text-center">
+                    <span className="text-[10px] text-slate-400 font-sans block">Tests</span>
+                    <span className="text-blue-300 font-bold text-sm">
+                      {top2.testCasesPassed} / {top2.totalTestCases}
                     </span>
-                    <span className="text-[10px] text-slate-400 block font-sans">
-                      {top2.linesOfCode} LOC &bull; {top2.language}
+                  </div>
+                  <div className="p-2 rounded bg-[#0c0e15] border border-emerald-500/30 text-center">
+                    <span className="text-[10px] text-emerald-300 font-sans block">Errors</span>
+                    <span className="text-emerald-400 font-bold text-sm">
+                      {top2.errorsCleared || 0} Bugs
                     </span>
                   </div>
                 </div>
 
-                {top2.questionTimings && top2.questionTimings.length > 0 && (
-                  <div className="mt-3 pt-2 border-t border-slate-800 flex flex-wrap gap-1.5 items-center">
-                    <span className="text-[10px] text-slate-400 font-cinzel font-bold">Missions:</span>
-                    {top2.questionTimings.map((qt, idx) => (
-                      <span
-                        key={qt.questionId || idx}
-                        className="px-2 py-0.5 rounded bg-slate-400/10 border border-slate-400/20 text-slate-300 text-[10px] font-mono"
-                      >
-                        Q{idx + 1}: {qt.timeTakenFormatted}
-                      </span>
-                    ))}
-                  </div>
-                )}
+                <div className="mt-2.5 flex items-center justify-between text-[11px] font-mono text-slate-400 pt-2 border-t border-slate-800">
+                  <span>Time: <strong className="text-slate-200">{top2.totalFinishTimeFormatted || top2.timeTakenFormatted}</strong></span>
+                  <span>Lines: <strong className="text-cyan-300">{top2.linesChanged || 0} Δ</strong></span>
+                  <span>Runs: <strong className="text-purple-300">{top2.totalExecutions || 0}</strong></span>
+                </div>
               </>
             ) : (
               <p className="mt-8 text-center text-xs text-slate-500 font-cinzel">Awaiting runner-up</p>
@@ -326,88 +365,103 @@ export default function AdminLeaderboardPage() {
                   <p className="text-xs text-slate-400 font-sans truncate">{top3.collegeName}</p>
                 </div>
 
-                <div className="mt-4 grid grid-cols-2 gap-2 pt-3 border-t border-amber-900/40 text-xs font-mono">
-                  <div className="p-2 rounded bg-[#0c0e15] border border-slate-800">
-                    <span className="text-[10px] text-slate-400 font-sans block">Score &amp; Tests</span>
-                    <span className="text-amber-200 font-bold text-sm">{top3.score}%</span>
-                    <span className="text-[10px] text-emerald-400 block font-bold">
-                      {top3.testCasesPassed}/{top3.totalTestCases} Tests
+                <div className="mt-4 grid grid-cols-3 gap-2 pt-3 border-t border-amber-900/50 text-xs font-mono">
+                  <div className="p-2 rounded bg-[#0c0e15] border border-amber-950 text-center">
+                    <span className="text-[10px] text-slate-400 font-sans block">Solved</span>
+                    <span className="text-amber-200 font-bold text-sm">
+                      {top3.questionsCompleted || 0} / {top3.totalQuestions || 9}
                     </span>
                   </div>
-                  <div className="p-2 rounded bg-[#0c0e15] border border-slate-800">
-                    <span className="text-[10px] text-slate-400 font-sans block">Finish Time</span>
-                    <span className="text-amber-300 font-bold text-sm block">
-                      {top3.totalFinishTimeFormatted || top3.timeTakenFormatted}
+                  <div className="p-2 rounded bg-[#0c0e15] border border-amber-950 text-center">
+                    <span className="text-[10px] text-slate-400 font-sans block">Tests</span>
+                    <span className="text-blue-300 font-bold text-sm">
+                      {top3.testCasesPassed} / {top3.totalTestCases}
                     </span>
-                    <span className="text-[10px] text-slate-400 block font-sans">
-                      {top3.linesOfCode} LOC &bull; {top3.language}
+                  </div>
+                  <div className="p-2 rounded bg-[#0c0e15] border border-emerald-500/30 text-center">
+                    <span className="text-[10px] text-emerald-300 font-sans block">Errors</span>
+                    <span className="text-emerald-400 font-bold text-sm">
+                      {top3.errorsCleared || 0} Bugs
                     </span>
                   </div>
                 </div>
 
-                {top3.questionTimings && top3.questionTimings.length > 0 && (
-                  <div className="mt-3 pt-2 border-t border-amber-900/30 flex flex-wrap gap-1.5 items-center">
-                    <span className="text-[10px] text-amber-400 font-cinzel font-bold">Missions:</span>
-                    {top3.questionTimings.map((qt, idx) => (
-                      <span
-                        key={qt.questionId || idx}
-                        className="px-2 py-0.5 rounded bg-amber-700/10 border border-amber-700/30 text-amber-300 text-[10px] font-mono"
-                      >
-                        Q{idx + 1}: {qt.timeTakenFormatted}
-                      </span>
-                    ))}
-                  </div>
-                )}
+                <div className="mt-2.5 flex items-center justify-between text-[11px] font-mono text-slate-400 pt-2 border-t border-amber-900/30">
+                  <span>Time: <strong className="text-amber-200">{top3.totalFinishTimeFormatted || top3.timeTakenFormatted}</strong></span>
+                  <span>Lines: <strong className="text-cyan-300">{top3.linesChanged || 0} Δ</strong></span>
+                  <span>Runs: <strong className="text-purple-300">{top3.totalExecutions || 0}</strong></span>
+                </div>
               </>
             ) : (
-              <p className="mt-8 text-center text-xs text-slate-500 font-cinzel">Awaiting bronze contender</p>
+              <p className="mt-8 text-center text-xs text-slate-500 font-cinzel">Awaiting runner-up</p>
             )}
           </div>
         </div>
       )}
 
       {/* ------------------------------------------------------------- */}
-      {/* COMPLETE DETAILED LEADERBOARD TABLE                           */}
+      {/* SEARCH AND FILTER BAR */}
       {/* ------------------------------------------------------------- */}
-      <div className="rounded-2xl border border-[#c5a059]/30 bg-[#0c0e15] overflow-hidden shadow-2xl">
-        <div className="p-4 bg-[#090b12] border-b border-[#c5a059]/25 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-2">
-            <Sparkles className="w-4 h-4 text-[#ffd700]" />
-            <h2 className="font-cinzel text-sm font-bold text-[#ffd700] tracking-wider uppercase">
-              Full Tournament Standings ({leaderboard.length} Squads)
-            </h2>
-          </div>
-          <span className="text-[11px] font-sans text-slate-400">
-            Click on any team row to inspect individual mission solve times
-          </span>
+      <div className="flex flex-col sm:flex-row items-center justify-between gap-3">
+        <div className="relative w-full sm:w-80">
+          <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+          <input
+            type="text"
+            placeholder="Search squad, ID or college..."
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            className="w-full pl-9 pr-3 py-2 rounded-xl bg-slate-900 border border-slate-800 text-xs text-slate-200 placeholder-slate-500 focus:outline-none focus:border-[#c5a059]"
+          />
         </div>
+        <div className="text-xs text-slate-400 font-mono">
+          Showing <strong className="text-[#ffd700]">{filteredLeaderboard.length}</strong> of{" "}
+          {leaderboard.length} Participating Teams
+        </div>
+      </div>
 
+      {/* ------------------------------------------------------------- */}
+      {/* MASTER LEADERBOARD TABLE */}
+      {/* ------------------------------------------------------------- */}
+      <div className="rounded-2xl border border-[#c5a059]/40 bg-[#0d1017] shadow-2xl overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs whitespace-nowrap">
-            <thead className="bg-[#06070a] text-[#ffd700] uppercase tracking-wider font-cinzel text-[11px] border-b border-[#c5a059]/30">
+            <thead className="bg-[#131722] text-[#c5a059] uppercase tracking-wider font-cinzel font-bold border-b border-[#c5a059]/30 text-[11px]">
               <tr>
-                <th className="p-3.5 text-center w-14">Rank</th>
+                <th className="p-3.5 text-center">Rank</th>
                 <th className="p-3.5">Squad &amp; College</th>
-                <th className="p-3.5 text-center">Status</th>
-                <th className="p-3.5 text-center">Score</th>
-                <th className="p-3.5 text-center">Tests Passed</th>
-                <th className="p-3.5 text-center">All Question Finish Time</th>
-                <th className="p-3.5 text-center">Individual Mission Times</th>
-                <th className="p-3.5 text-center">Fair Play Audit</th>
-                <th className="p-3.5 text-center">LOC</th>
+                <th className="p-3.5 text-center bg-amber-500/5">
+                  <div className="flex items-center justify-center gap-1">
+                    <span>1º Solved</span>
+                  </div>
+                </th>
+                <th className="p-3.5 text-center bg-blue-500/5">
+                  <div className="flex items-center justify-center gap-1">
+                    <span>2º Tests Passed</span>
+                  </div>
+                </th>
+                <th className="p-3.5 text-center bg-emerald-500/10 text-emerald-400 border-x border-emerald-500/30">
+                  <div className="flex items-center justify-center gap-1 font-extrabold">
+                    <Bug className="w-3.5 h-3.5" />
+                    <span>3º Errors Cleared</span>
+                  </div>
+                </th>
+                <th className="p-3.5 text-center bg-yellow-500/5">4º Finish Time</th>
+                <th className="p-3.5 text-center bg-cyan-500/5">5º Lines (Δ)</th>
+                <th className="p-3.5 text-center bg-purple-500/5">6º Executions</th>
+                <th className="p-3.5 text-center">Individual Times</th>
+                <th className="p-3.5 text-center">Fair Play</th>
                 <th className="p-3.5 text-center">Lang</th>
-                <th className="p-3.5 text-right">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[#c5a059]/20 font-sans text-slate-300">
-              {leaderboard.length === 0 ? (
+              {filteredLeaderboard.length === 0 ? (
                 <tr>
                   <td colSpan={11} className="p-10 text-center text-slate-500 font-cinzel">
-                    No evaluated tournament submissions available for ranking yet.
+                    No evaluated tournament submissions match your search query.
                   </td>
                 </tr>
               ) : (
-                leaderboard.map((entry) => {
+                filteredLeaderboard.map((entry) => {
                   const isExpanded = !!expandedTimings[entry.teamId];
                   return (
                     <React.Fragment key={entry.teamId}>
@@ -434,77 +488,84 @@ export default function AdminLeaderboardPage() {
                             </span>
                             <div>
                               <div className="font-bold text-white font-cinzel">{entry.teamName}</div>
-                              <div className="text-[10.5px] text-slate-400 font-sans">
+                              <div className="text-[10.5px] text-slate-400 font-sans truncate max-w-xs">
                                 {entry.collegeName}
                               </div>
                             </div>
                           </div>
                         </td>
 
-                        {/* Status */}
-                        <td className="p-3.5 text-center">
-                          {entry.isDisqualified ? (
-                            <span className="px-2 py-0.5 rounded bg-rose-950/80 border border-rose-500 text-rose-300 text-[10px] font-bold">
-                              DISQUALIFIED
-                            </span>
-                          ) : entry.solved ? (
-                            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-500/40 text-emerald-400 text-[10.5px] font-bold font-mono">
-                              <CheckCircle2 className="w-3 h-3" />
-                              100% SOLVED
-                            </span>
-                          ) : (
-                            <span className="px-2 py-0.5 rounded bg-amber-500/10 border border-amber-500/30 text-amber-300 text-[10px] font-mono">
-                              PARTIAL
-                            </span>
-                          )}
+                        {/* Priority 1: Missions Completed */}
+                        <td className="p-3.5 text-center font-mono bg-amber-500/5">
+                          <span className={`px-2.5 py-1 rounded font-bold text-xs ${
+                            entry.questionsCompleted && entry.questionsCompleted >= (entry.totalQuestions || 9)
+                              ? "bg-emerald-500/20 text-emerald-300 border border-emerald-500/40"
+                              : "bg-amber-500/10 text-amber-300 border border-amber-500/30"
+                          }`}>
+                            {entry.questionsCompleted || 0} / {entry.totalQuestions || 9}
+                          </span>
                         </td>
 
-                        {/* Score */}
-                        <td className="p-3.5 text-center font-mono font-extrabold text-[#ffd700] text-sm">
-                          {entry.score}%
-                          {entry.netScore !== undefined && entry.netScore !== entry.score && (
-                            <span className="block text-[10px] text-amber-300 font-sans">
-                              Net: {entry.netScore}%
-                            </span>
-                          )}
-                        </td>
-
-                        {/* Tests Passed */}
-                        <td className="p-3.5 text-center font-mono">
+                        {/* Priority 2: Tests Passed */}
+                        <td className="p-3.5 text-center font-mono bg-blue-500/5">
                           <span
-                            className={`font-bold ${
+                            className={`font-bold text-xs ${
                               entry.testCasesPassed === entry.totalTestCases
                                 ? "text-emerald-400"
-                                : "text-amber-300"
+                                : "text-blue-300"
                             }`}
                           >
                             {entry.testCasesPassed} / {entry.totalTestCases}
                           </span>
                         </td>
 
-                        {/* All Question Finish Time */}
-                        <td className="p-3.5 text-center font-mono">
+                        {/* Priority 3: Errors Cleared (Highlight Badge) */}
+                        <td className="p-3.5 text-center font-mono bg-emerald-950/30 border-x border-emerald-500/30">
+                          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-emerald-500/20 border border-emerald-400 text-emerald-300 font-extrabold text-xs shadow-sm">
+                            <Bug className="w-3 h-3 text-emerald-400" />
+                            {entry.errorsCleared !== undefined ? entry.errorsCleared : 0} Bugs Cleared
+                          </span>
+                        </td>
+
+                        {/* Priority 4: All Question Finish Time */}
+                        <td className="p-3.5 text-center font-mono bg-yellow-500/5">
                           <span className="text-[#ffd700] font-bold text-sm block">
                             {entry.totalFinishTimeFormatted || entry.timeTakenFormatted}
                           </span>
-                          <span className="text-[10px] text-slate-400 font-sans block">
-                            Total Elapsed Time
+                        </td>
+
+                        {/* Priority 5: Lines Changed / Added (Lower is better) */}
+                        <td className="p-3.5 text-center font-mono bg-cyan-500/5">
+                          <span className="px-2 py-0.5 rounded bg-cyan-500/10 border border-cyan-500/30 text-cyan-300 font-bold text-xs" title="Fewer lines changed/added ranks first">
+                            {entry.linesChanged !== undefined ? `${entry.linesChanged} Δ` : "0 Δ"}
+                          </span>
+                        </td>
+
+                        {/* Priority 6: Total Execution Count per team */}
+                        <td className="p-3.5 text-center font-mono bg-purple-500/5">
+                          <span className="px-2 py-0.5 rounded bg-purple-500/10 border border-purple-500/30 text-purple-300 font-bold text-xs" title="Total code run and submit attempts across all questions">
+                            {entry.totalExecutions || 0} runs
                           </span>
                         </td>
 
                         {/* Individual Mission Times */}
                         <td className="p-3.5 text-center">
                           {entry.questionTimings && entry.questionTimings.length > 0 ? (
-                            <div className="flex items-center justify-center gap-1.5 flex-wrap max-w-xs mx-auto">
-                              {entry.questionTimings.map((qt, idx) => (
+                            <div className="flex items-center justify-center gap-1 flex-wrap max-w-xs mx-auto">
+                              {entry.questionTimings.slice(0, 3).map((qt, idx) => (
                                 <span
                                   key={qt.questionId || idx}
-                                  className="px-2 py-0.5 rounded bg-slate-800 border border-[#c5a059]/30 text-slate-200 font-mono text-[10px] font-semibold"
-                                  title={`${qt.questionTitle}: solved in ${qt.timeTakenFormatted}`}
+                                  className="px-1.5 py-0.5 rounded bg-slate-800 border border-[#c5a059]/30 text-slate-200 font-mono text-[9.5px] font-semibold"
+                                  title={`Q${idx + 1}: ${qt.timeTakenFormatted} (${qt.executionCount || 0} runs)`}
                                 >
                                   Q{idx + 1}: {qt.timeTakenFormatted}
                                 </span>
                               ))}
+                              {entry.questionTimings.length > 3 && (
+                                <span className="text-[10px] text-[#ffd700] font-mono font-bold">
+                                  +{entry.questionTimings.length - 3} more
+                                </span>
+                              )}
                             </div>
                           ) : (
                             <span className="text-[10px] text-slate-500 font-mono font-medium">
@@ -534,63 +595,51 @@ export default function AdminLeaderboardPage() {
                                   ? "bg-emerald-500/10 text-emerald-400 border border-emerald-500/30"
                                   : "bg-amber-500/10 text-amber-300 border border-amber-500/30"
                               }`}
-                              title={`${entry.copyPasteCount} external clipboard paste events`}
+                              title={`${entry.copyPasteCount} copy-paste events`}
                             >
-                              {entry.copyPasteCount} Paste
+                              {entry.copyPasteCount} CP
                             </span>
                           </div>
                         </td>
 
-                        {/* LOC */}
-                        <td className="p-3.5 text-center font-mono text-cyan-300 font-bold">
-                          {entry.linesOfCode}
-                        </td>
-
-                        {/* Language */}
-                        <td className="p-3.5 text-center font-mono font-bold text-[11px] text-blue-300">
+                        {/* Lang */}
+                        <td className="p-3.5 text-center font-mono text-[10px] text-slate-400">
                           {entry.language}
-                        </td>
-
-                        {/* Action */}
-                        <td className="p-3.5 text-right" onClick={(e) => e.stopPropagation()}>
-                          <Link
-                            href={`/admin/testcase-results?teamId=${entry.teamId}`}
-                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-[#131722] hover:bg-[#1f2638] border border-[#c5a059]/40 text-[#ffd700] hover:text-white text-[11px] font-cinzel font-bold transition-colors"
-                          >
-                            <span>INSPECT</span>
-                            <ExternalLink className="w-3 h-3" />
-                          </Link>
                         </td>
                       </tr>
 
-                      {/* Expandable Per-Question Breakdown Row */}
+                      {/* Expandable Per-Question Drawer */}
                       {isExpanded && entry.questionTimings && entry.questionTimings.length > 0 && (
-                        <tr className="bg-[#090b14]/90 border-b border-[#c5a059]/30">
-                          <td colSpan={11} className="p-4 pl-14">
+                        <tr className="bg-[#080a10] border-b border-[#c5a059]/20">
+                          <td colSpan={11} className="p-4">
                             <div className="space-y-2">
-                              <span className="text-[11px] font-cinzel font-bold text-[#ffd700] uppercase tracking-wider block">
-                                ✦ Detailed Question-by-Question Solve Metrics: {entry.teamName} ({entry.teamId})
-                              </span>
-                              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3">
+                              <div className="flex items-center justify-between text-xs font-cinzel font-bold text-[#ffd700]">
+                                <span>Detailed Mission Breakdown for {entry.teamName} ({entry.teamId})</span>
+                                <span className="font-mono text-slate-400 text-[11px]">
+                                  Total Runs: {entry.totalExecutions || 0} &bull; Total Lines: {entry.linesOfCode} LOC
+                                </span>
+                              </div>
+                              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2 text-xs font-mono">
                                 {entry.questionTimings.map((qt, idx) => (
                                   <div
                                     key={qt.questionId || idx}
-                                    className="p-3 rounded-xl bg-[#0e1220] border border-[#c5a059]/30 space-y-1 font-mono text-xs"
+                                    className="p-2.5 rounded-lg bg-slate-900/80 border border-slate-800 space-y-1"
                                   >
-                                    <div className="flex items-center justify-between text-[#ffd700] font-bold">
-                                      <span>Question {idx + 1}</span>
-                                      <span className="text-emerald-400 font-sans text-[10px]">
-                                        {qt.passedCount !== undefined && qt.totalTests !== undefined
-                                          ? `${qt.passedCount}/${qt.totalTests} Tests`
-                                          : "Solved"}
-                                      </span>
+                                    <div className="flex items-center justify-between font-bold text-white">
+                                      <span className="truncate">{qt.questionTitle}</span>
+                                      <span className="text-[#ffd700]">Q{idx + 1}</span>
                                     </div>
-                                    <p className="text-[11px] text-slate-300 font-sans truncate">
-                                      {qt.questionTitle}
-                                    </p>
-                                    <div className="pt-1 text-[11px] text-amber-300 flex items-center justify-between">
-                                      <span>Solve Duration:</span>
-                                      <strong className="text-white">{qt.timeTakenFormatted}</strong>
+                                    <div className="flex items-center justify-between text-[11px] text-slate-400">
+                                      <span>Time: <strong className="text-amber-300">{qt.timeTakenFormatted}</strong></span>
+                                      <span>Runs: <strong className="text-purple-300">{qt.executionCount || 0}</strong></span>
+                                    </div>
+                                    <div className="flex items-center justify-between text-[11px]">
+                                      <span className="text-blue-300">
+                                        Tests: {qt.passedCount || 0}/{qt.totalTests || 3}
+                                      </span>
+                                      <span className="text-emerald-400 font-bold">
+                                        Errors Cleared: {qt.errorClearCount !== undefined ? qt.errorClearCount : (qt.passedCount && qt.passedCount > 0 ? 1 : 0)}
+                                      </span>
                                     </div>
                                   </div>
                                 ))}

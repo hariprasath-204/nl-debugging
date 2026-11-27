@@ -33,6 +33,7 @@ interface MonacoEditorProps {
   onRun?: () => void;
   isRunning?: boolean;
   runDisabled?: boolean;
+  linesChanged?: number;
 }
 
 export function MonacoEditor({
@@ -50,14 +51,15 @@ export function MonacoEditor({
   onRun,
   isRunning = false,
   runDisabled = false,
+  linesChanged,
 }: MonacoEditorProps) {
   const [fontSize, setFontSize] = useState<number>(20);
   const [hasMonacoFailed, setHasMonacoFailed] = useState<boolean>(false);
 
   const handleResetCode = async () => {
     const ok = await modalConfirm(
-      "Reset current code to starter template? Current unsaved edits will be replaced.",
-      "Reset Code Template",
+      "Reset current code to the original buggy code? All your current edits for this question will be reverted to the baseline.",
+      "Reset to Original Buggy Code",
       "warning"
     );
     if (ok) {
@@ -77,36 +79,34 @@ export function MonacoEditor({
             </span>
           </div>
 
-          {/* Language Selector */}
+          {/* Language Selector (Shows only enabled languages, or both if 2 enabled) */}
           <div className="inline-flex rounded-lg bg-navy-950 p-1 border border-slate-800">
-            <button
-              type="button"
-              disabled={cppDisabled}
-              onClick={() => !cppDisabled && onLanguageChange("cpp")}
-              className={`px-3 py-1 rounded text-xs font-medium transition-all ${
-                cppDisabled
-                  ? "opacity-40 cursor-not-allowed text-slate-500 line-through"
-                  : language === "cpp"
-                  ? "bg-gradient-to-r from-blue-600 to-cyan-600 text-white shadow-sm"
-                  : "text-slate-400 hover:text-white"
-              }`}
-            >
-              C++ (GCC 15) {cppDisabled ? "(Disabled)" : ""}
-            </button>
-            <button
-              type="button"
-              disabled={javaDisabled}
-              onClick={() => !javaDisabled && onLanguageChange("java")}
-              className={`px-3 py-1 rounded text-xs font-medium transition-all ${
-                javaDisabled
-                  ? "opacity-40 cursor-not-allowed text-slate-500 line-through"
-                  : language === "java"
-                  ? "bg-gradient-to-r from-blue-600 to-cyan-600 text-white shadow-sm"
-                  : "text-slate-400 hover:text-white"
-              }`}
-            >
-              Java (OpenJDK 25) {javaDisabled ? "(Disabled)" : ""}
-            </button>
+            {!cppDisabled && (
+              <button
+                type="button"
+                onClick={() => onLanguageChange("cpp")}
+                className={`px-3 py-1 rounded text-xs font-medium transition-all ${
+                  language === "cpp"
+                    ? "bg-gradient-to-r from-blue-600 to-cyan-600 text-white shadow-sm font-bold"
+                    : "text-slate-400 hover:text-white"
+                }`}
+              >
+                C++ (GCC 15)
+              </button>
+            )}
+            {!javaDisabled && (
+              <button
+                type="button"
+                onClick={() => onLanguageChange("java")}
+                className={`px-3 py-1 rounded text-xs font-medium transition-all ${
+                  language === "java"
+                    ? "bg-gradient-to-r from-amber-600 to-orange-600 text-white shadow-sm font-bold"
+                    : "text-slate-400 hover:text-white"
+                }`}
+              >
+                Java (OpenJDK 25)
+              </button>
+            )}
           </div>
         </div>
 
@@ -164,13 +164,25 @@ export function MonacoEditor({
             </Button>
           )}
 
+          {/* Lines Changed (Diff) Indicator */}
+          {typeof linesChanged === "number" && (
+            <span
+              className="px-2.5 py-1 rounded bg-cyan-950/70 border border-cyan-500/40 text-cyan-300 font-mono text-xs font-bold shadow-sm"
+              title="Number of lines added, deleted, or modified from original buggy code"
+            >
+              {linesChanged} ΔLines
+            </span>
+          )}
+
+          {/* Reset to Buggy Code Button */}
           <button
             type="button"
             onClick={handleResetCode}
-            title="Reset code template"
-            className="p-1.5 rounded-lg text-slate-400 hover:text-amber-400 hover:bg-slate-800 transition-colors"
+            title="Reset to Original Buggy Code"
+            className="flex items-center gap-1 px-2.5 py-1 rounded text-xs font-cinzel font-semibold text-slate-300 hover:text-amber-300 bg-slate-800/80 hover:bg-slate-700/80 border border-slate-700 transition-colors"
           >
-            <RotateCcw className="w-3.5 h-3.5" />
+            <RotateCcw className="w-3.5 h-3.5 text-amber-400" />
+            <span className="hidden sm:inline">Reset Buggy Code</span>
           </button>
         </div>
       </div>

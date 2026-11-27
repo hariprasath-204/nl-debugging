@@ -29,8 +29,8 @@ export default function ExamWaitingPage() {
   const [isChecking, setIsChecking] = useState<boolean>(false);
 
   useEffect(() => {
-    const teamId = sessionStorage.getItem("codathan_team_id") || localStorage.getItem("codathan_team_id");
-    const token = sessionStorage.getItem("codathan_session_token") || localStorage.getItem("codathan_session_token");
+    const teamId = sessionStorage.getItem("debugging_team_id") || localStorage.getItem("debugging_team_id");
+    const token = sessionStorage.getItem("debugging_session_token") || localStorage.getItem("debugging_session_token");
 
     if (!teamId || !token) {
       router.push("/login");
@@ -87,7 +87,7 @@ export default function ExamWaitingPage() {
   const handleManualCheck = async () => {
     setIsChecking(true);
     try {
-      const teamId = sessionStorage.getItem("codathan_team_id") || localStorage.getItem("codathan_team_id");
+      const teamId = sessionStorage.getItem("debugging_team_id") || localStorage.getItem("debugging_team_id");
       const res = await fetch(`/api/exam/status?teamId=${teamId}`);
       const data = await res.json();
       if (data.success) {

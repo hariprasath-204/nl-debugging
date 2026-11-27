@@ -10,14 +10,14 @@ import { GlobalMagicalBackground } from "@/components/global-magical-background"
 import { siteConfig } from "@/config/site";
 
 export const metadata: Metadata = {
-  title: "NATIONAL LEVEL CODATHAN 2k26",
+  title: "NATIONAL LEVEL DEBUGGING 2k26",
   description:
-    "NATIONAL LEVEL CODATHAN 2k26 - National Level Coding Championship organized by Department of Computer Applications, Ayya Nadar Janaki Ammal College, Sivakasi.",
+    "NATIONAL LEVEL DEBUGGING 2k26 - National Level Coding Championship organized by Department of Computer Applications, Ayya Nadar Janaki Ammal College, Sivakasi.",
   icons: {
     icon: [
       { url: "/icon.png" },
       { url: "/favicon.ico" },
-      { url: "/hp-assets/codathon-gold-logo.png" },
+      { url: "/hp-assets/debugging-gold-logo.png" },
     ],
     shortcut: "/icon.png",
     apple: "/icon.png",

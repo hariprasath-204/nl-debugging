@@ -35,7 +35,7 @@ export default function ExamCompletedPage() {
       } catch (_) {}
     }
 
-    const raw = sessionStorage.getItem("codathan_completion");
+    const raw = sessionStorage.getItem("debugging_completion");
     if (raw) {
       try {
         const parsed = JSON.parse(raw);
@@ -57,7 +57,7 @@ export default function ExamCompletedPage() {
   const heading = completionData?.participantHeading || "TASK COMPLETED SUCCESSFULLY!";
   const message =
     completionData?.participantMessage ||
-    "Congratulations! Your solution has successfully passed all test cases. Your submission has been recorded securely in the NATIONAL LEVEL CODATHAN 2k26 archives. Thank you for your participation.";
+    "Congratulations! Your solution has successfully passed all test cases. Your submission has been recorded securely in the NATIONAL LEVEL DEBUGGING 2k26 archives. Thank you for your participation.";
   const statusBadge = completionData?.statusBadge || "success";
 
   return (

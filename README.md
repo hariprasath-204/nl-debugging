@@ -1,6 +1,8 @@
-# national-level-codathan2k26
+# nl-debugging
 
-# CODATHAN 2K27 — Official Online Coding Competition Platform
+# national-level-debugging2k26
+
+# DEBUGGING 2K27 — Official Online Coding Competition Platform
 
 > **Ayya Nadar Janaki Ammal College (Autonomous)**  
 > Department of Computer Applications (MCA)  
@@ -9,7 +11,7 @@
 ---
 
 ## Overview
-**CODATHAN 2K27** is a competitive programming championship platform built with Next.js (App Router), TypeScript, Tailwind CSS, Monaco Editor, Firebase Authentication, Cloud Firestore, Cloudinary, and OnlineCompiler.io.
+**DEBUGGING 2K27** is a competitive programming championship platform built with Next.js (App Router), TypeScript, Tailwind CSS, Monaco Editor, Firebase Authentication, Cloud Firestore, Cloudinary, and OnlineCompiler.io.
 
 The platform includes a **25-Module Admin Control Center** that enables complete real-time configuration of competition rules, dynamic team sizes, face recognition modes, server timers, compiler runtimes, API keys, and security settings with zero hardcoding.
 

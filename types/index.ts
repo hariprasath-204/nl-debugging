@@ -45,6 +45,11 @@ export interface QuestionTiming {
   passedCount?: number;
   totalTests?: number;
   score?: number;
+  errorClearCount?: number;
+  totalErrors?: number;
+  linesChanged?: number;
+  linesOfCode?: number;
+  executionCount?: number;
 }
 
 export interface Team {
@@ -139,6 +144,14 @@ export interface Question {
     java?: string;
     python?: string;
   };
+  correctCode?: {
+    cpp?: string;
+    java?: string;
+  };
+  errorLines?: {
+    cpp?: string;
+    java?: string;
+  };
   points?: number;
   visibleInput?: string;
   visibleOutput?: string;
@@ -148,6 +161,8 @@ export interface Question {
   memoryLimitMb: number;
   supportedLanguages: ("cpp" | "java")[];
   published: boolean;
+  totalErrors?: number;
+  errorChecklist?: string[];
   createdAt: number;
   updatedAt: number;
 }
@@ -219,6 +234,11 @@ export interface Submission {
   questionTitle?: string;
   questionSolveTimeSeconds?: number;
   questionSolveTimeFormatted?: string;
+  linesChanged?: number;
+  errorClearCount?: number;
+  totalErrors?: number;
+  errorLines?: string;
+  executionCount?: number;
   evaluations?: TestCaseResult[];
 }
 
@@ -255,6 +275,7 @@ export interface EventConfig {
   eventEndAt: string;
   examStartAt: string;
   examEndAt: string;
+  graceEndAt?: string;
   durationMinutes: number;
   timezone: string; // "Asia/Kolkata"
   status: EventStatus;
@@ -533,12 +554,18 @@ export interface LeaderboardEntry {
   testCasesPassed: number;
   totalTestCases: number;
   linesOfCode: number;
+  linesChanged?: number;
+  errorsCleared?: number;
+  totalErrors?: number;
   startTime: number;
   endTime: number;
   timeTakenMinutes: number;
   timeTakenFormatted: string;
   totalFinishTimeSeconds?: number;
   totalFinishTimeFormatted?: string;
+  questionsCompleted?: number;
+  totalQuestions?: number;
+  totalExecutions?: number;
   questionTimings?: QuestionTiming[];
   copyPasteCount: number;
   tabSwitchCount: number;

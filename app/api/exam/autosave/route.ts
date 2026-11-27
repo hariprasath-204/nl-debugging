@@ -27,7 +27,7 @@ export async function POST(req: Request) {
 
     saveCodeDraft({
       teamId,
-      examId: "codathan-2k26",
+      examId: "debugging-2k26",
       questionId,
       language,
       sourceCode,
@@ -41,6 +41,8 @@ export async function POST(req: Request) {
       message: "Code automatically saved to server.",
       version: newVersion,
       timestamp: Date.now(),
+      serverTime: Date.now(),
+      serverNow: Date.now(),
     });
   } catch (err: any) {
     return NextResponse.json(

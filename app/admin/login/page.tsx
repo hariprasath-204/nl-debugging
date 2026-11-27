@@ -27,9 +27,9 @@ export default function AdminLoginPage() {
       const data = await res.json();
 
       if (data.success && data.admin) {
-        sessionStorage.setItem("codathan_admin_auth", "true");
-        sessionStorage.setItem("codathan_admin_user", JSON.stringify(data.admin));
-        localStorage.setItem("codathan_admin_user", JSON.stringify(data.admin));
+        sessionStorage.setItem("debugging_admin_auth", "true");
+        sessionStorage.setItem("debugging_admin_user", JSON.stringify(data.admin));
+        localStorage.setItem("debugging_admin_user", JSON.stringify(data.admin));
         router.push("/admin/dashboard");
       } else {
         setError(data.error || "Invalid administrator email or password.");
@@ -48,8 +48,8 @@ export default function AdminLoginPage() {
         <div className="text-center space-y-2">
           <div className="relative h-14 w-48 mx-auto mb-2">
             <Image
-              src="/hp-assets/codathon-gold-logo.png"
-              alt="NATIONAL LEVEL CODATHAN 2k26"
+              src="/hp-assets/debugging-gold-logo.png"
+              alt="NATIONAL LEVEL DEBUGGING 2k26"
               fill
               priority
               sizes="192px"
@@ -62,7 +62,7 @@ export default function AdminLoginPage() {
           </div>
           <h1 className="text-2xl font-cinzel font-bold text-[#ffd700]">Event Staff Portal</h1>
           <p className="text-xs text-slate-400 font-sans">
-            Authorized sign-in for NATIONAL LEVEL CODATHAN 2k26 Main Admin &amp; Staff Coordinators.
+            Authorized sign-in for NATIONAL LEVEL DEBUGGING 2k26 Main Admin &amp; Staff Coordinators.
           </p>
         </div>
 

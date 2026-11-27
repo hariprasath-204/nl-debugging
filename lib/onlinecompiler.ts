@@ -1,19 +1,29 @@
 import { ExecutionResult } from "@/types";
 
 const API_URL = process.env.ONLINECOMPILER_API_URL || "https://api.onlinecompiler.io/api/v2/piston/execute";
-const DEFAULT_KEY = process.env.ONLINECOMPILER_API_KEY || "a6ed2c1539a350079a242c2c2deecc36";
+const DEFAULT_KEY = "ccb79ad09699924cb025d0ba0b6690ed";
+
+function sanitizeKey(k?: string): string {
+  if (!k) return DEFAULT_KEY;
+  const trimmed = k.trim();
+  if (!trimmed || trimmed === "your_onlinecompiler_api_key_here") {
+    return DEFAULT_KEY;
+  }
+  return trimmed;
+}
 
 // Array format of API keys for OnlineCompiler.io
 let configuredApiKeys: string[] = [];
 
 if (process.env.ONLINECOMPILER_API_KEYS) {
   configuredApiKeys = process.env.ONLINECOMPILER_API_KEYS.split(",")
-    .map((k) => k.trim())
+    .map((k) => sanitizeKey(k))
     .filter(Boolean);
 }
 
 if (configuredApiKeys.length === 0) {
-  configuredApiKeys = [DEFAULT_KEY];
+  const envKey = process.env.ONLINECOMPILER_API_KEY;
+  configuredApiKeys = [sanitizeKey(envKey)];
 }
 
 let activeKeyIndex = 0;
@@ -29,7 +39,7 @@ export function getOnlineCompilerKeys(): string[] {
 
 export function setOnlineCompilerKeys(keys: string[]): void {
   if (Array.isArray(keys) && keys.length > 0) {
-    const valid = keys.map((k) => k.trim()).filter(Boolean);
+    const valid = keys.map((k) => sanitizeKey(k)).filter(Boolean);
     if (valid.length > 0) {
       configuredApiKeys = valid;
       if (activeKeyIndex >= configuredApiKeys.length) {

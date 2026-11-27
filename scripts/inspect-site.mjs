@@ -1,7 +1,7 @@
-// Fetch and inspect https://codathon2k27.vercel.app/
+// Fetch and inspect https://debugging2k27.vercel.app/
 async function inspectSite() {
   try {
-    const res = await fetch("https://codathon2k27.vercel.app/");
+    const res = await fetch("https://debugging2k27.vercel.app/");
     console.log("Response status:", res.status);
     const html = await res.text();
     console.log("HTML length:", html.length);
@@ -20,7 +20,7 @@ async function inspectSite() {
 
     // Fetch CSS content
     for (const cssUrl of cssMatches) {
-      const fullUrl = cssUrl.startsWith("http") ? cssUrl : `https://codathon2k27.vercel.app${cssUrl}`;
+      const fullUrl = cssUrl.startsWith("http") ? cssUrl : `https://debugging2k27.vercel.app${cssUrl}`;
       console.log("\nFetching CSS:", fullUrl);
       const cssRes = await fetch(fullUrl);
       if (cssRes.ok) {

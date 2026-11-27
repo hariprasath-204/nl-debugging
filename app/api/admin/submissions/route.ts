@@ -22,7 +22,7 @@ export async function GET(req: Request) {
     const activeQuestions = publishedQuestions.length > 0 ? publishedQuestions : allQuestions;
 
     // Build question map and calculate total test cases dynamically across active event questions in Firebase
-    const questionTestsMap = new Map<string, { title: string; hiddenCount: number }>();
+    const questionTestsMap = new Map<string, { title: string; hiddenCount: number; totalErrors: number; roundName?: string; difficulty?: string }>();
     let totalEventTestCases = 0;
 
     for (const q of activeQuestions) {
@@ -30,26 +30,38 @@ export async function GET(req: Request) {
       questionTestsMap.set(q.id, {
         title: q.title,
         hiddenCount,
+        totalErrors: q.totalErrors || 2,
+        roundName: q.roundName || "Round 1",
+        difficulty: q.difficulty || "Easy",
       });
       totalEventTestCases += hiddenCount;
     }
 
-    // Dynamic total test cases across questions (fallback to questions count * 3 only if zero test cases defined)
     if (totalEventTestCases === 0) {
       totalEventTestCases = Math.max(1, activeQuestions.length * 3);
     }
 
-    // 1. If fetching for Test Case & Code Results menu (Menu 15), return all testcase runs
-    if (type === "testcases") {
-      const allRuns = await getAllTestCaseRunsAsync();
-      for (const run of allRuns) {
-        if (!run.totalHiddenTests || run.totalHiddenTests === 0) {
-          const qInfo = questionTestsMap.get(run.questionId || "");
-          if (qInfo && qInfo.hiddenCount > 0) {
-            run.totalHiddenTests = qInfo.hiddenCount;
-          }
+    // Retrieve all testcase runs (Run Code + Submissions)
+    const allRuns = await getAllTestCaseRunsAsync();
+    for (const run of allRuns) {
+      if (!run.totalHiddenTests || run.totalHiddenTests === 0) {
+        const qInfo = questionTestsMap.get(run.questionId || "");
+        if (qInfo && qInfo.hiddenCount > 0) {
+          run.totalHiddenTests = qInfo.hiddenCount;
         }
       }
+    }
+
+    // Map testcase runs by teamId
+    const runsByTeam = new Map<string, Submission[]>();
+    for (const r of allRuns) {
+      const list = runsByTeam.get(r.teamId) || [];
+      list.push(r);
+      runsByTeam.set(r.teamId, list);
+    }
+
+    // 1. If fetching for Test Case & Code Results menu (Menu 15), return all testcase runs
+    if (type === "testcases") {
       if (teamId) {
         const teamRuns = allRuns.filter((s) => s.teamId === teamId);
         return NextResponse.json({
@@ -67,10 +79,9 @@ export async function GET(req: Request) {
       });
     }
 
-    // 2. Default: ONLY return official submissions where all test cases passed (Menu 12 & Menu 13)
+    // 2. Official submissions where code was submitted
     const submissions = await getAllSubmissionsAsync(false);
 
-    // Populate totalHiddenTests dynamically from Firebase for any submissions
     for (const sub of submissions) {
       if (!sub.totalHiddenTests || sub.totalHiddenTests === 0) {
         const qInfo = questionTestsMap.get(sub.questionId || "");
@@ -80,17 +91,82 @@ export async function GET(req: Request) {
       }
     }
 
+    // List of registered teams for quick selection in the admin UI
+    const registeredTeams = Array.from(appStore.teams.values()).map((t) => ({
+      id: t.id,
+      teamName: t.teamName,
+      collegeName: t.collegeName,
+      examStatus: t.examStatus || "not_started",
+      totalFinishTimeFormatted: t.totalFinishTimeFormatted,
+    }));
+
+    // If teamId is passed, build comprehensive question-by-question drilldown for this single team
     if (teamId) {
-      const teamSubmissions = submissions.filter((s) => s.teamId === teamId);
+      const team = (await getTeamAsync(teamId)) || appStore.teams.get(teamId);
+      const teamSubs = submissions.filter((s) => s.teamId === teamId);
+      const teamRuns = runsByTeam.get(teamId) || [];
+
+      // Per-question aggregation for this team
+      const questionBreakdown = activeQuestions.map((q) => {
+        const qRuns = teamRuns.filter((r) => r.questionId === q.id);
+        const qSub = teamSubs.find((s) => s.questionId === q.id);
+        const qTiming = team?.questionSolveTimes ? team.questionSolveTimes[q.id] : undefined;
+
+        const hiddenCount = Array.isArray(q.hiddenTestCases) ? q.hiddenTestCases.length : 3;
+        const passedCount = qTiming?.passedCount !== undefined
+          ? qTiming.passedCount
+          : qSub?.passedCount !== undefined
+          ? qSub.passedCount
+          : qRuns.length > 0
+          ? Math.max(...qRuns.map((r) => r.passedCount || 0))
+          : 0;
+
+        const errorClearCount = qTiming?.errorClearCount !== undefined
+          ? qTiming.errorClearCount
+          : qSub?.errorClearCount !== undefined
+          ? qSub.errorClearCount
+          : qRuns.length > 0
+          ? Math.max(...qRuns.map((r) => r.errorClearCount || 0))
+          : 0;
+
+        const executionCount = qRuns.length;
+        const timeTakenSeconds = qTiming?.timeTakenSeconds || qSub?.questionSolveTimeSeconds || 0;
+        const timeTakenFormatted = qTiming?.timeTakenFormatted || qSub?.questionSolveTimeFormatted || (timeTakenSeconds > 0 ? `${Math.floor(timeTakenSeconds / 60)}m ${timeTakenSeconds % 60}s` : "0s");
+        const linesChanged = qTiming?.linesChanged !== undefined ? qTiming.linesChanged : (qSub?.linesChanged || 0);
+
+        const isCompleted = (qSub && qSub.allPassed) || (passedCount >= hiddenCount && hiddenCount > 0);
+        const isAttempted = executionCount > 0 || (qSub !== undefined);
+
+        return {
+          questionId: q.id,
+          questionTitle: q.title,
+          roundName: q.roundName || "Round 1",
+          difficulty: q.difficulty || "Easy",
+          totalTests: hiddenCount,
+          passedCount,
+          totalErrors: q.totalErrors || 2,
+          errorClearCount,
+          executionCount,
+          timeTakenSeconds,
+          timeTakenFormatted,
+          linesChanged,
+          status: isCompleted ? ("completed" as const) : isAttempted ? ("attempted" as const) : ("unattempted" as const),
+          latestSubmission: qSub || qRuns[qRuns.length - 1] || null,
+        };
+      });
+
       return NextResponse.json({
         success: true,
-        submission: teamSubmissions[0] || null,
-        submissions: teamSubmissions,
+        team,
+        submission: teamSubs[0] || null,
+        submissions: teamSubs,
+        questionBreakdown,
         totalEventTestCases,
+        teams: registeredTeams,
       });
     }
 
-    // Group submissions by team to aggregate multi-question tournament data
+    // Group submissions by team to aggregate tournament data
     const teamSubmissionsMap = new Map<string, Submission[]>();
     for (const sub of submissions) {
       const list = teamSubmissionsMap.get(sub.teamId) || [];
@@ -98,7 +174,6 @@ export async function GET(req: Request) {
       teamSubmissionsMap.set(sub.teamId, list);
     }
 
-    // Also include registered teams that have started the arena even if they haven't submitted yet
     const allTeamIds = new Set<string>([
       ...Array.from(teamSubmissionsMap.keys()),
       ...Array.from(appStore.teams.keys()),
@@ -109,17 +184,18 @@ export async function GET(req: Request) {
     for (const tId of allTeamIds) {
       const team = appStore.teams.get(tId);
       const subs = teamSubmissionsMap.get(tId) || [];
+      const teamRuns = runsByTeam.get(tId) || [];
 
-      // If team has no submissions and hasn't started the exam, skip unstarted teams from the live competition table
-      if (subs.length === 0 && (!team || team.examStatus === "not_started")) {
+      // If team has no submissions, no runs, and hasn't started the exam, skip unstarted teams
+      if (subs.length === 0 && teamRuns.length === 0 && (!team || team.examStatus === "not_started")) {
         continue;
       }
 
       const teamName = team?.teamName || subs[0]?.teamName || `Team ${tId}`;
       const collegeName = team?.collegeName || subs[0]?.collegeName || "Collegiate Arena";
-      const language = subs[0]?.language?.toUpperCase() || "CPP";
+      const language = subs[0]?.language?.toUpperCase() || teamRuns[0]?.language?.toUpperCase() || "JAVA";
 
-      // Group passed submissions by unique questionId so each question is only counted ONCE!
+      // Group passed submissions by unique questionId
       const uniqueSolvedQuestions = new Map<string, Submission>();
       for (const s of subs) {
         if (!s.allPassed && (s.passedCount || 0) === 0) continue;
@@ -135,21 +211,47 @@ export async function GET(req: Request) {
 
       let totalPassed = 0;
       let totalLOC = 0;
+      let totalLinesChanged = 0;
+      let totalErrorsCleared = 0;
+      let totalErrorsCount = 0;
+      let questionsCompleted = 0;
 
-      // Extract individual question solve times (from team record or unique submissions)
+      // Extract individual question solve times and executions
       const questionTimings: QuestionTiming[] = [];
       if (team?.questionSolveTimes && Object.keys(team.questionSolveTimes).length > 0) {
         Object.values(team.questionSolveTimes).forEach((qt) => {
-          questionTimings.push(qt);
-          totalPassed += typeof qt.passedCount === "number" ? qt.passedCount : (qt.totalTests || 3);
+          const qRunsCount = teamRuns.filter((r) => r.questionId === qt.questionId).length;
+          const qPassed = typeof qt.passedCount === "number" ? qt.passedCount : (qt.totalTests || 3);
+          const qTotalTests = qt.totalTests || 3;
+          if (qPassed >= qTotalTests) {
+            questionsCompleted++;
+          }
+
+          questionTimings.push({
+            ...qt,
+            executionCount: qRunsCount,
+          });
+          totalPassed += qPassed;
+          totalLinesChanged += qt.linesChanged || 0;
+          totalErrorsCleared += qt.errorClearCount !== undefined ? qt.errorClearCount : (qPassed > 0 ? 1 : 0);
+          totalErrorsCount += qt.totalErrors || 2;
         });
       } else {
-        // Fallback from unique solved questions
         solvedList.forEach((s) => {
           const qInfo = questionTestsMap.get(s.questionId || s.id);
           const qTotal = qInfo?.hiddenCount || s.totalHiddenTests || 3;
           const pCount = typeof s.passedCount === "number" ? s.passedCount : qTotal;
+          const qRunsCount = teamRuns.filter((r) => r.questionId === (s.questionId || s.id)).length;
+
+          if (s.allPassed || pCount >= qTotal) {
+            questionsCompleted++;
+          }
+
           totalPassed += pCount;
+          totalLinesChanged += s.linesChanged || 0;
+          totalErrorsCleared += s.errorClearCount !== undefined ? s.errorClearCount : (s.allPassed ? 2 : pCount > 0 ? 1 : 0);
+          totalErrorsCount += s.totalErrors || (qInfo?.totalErrors || 2);
+
           questionTimings.push({
             questionId: s.questionId || s.id,
             questionTitle: s.questionTitle || qInfo?.title || "Mission Challenge",
@@ -160,6 +262,10 @@ export async function GET(req: Request) {
             passedCount: pCount,
             totalTests: s.totalHiddenTests || qTotal,
             score: s.score || 100,
+            linesChanged: s.linesChanged || 0,
+            errorClearCount: s.errorClearCount,
+            totalErrors: s.totalErrors || qInfo?.totalErrors || 2,
+            executionCount: qRunsCount,
           });
         });
       }
@@ -169,13 +275,12 @@ export async function GET(req: Request) {
         totalLOC += sq.linesOfCode || (sq.sourceCode ? sq.sourceCode.split("\n").length : 0);
       }
 
-      // Cap totalPassed at dynamic total test cases across all active event questions
       if (totalPassed > totalEventTestCases) {
         totalPassed = totalEventTestCases;
       }
 
       const totalTests = totalEventTestCases;
-      const isAllSolved = solvedList.length >= totalQuestionsCount && totalPassed >= totalEventTestCases;
+      const isAllSolved = questionsCompleted >= totalQuestionsCount && totalPassed >= totalEventTestCases;
       const avgScore = isAllSolved ? 100 : Math.round((totalPassed / (totalTests || 1)) * 100);
 
       // Timing calculations
@@ -202,15 +307,10 @@ export async function GET(req: Request) {
           ? subs[0].tabSwitchCount
           : getTeamTabSwitchCount(tId);
 
-      // Proctoring penalties
-      const pasteDeductionPoints = cpCount * 5;
-      const netScore = Math.max(0, avgScore - pasteDeductionPoints);
-
-      const excessTabSwitches = Math.max(0, tsCount - 2);
-      const tabPenaltySeconds = excessTabSwitches * 180; // +3 mins per excess switch
-      const effectiveTimeSeconds = totalFinishTimeSeconds + tabPenaltySeconds;
-
+      const netScore = avgScore;
+      const effectiveTimeSeconds = totalFinishTimeSeconds;
       const isDisqualified = tsCount > 10;
+      const totalExecutions = teamRuns.length;
 
       leaderboardRaw.push({
         rank: 0,
@@ -220,9 +320,15 @@ export async function GET(req: Request) {
         solved: isAllSolved,
         score: avgScore,
         netScore,
+        questionsCompleted,
+        totalQuestions: totalQuestionsCount,
         testCasesPassed: totalPassed,
         totalTestCases: totalTests,
         linesOfCode: totalLOC,
+        linesChanged: totalLinesChanged,
+        errorsCleared: totalErrorsCleared,
+        totalErrors: totalErrorsCount || (activeQuestions.length * 2),
+        totalExecutions,
         startTime,
         endTime,
         timeTakenMinutes: Math.max(1, Math.floor(effectiveTimeSeconds / 60)),
@@ -239,44 +345,62 @@ export async function GET(req: Request) {
       });
     }
 
-    // Multi-Tier Deterministic Sorting Hierarchy (from LEADERBOARD_AND_WINNER_CALCULATION.md)
+    // Deterministic 6-Tier Ranking Hierarchy strictly adhering to requirements:
+    // 1st Priority: No. of questions completed (descending)
+    // 2nd Priority: No. of testcases passed (descending)
+    // 3rd Priority: No. of error clear count (descending)
+    // 4th Priority: Time taken per question & total time taken (ascending - lower is better)
+    // 5th Priority: Lines changed / added (ascending - fewer lines changed ranks first)
+    // 6th Priority: Total number of execution count per team (ascending - fewer runs ranks first)
+    // 7th Priority: Overall lines of code brevity (ascending)
     leaderboardRaw.sort((a, b) => {
-      // Gate: Disqualified teams always rank at the bottom
+      // Disqualified teams always rank at the bottom
       if (a.isDisqualified !== b.isDisqualified) {
         return a.isDisqualified ? 1 : -1;
       }
 
-      // Tier 1: 100% Solved (all hidden tests passed) priority
-      if (a.solved !== b.solved) {
-        return a.solved ? -1 : 1;
+      // Priority 1: Questions Completed
+      const qCompA = a.questionsCompleted || 0;
+      const qCompB = b.questionsCompleted || 0;
+      if (qCompA !== qCompB) {
+        return qCompB - qCompA;
       }
 
-      // Tier 2: Higher Net Score
-      const netA = a.netScore !== undefined ? a.netScore : a.score;
-      const netB = b.netScore !== undefined ? b.netScore : b.score;
-      if (netA !== netB) {
-        return netB - netA;
-      }
-
-      // Tier 3: More total hidden test cases passed
+      // Priority 2: Test Cases Passed
       if (a.testCasesPassed !== b.testCasesPassed) {
         return b.testCasesPassed - a.testCasesPassed;
       }
 
-      // Tier 4: Faster effective finish time taken
-      if (a.effectiveTimeSeconds !== b.effectiveTimeSeconds) {
-        return a.effectiveTimeSeconds - b.effectiveTimeSeconds;
+      // Priority 3: Error Clear Count (3rd Priority)
+      const errorsA = a.errorsCleared || 0;
+      const errorsB = b.errorsCleared || 0;
+      if (errorsA !== errorsB) {
+        return errorsB - errorsA;
       }
 
-      // Tier 5: Fair-play integrity score (fewer violations)
-      const violationsA = a.copyPasteCount + a.tabSwitchCount;
-      const violationsB = b.copyPasteCount + b.tabSwitchCount;
-      if (violationsA !== violationsB) {
-        return violationsA - violationsB;
+      // Priority 4: Total Time Taken / Finish Time (faster is better)
+      const timeA = a.totalFinishTimeSeconds || 0;
+      const timeB = b.totalFinishTimeSeconds || 0;
+      if (timeA !== timeB) {
+        return timeA - timeB;
       }
 
-      // Tier 6: Code brevity (fewer lines of code)
-      return a.linesOfCode - b.linesOfCode;
+      // Priority 5: Lines Changed / Added (fewer lines changed ranks first)
+      const linesA = a.linesChanged !== undefined ? a.linesChanged : 99999;
+      const linesB = b.linesChanged !== undefined ? b.linesChanged : 99999;
+      if (linesA !== linesB) {
+        return linesA - linesB;
+      }
+
+      // Priority 6: Total Execution Count per Team (fewer runs ranks first)
+      const execA = a.totalExecutions || 0;
+      const execB = b.totalExecutions || 0;
+      if (execA !== execB) {
+        return execA - execB;
+      }
+
+      // Tie-breaker 7: Lines of Code brevity
+      return (a.linesOfCode || 0) - (b.linesOfCode || 0);
     });
 
     const leaderboard: LeaderboardEntry[] = leaderboardRaw.map((item, idx) => ({
@@ -289,6 +413,7 @@ export async function GET(req: Request) {
       submissions,
       leaderboard,
       totalEventTestCases,
+      teams: registeredTeams,
     });
   } catch (err: any) {
     return NextResponse.json(

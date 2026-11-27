@@ -1,6 +1,6 @@
 # High-Security Examination Kiosk Lockdown Guide
 
-This document provides deployment instructions for running the **CODATHAN 2K27** examination terminal in hardened Kiosk mode.
+This document provides deployment instructions for running the **DEBUGGING 2K27** examination terminal in hardened Kiosk mode.
 
 While client-side web browser APIs (`requestFullscreen()`, `navigator.keyboard.lock()`, `keydown` and `contextmenu` event traps) prevent standard in-browser shortcuts (such as `F12`, `Ctrl+W`, `Ctrl+T`, `Ctrl+N`, `Ctrl+U`, `Ctrl+Shift+I/J`), operating system level shortcuts (`Alt+Tab`, Windows Key, Task Manager `Ctrl+Alt+Del`) can only be enforced at the OS / Kiosk level.
 
@@ -51,7 +51,7 @@ To exit Edge kiosk mode for administrative maintenance, press `Alt + F4` or use 
 ### Setting Up Windows Assigned Access (Windows 10 / 11 Pro & Enterprise):
 1. Open **Windows Settings** (`Win + I`) &rarr; **Accounts** &rarr; **Other users** (or **Family & other users**).
 2. Under **Set up a kiosk**, select **Assigned access** &rarr; **Get started**.
-3. Enter a kiosk account name (e.g., `CodathanKioskUser`).
+3. Enter a kiosk account name (e.g., `DebuggingKioskUser`).
 4. Select the browser to run (**Google Chrome** or **Microsoft Edge**).
 5. Choose **As a digital sign or interactive display** (Full screen).
 6. Enter the exam URL: `http://localhost:3000/exam` (or your LAN/production domain).

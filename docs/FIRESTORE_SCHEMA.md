@@ -1,6 +1,6 @@
 # Cloud Firestore Schema Documentation
 
-CODATHAN 2K27 uses a structured, normalized data model designed to prevent race conditions during high concurrency.
+DEBUGGING 2K27 uses a structured, normalized data model designed to prevent race conditions during high concurrency.
 
 ## Collections & Documents
 
@@ -57,7 +57,7 @@ Document ID: `COD27-T01`
 ```
 
 ### 3. `questions`
-Document ID: `codathan-2k27-q1`
+Document ID: `debugging-2k27-q1`
 ```typescript
 {
   id: string,

@@ -62,8 +62,8 @@ export default function AdminDashboardPage() {
   useEffect(() => {
     // Read session user
     const userStr =
-      sessionStorage.getItem("codathan_admin_user") ||
-      localStorage.getItem("codathan_admin_user");
+      sessionStorage.getItem("debugging_admin_user") ||
+      localStorage.getItem("debugging_admin_user");
     if (userStr) {
       try {
         setCurrentUser(JSON.parse(userStr));

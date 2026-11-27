@@ -118,12 +118,12 @@ export default function InstructionsPage() {
   const [isExamGateOpen, setIsExamGateOpen] = useState(true);
   const [rulesBadge, setRulesBadge] = useState("✦ EXAMINATION DECREES & PROTOCOLS ✦");
   const [rulesTitle, setRulesTitle] = useState("Competition Rules & Regulations");
-  const [eventName, setEventName] = useState("NATIONAL LEVEL CODATHAN 2k26");
+  const [eventName, setEventName] = useState("NATIONAL LEVEL DEBUGGING 2k26");
   const [ruleSections, setRuleSections] = useState<RuleSection[]>([]);
 
   useEffect(() => {
-    const teamId = sessionStorage.getItem("codathan_team_id") || localStorage.getItem("codathan_team_id");
-    const token = sessionStorage.getItem("codathan_session_token") || localStorage.getItem("codathan_session_token");
+    const teamId = sessionStorage.getItem("debugging_team_id") || localStorage.getItem("debugging_team_id");
+    const token = sessionStorage.getItem("debugging_session_token") || localStorage.getItem("debugging_session_token");
 
     if (!teamId || !token) {
       router.push("/login");

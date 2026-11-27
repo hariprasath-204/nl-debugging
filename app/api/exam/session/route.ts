@@ -50,7 +50,7 @@ export async function POST(req: Request) {
     }
 
     const body = await req.json();
-    const { teamId, token } = body;
+    const { teamId, token, activeQuestionId: requestedQId } = body;
 
     if (!teamId || !token) {
       return NextResponse.json(
@@ -126,10 +126,30 @@ export async function POST(req: Request) {
     const publishedQuestions = await getPublishedQuestionsAsync();
     const safeQuestions = publishedQuestions.map(getQuestionForParticipant);
     const allRounds = await getAllRoundsAsync();
-    const activeQuestion = team.activeQuestionId
-      ? safeQuestions.find((q) => q.id === team.activeQuestionId) || safeQuestions[0]
-      : safeQuestions[0];
-    const existingDraft = getCodeDraft(teamId, team.activeQuestionId || undefined);
+
+    // Determine active question
+    const activeQuestion =
+      (requestedQId && safeQuestions.find((q) => q.id === requestedQId)) ||
+      (team.activeQuestionId && safeQuestions.find((q) => q.id === team.activeQuestionId)) ||
+      safeQuestions[0];
+
+    // Authoritative Server-side Question Start Time & Progress Tracking
+    let teamUpdated = false;
+    if (activeQuestion) {
+      if (team.activeQuestionId !== activeQuestion.id) {
+        team.activeQuestionId = activeQuestion.id;
+        team.activeQuestionStartedAt = now;
+        teamUpdated = true;
+      } else if (!team.activeQuestionStartedAt || team.activeQuestionStartedAt <= 0) {
+        team.activeQuestionStartedAt = now;
+        teamUpdated = true;
+      }
+    }
+    if (teamUpdated) {
+      await saveTeamAsync(team);
+    }
+
+    const existingDraft = getCodeDraft(teamId, activeQuestion?.id || undefined);
 
     // Dynamic tracking ID based on admin watermark settings
     const leader = team.members.find((m) => m.isLeader) || team.members[0];
@@ -144,10 +164,21 @@ export async function POST(req: Request) {
       autoSubmitOnQuestionExpiry: true,
     };
 
+    const perQuestionMinutes = Number(timerSettings.perQuestionMinutes || 0);
+    let questionRemainingSeconds = 0;
+    if (perQuestionMinutes > 0 && team.activeQuestionStartedAt) {
+      const elapsedSeconds = Math.max(0, Math.floor((now - team.activeQuestionStartedAt) / 1000));
+      questionRemainingSeconds = Math.max(0, perQuestionMinutes * 60 - elapsedSeconds);
+    }
+
     return NextResponse.json({
       success: true,
+      serverTime: now,
+      serverNow: now,
       team,
       exam: {
+        serverTime: now,
+        serverNow: now,
         teamId: team.id,
         teamName: team.teamName,
         collegeName: team.collegeName,
@@ -155,20 +186,26 @@ export async function POST(req: Request) {
         startedAt: team.startedAt,
         deadlineAt,
         remainingMs,
+        remainingSeconds: Math.floor(remainingMs / 1000),
         isExpired,
         trackingId,
         question: activeQuestion,
         questions: safeQuestions,
         rounds: allRounds,
         activeQuestionId: team.activeQuestionId || null,
+        activeQuestionStartedAt: team.activeQuestionStartedAt || now,
         activeQuestionDeadlineAt: 0,
+        questionRemainingSeconds,
         completedQuestionIds: team.completedQuestionIds || [],
         timerSettings,
-        perQuestionMinutes: Number(timerSettings.perQuestionMinutes || 0),
+        perQuestionMinutes,
         latestDraft: existingDraft || {
           questionId: activeQuestion?.id,
-          language: "cpp",
-          sourceCode: activeQuestion?.starterCode?.cpp || siteConfig.starterCode.cpp,
+          language: (config.features?.javaCompiler !== false ? "java" : (config.features?.cppCompiler !== false ? "cpp" : "java")),
+          sourceCode:
+            (config.features?.javaCompiler !== false
+              ? (activeQuestion?.starterCode?.java || siteConfig.starterCode.java)
+              : (activeQuestion?.starterCode?.cpp || siteConfig.starterCode.cpp)),
           version: 1,
         },
         durationMinutes,

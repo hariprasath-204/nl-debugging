@@ -30,6 +30,7 @@ import {
 } from "firebase/firestore";
 import { DEFAULT_ROUNDS, DEFAULT_QUESTIONS } from "./default-questions";
 import { clearSession } from "./session-lock";
+import { computeLineDiff, calculateErrorClearCount } from "./utils";
 
 export const DEFAULT_RULE_SECTIONS: RuleSectionItem[] = [
   {
@@ -106,7 +107,7 @@ function cleanForFirestore<T>(data: T): any {
 // Default Master Configuration
 const defaultMasterConfig: MasterEventConfig = {
   event: {
-    name: "NATIONAL LEVEL CODATHAN 2k26",
+    name: "NATIONAL LEVEL DEBUGGING 2k26",
     description: "National Level Collegiate Coding Championship",
     date: "2026-12-10",
     registrationOpenAt: "2026-11-01T09:00:00",
@@ -140,7 +141,7 @@ const defaultMasterConfig: MasterEventConfig = {
     provider: "Official Biometric Neural Embedding Service",
   },
   examination: {
-    title: "NATIONAL LEVEL CODATHAN 2k26 Grand Finals",
+    title: "NATIONAL LEVEL DEBUGGING 2k26 Grand Finals",
     description: "Algorithmic Problem Solving & Optimization Network",
     durationMinutes: 120,
     allowCodeEditingAfterSubmit: false,
@@ -150,14 +151,14 @@ const defaultMasterConfig: MasterEventConfig = {
     enableAutosave: true,
     autosaveIntervalSeconds: 1.5,
     enableCustomInput: true,
-    supportedLanguages: ["cpp", "java"],
+    supportedLanguages: ["java"],
     instructions:
       "1. Exactly 2 members collaborate on 1 PC.\n2. Server-authoritative timer.\n3. Leader-only final submit.",
   },
   compiler: {
     provider: "OnlineCompiler.io (Official Piston Execution Engine)",
     enabled: true,
-    cppEnabled: true,
+    cppEnabled: false,
     javaEnabled: true,
     executionTimeoutMs: 8000,
     maxConcurrency: 6,
@@ -167,12 +168,12 @@ const defaultMasterConfig: MasterEventConfig = {
   },
   apiKeys: {
     onlineCompilerKeys: [
-      process.env.ONLINECOMPILER_API_KEY || "a6ed2c1539a350079a242c2c2deecc36",
+      process.env.ONLINECOMPILER_API_KEY || "ccb79ad09699924cb025d0ba0b6690ed",
     ],
     onlineCompilerKeysMasked: [
-      "a6ed2c15••••••••••••••••••••••••deecc36",
+      "ccb79ad0••••••••••••••••••••••••b6690ed",
     ],
-    onlineCompilerKeyMasked: "a6ed2c15••••••••••••••••••••••••deecc36",
+    onlineCompilerKeyMasked: "ccb79ad0••••••••••••••••••••••••b6690ed",
     onlineCompilerUrl: "https://api.onlinecompiler.io/api/v2/piston/execute",
     activeKeyIndex: 0,
     adminSecretKeyMasked: "admin••••",
@@ -208,7 +209,7 @@ const defaultMasterConfig: MasterEventConfig = {
     examination: true,
     questionViewing: true,
     focusEditorMode: true,
-    cppCompiler: true,
+    cppCompiler: false,
     javaCompiler: true,
     customRun: true,
     autosave: true,
@@ -217,28 +218,9 @@ const defaultMasterConfig: MasterEventConfig = {
     leaderboard: true,
     participantNotifications: true,
     maintenanceMode: false,
-    maintenanceMessage: "The NATIONAL LEVEL CODATHAN 2k26 Portal is undergoing scheduled server updates. Please stand by.",
+    maintenanceMessage: "The NATIONAL LEVEL DEBUGGING 2k26 Portal is undergoing scheduled server updates. Please stand by.",
   },
-  announcements: [
-    {
-      id: "ann-1",
-      title: "Welcome to NATIONAL LEVEL CODATHAN 2k26",
-      message: "Teams must ensure both members verify identity before entering the examination terminal.",
-      priority: "high",
-      target: "all",
-      published: true,
-      createdAt: Date.now() - 3600000 * 2,
-    },
-    {
-      id: "ann-2",
-      title: "One-PC Rule Active",
-      message: "Logging into another computer is strictly prohibited and will immediately lock the team terminal.",
-      priority: "critical",
-      target: "active",
-      published: true,
-      createdAt: Date.now() - 3600000,
-    },
-  ],
+  announcements: [],
   security: {
     sessionTimeoutMinutes: 240,
     onePcLockStrict: true,
@@ -247,22 +229,22 @@ const defaultMasterConfig: MasterEventConfig = {
     adminSessionTimeoutMinutes: 120,
   },
   general: {
-    eventName: "NATIONAL LEVEL CODATHAN 2k26",
+    eventName: "NATIONAL LEVEL DEBUGGING 2k26",
     institutionName: "Ayya Nadar Janaki Ammal College (Autonomous)",
     departmentName: "Department of Computer Applications (MCA)",
     location: "Sivakasi - 626124, Tamil Nadu, India",
-    contactEmail: "mca.codathan@anjac.ac.in",
+    contactEmail: "mca.debugging@anjac.ac.in",
     contactPhone: "+91 98421 55678",
     convenorName: "Dr. P. Murugesan, Head & Associate Professor",
     footerText: "© 2026 Department of Computer Applications, ANJAC. All rights reserved.",
     timezone: "Asia/Kolkata (IST)",
 
     // Hero Section Defaults
-    heroBadge: "✦ NATIONAL LEVEL CODATHON ✦",
+    heroBadge: "✦ NATIONAL LEVEL DEBUGGING ✦",
     eventDateString: "DECEMBER 10, 2026 • 120 MINUTES",
     countdownTargetIso: "2026-12-10T09:30:00+05:30",
     heroDescription:
-      "Welcome to the official NATIONAL LEVEL CODATHAN 2k26 examination and competitive programming arena. Two-member teams battle on a single computer under strict live biometric scrutiny.",
+      "Welcome to the official NATIONAL LEVEL DEBUGGING 2k26 examination and competitive programming arena. Two-member teams battle on a single computer under strict live biometric scrutiny.",
     countdownTitle: "✦ THE GREAT TOURNAMENT COMMENCES IN ✦",
 
     // Quick Stats Defaults
@@ -343,7 +325,7 @@ const defaultMasterConfig: MasterEventConfig = {
 
     // Arena Ready CTA
     ctaBadge: "ARENA READY",
-    ctaTitle: "Are You Ready for NATIONAL LEVEL CODATHAN 2k26?",
+    ctaTitle: "Are You Ready for NATIONAL LEVEL DEBUGGING 2k26?",
     ctaSubtitle:
       "Ensure your 2-member squad is registered and ready to enter the live arena.",
 
@@ -432,8 +414,8 @@ const globalForStore = globalThis as unknown as { appStore: DataStore; hasInitia
 export const appStore: DataStore = {
   config: defaultMasterConfig,
   teams: new Map<string, Team>(),
-  rounds: new Map<string, Round>(defaultRounds.map((r) => [r.id, r])),
-  questions: new Map<string, Question>(defaultQuestions.map((q) => [q.id, q])),
+  rounds: new Map<string, Round>(),
+  questions: new Map<string, Question>(),
   drafts: new Map<string, CodeDraft>(),
   submissions: new Map<string, Submission>(),
   testCaseRuns: new Map<string, Submission>(),
@@ -496,7 +478,16 @@ function mergeMasterConfig(base: MasterEventConfig, remote: Partial<MasterEventC
     faceRecognition: mergedFaceRecognition,
     examination: { ...base.examination, ...(remote.examination || {}) },
     compiler: mergedCompiler,
-    apiKeys: { ...base.apiKeys, ...(remote.apiKeys || {}) },
+    apiKeys: {
+      ...base.apiKeys,
+      ...(remote.apiKeys || {}),
+      onlineCompilerKeys: (
+        Array.isArray(remote.apiKeys?.onlineCompilerKeys) && remote.apiKeys.onlineCompilerKeys.length > 0
+          ? remote.apiKeys.onlineCompilerKeys.map((k) => (!k || k === "your_onlinecompiler_api_key_here" ? "ccb79ad09699924cb025d0ba0b6690ed" : k))
+          : ["ccb79ad09699924cb025d0ba0b6690ed"]
+      ),
+      onlineCompilerUrl: remote.apiKeys?.onlineCompilerUrl || "https://api.onlinecompiler.io/api/v2/piston/execute",
+    },
     watermark: mergedWatermark,
     features: mergedFeatures,
     security: { ...base.security, ...(remote.security || {}) },
@@ -541,7 +532,7 @@ function mergeMasterConfig(base: MasterEventConfig, remote: Partial<MasterEventC
       ? remote.announcements
       : remote.announcements && typeof remote.announcements === "object"
       ? (Object.values(remote.announcements) as any)
-      : base.announcements,
+      : [],
     adminUsers: Array.isArray(remote.adminUsers)
       ? remote.adminUsers
       : remote.adminUsers && typeof remote.adminUsers === "object"
@@ -599,6 +590,10 @@ let configCacheTimestamp = 0;
 const CONFIG_CACHE_TTL_MS = 2500;
 const teamCacheTimestamps = new Map<string, number>();
 const TEAM_CACHE_TTL_MS = 3000;
+let questionsCacheTimestamp = 0;
+const QUESTIONS_CACHE_TTL_MS = 15000; // 15s TTL for questions
+let roundsCacheTimestamp = 0;
+const ROUNDS_CACHE_TTL_MS = 30000; // 30s TTL for rounds
 
 export async function getMasterConfigAsync(): Promise<MasterEventConfig> {
   const now = Date.now();
@@ -621,7 +616,7 @@ export async function getMasterConfigAsync(): Promise<MasterEventConfig> {
 
   if (appStore.config.general) {
     if (appStore.config.general.eventName) {
-      appStore.config.general.eventName = normalizeNl(appStore.config.general.eventName) || "NATIONAL LEVEL CODATHAN 2k26";
+      appStore.config.general.eventName = normalizeNl(appStore.config.general.eventName) || "NATIONAL LEVEL DEBUGGING 2k26";
     }
     if (appStore.config.general.heroDescription) {
       appStore.config.general.heroDescription = normalizeNl(appStore.config.general.heroDescription);
@@ -631,10 +626,10 @@ export async function getMasterConfigAsync(): Promise<MasterEventConfig> {
     }
   }
   if (appStore.config.event?.name) {
-    appStore.config.event.name = normalizeNl(appStore.config.event.name) || "NATIONAL LEVEL CODATHAN 2k26";
+    appStore.config.event.name = normalizeNl(appStore.config.event.name) || "NATIONAL LEVEL DEBUGGING 2k26";
   }
   if (appStore.config.examination?.title) {
-    appStore.config.examination.title = normalizeNl(appStore.config.examination.title) || "NATIONAL LEVEL CODATHAN 2k26 Grand Finals";
+    appStore.config.examination.title = normalizeNl(appStore.config.examination.title) || "NATIONAL LEVEL DEBUGGING 2k26 Grand Finals";
   }
 
   if (!Array.isArray(appStore.config.announcements)) {
@@ -717,6 +712,23 @@ export function updateMasterConfig(
   }
 
   return appStore.config;
+}
+
+export async function updateMasterConfigAsync(
+  partial: Partial<MasterEventConfig>,
+  adminId: string = "super-admin",
+  adminName: string = "Administrator",
+  reason?: string
+): Promise<MasterEventConfig> {
+  const cfg = updateMasterConfig(partial, adminId, adminName, reason);
+  if (db) {
+    try {
+      await setDoc(doc(db, "config", "master"), cleanForFirestore(cfg));
+    } catch (err) {
+      console.error("Failed to persist master config in updateMasterConfigAsync:", err);
+    }
+  }
+  return cfg;
 }
 
 // Contest Rules management in Firebase Firestore
@@ -949,32 +961,21 @@ export function getActiveQuestion(): Question {
 }
 
 export async function getAllQuestionsAsync(): Promise<Question[]> {
-  if (db) {
+  const now = Date.now();
+  if (db && (!questionsCacheTimestamp || now - questionsCacheTimestamp > QUESTIONS_CACHE_TTL_MS || appStore.questions.size === 0)) {
     try {
       const snap = await getDocs(collection(db, "questions"));
       const fresh = new Map<string, Question>();
-      const officialIds = new Set(defaultQuestions.map((q) => q.id));
       if (snap.size > 0) {
         for (const docSnap of snap.docs) {
           const q = docSnap.data() as Question;
           if (q && q.id) {
-            if (!officialIds.has(q.id)) {
-              // Purge legacy question not part of the 9 official competition questions
-              await deleteDoc(doc(db, "questions", q.id)).catch(() => {});
-            } else {
-              fresh.set(q.id, q);
-            }
+            fresh.set(q.id, q);
           }
         }
+        appStore.questions = fresh;
       }
-      // Ensure all 9 official competition questions exist in Firestore
-      for (const dq of defaultQuestions) {
-        if (!fresh.has(dq.id)) {
-          await setDoc(doc(db, "questions", dq.id), cleanForFirestore(dq), { merge: true });
-          fresh.set(dq.id, dq);
-        }
-      }
-      appStore.questions = fresh;
+      questionsCacheTimestamp = now;
     } catch (e) {
       console.error("Firestore getAllQuestionsAsync error:", e);
     }
@@ -1002,6 +1003,7 @@ export async function getPublishedQuestionsAsync(): Promise<Question[]> {
 
 export async function saveQuestionAsync(q: Question): Promise<void> {
   appStore.questions.set(q.id, q);
+  questionsCacheTimestamp = 0; // Invalidate cache immediately
   if (db) {
     try {
       await setDoc(doc(db, "questions", q.id), cleanForFirestore(q), { merge: true });
@@ -1014,6 +1016,7 @@ export async function saveQuestionAsync(q: Question): Promise<void> {
 
 export async function deleteQuestionAsync(id: string): Promise<void> {
   appStore.questions.delete(id);
+  questionsCacheTimestamp = 0; // Invalidate cache immediately
   if (db) {
     try {
       await deleteDoc(doc(db, "questions", id));
@@ -1031,30 +1034,21 @@ export function getQuestionForParticipant(question: Question): Omit<Question, "h
 
 // Round helpers (Persisted in Firebase Firestore)
 export async function getAllRoundsAsync(): Promise<Round[]> {
-  if (db) {
+  const now = Date.now();
+  if (db && (!roundsCacheTimestamp || now - roundsCacheTimestamp > ROUNDS_CACHE_TTL_MS || appStore.rounds.size === 0)) {
     try {
       const snap = await getDocs(collection(db, "rounds"));
       const freshRounds = new Map<string, Round>();
-      const officialRoundIds = new Set(defaultRounds.map((r) => r.id));
       if (snap.size > 0) {
         for (const docSnap of snap.docs) {
           const r = docSnap.data() as Round;
           if (r && r.id) {
-            if (!officialRoundIds.has(r.id)) {
-              // Purge legacy round not in official sequence
-              await deleteDoc(doc(db, "rounds", r.id)).catch(() => {});
-            } else {
-              freshRounds.set(r.id, r);
-            }
+            freshRounds.set(r.id, r);
           }
         }
+        appStore.rounds = freshRounds;
       }
-      // Ensure all official default rounds exist with updated target & description
-      for (const dr of defaultRounds) {
-        await setDoc(doc(db, "rounds", dr.id), cleanForFirestore(dr), { merge: true });
-        freshRounds.set(dr.id, { ...(freshRounds.get(dr.id) || {}), ...dr });
-      }
-      appStore.rounds = freshRounds;
+      roundsCacheTimestamp = now;
     } catch (e) {
       console.error("Firestore getAllRoundsAsync error:", e);
     }
@@ -1064,6 +1058,7 @@ export async function getAllRoundsAsync(): Promise<Round[]> {
 
 export async function saveRoundAsync(round: Round): Promise<void> {
   appStore.rounds.set(round.id, round);
+  roundsCacheTimestamp = 0; // Invalidate cache immediately
   if (db) {
     try {
       await setDoc(doc(db, "rounds", round.id), cleanForFirestore(round), { merge: true });
@@ -1076,6 +1071,7 @@ export async function saveRoundAsync(round: Round): Promise<void> {
 
 export async function deleteRoundAsync(id: string): Promise<void> {
   appStore.rounds.delete(id);
+  roundsCacheTimestamp = 0; // Invalidate cache immediately
   if (db) {
     try {
       await deleteDoc(doc(db, "rounds", id));
@@ -1377,7 +1373,24 @@ export async function evaluateSubmission(
   submission.totalHiddenTests = hiddenTests.length;
   submission.allPassed = allPassed;
   submission.score = score;
-  submission.linesOfCode = submission.sourceCode.split("\n").length;
+  const qStarterCode = question.starterCode?.[submission.language] || "";
+  const diffInfo = computeLineDiff(qStarterCode, submission.sourceCode);
+  const qErrorLines = question.errorLines?.[submission.language] || "";
+  const totalErrors = question.totalErrors || (qErrorLines ? qErrorLines.split(",").filter(Boolean).length : 3);
+  const errCalc = calculateErrorClearCount(
+    passedCount,
+    hiddenTests.length,
+    totalErrors,
+    submission.sourceCode,
+    qStarterCode,
+    qErrorLines
+  );
+
+  submission.linesOfCode = diffInfo.submittedLOC;
+  submission.linesChanged = diffInfo.totalLinesChanged;
+  submission.errorClearCount = errCalc.cleared;
+  submission.totalErrors = totalErrors;
+  submission.errorLines = qErrorLines;
   submission.startTime = startTime;
   submission.endTime = endTime;
   submission.timeTakenMinutes = Math.max(1, mins);

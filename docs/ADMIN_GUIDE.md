@@ -1,7 +1,7 @@
-# CODATHAN 2K27 — Complete Admin Control Center Manual
+# DEBUGGING 2K27 — Complete Admin Control Center Manual
 
 ## 1. Overview
-The **CODATHAN 2K27 Admin Control Center** gives event staff total oversight and real-time control over all competition parameters, scheduling, team sizes, face recognition modes, compiler runtimes, API keys, and security settings.
+The **DEBUGGING 2K27 Admin Control Center** gives event staff total oversight and real-time control over all competition parameters, scheduling, team sizes, face recognition modes, compiler runtimes, API keys, and security settings.
 
 No critical settings are hardcoded. All settings are persisted on the backend and enforced dynamically across both participant and administrative interfaces.
 

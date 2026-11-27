@@ -5,9 +5,10 @@ import { useRouter } from "next/navigation";
 import Image from "next/image";
 import { siteConfig } from "@/config/site";
 import { MonacoEditor } from "@/components/monaco-editor";
-import { normalizeCodeNewlines } from "@/lib/utils";
+import { normalizeCodeNewlines, computeLineDiff } from "@/lib/utils";
 import { ConsolePanel } from "@/components/console-panel";
 import { ExamTimer } from "@/components/exam-timer";
+import { syncWithServerTime, getSyncedNow } from "@/lib/time-sync";
 import { ExecutionResult, Question, Round, TimerSettingsConfig, Announcement } from "@/types";
 import {
   Terminal,
@@ -89,7 +90,7 @@ export default function ExamPage() {
   } | null>(null);
 
   // Editor and console state
-  const [language, setLanguage] = useState<"cpp" | "java">("cpp");
+  const [language, setLanguage] = useState<"cpp" | "java">("java");
   const [sourceCode, setSourceCode] = useState<string>("");
   const [autosaveStatus, setAutosaveStatus] = useState<"saved" | "saving" | "offline" | "error" | "unsaved">("saved");
   const [consoleResult, setConsoleResult] = useState<ExecutionResult | null>(null);
@@ -191,8 +192,8 @@ export default function ExamPage() {
 
   // 1. Initialize Exam Session from Server
   useEffect(() => {
-    const tId = sessionStorage.getItem("codathan_team_id") || localStorage.getItem("codathan_team_id");
-    const token = sessionStorage.getItem("codathan_session_token") || localStorage.getItem("codathan_session_token");
+    const tId = sessionStorage.getItem("debugging_team_id") || localStorage.getItem("debugging_team_id");
+    const token = sessionStorage.getItem("debugging_session_token") || localStorage.getItem("debugging_session_token");
 
     if (!tId || !token) {
       router.push("/login");
@@ -204,6 +205,7 @@ export default function ExamPage() {
 
     const initExam = async () => {
       try {
+        const reqStart = Date.now();
         const res = await fetch("/api/exam/session", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -211,6 +213,10 @@ export default function ExamPage() {
         });
 
         const data = await res.json();
+
+        if (data.serverTime || data.serverNow || data.exam?.serverTime || data.exam?.serverNow) {
+          syncWithServerTime(data.serverTime || data.serverNow || data.exam?.serverTime || data.exam?.serverNow, reqStart);
+        }
 
         if (!res.ok || !data.success) {
           if (data.code === "EVENT_NOT_STARTED") {
@@ -300,7 +306,7 @@ export default function ExamPage() {
           setQuestion(targetQ);
           setActiveQuestionId(targetQ.id);
 
-          // Initialize Question Timer from Firebase Firestore config
+          // Initialize Question Timer with Server-Authoritative Synchronization
           const perQMin = Number(
             exam.timerSettings?.perQuestionMinutes ||
             exam.perQuestionMinutes ||
@@ -308,33 +314,32 @@ export default function ExamPage() {
           );
           setPerQuestionMinutes(perQMin);
 
-          const qStartKey = `codathan_q_start_${tId}_${targetQ.id}`;
-          const existingStart = sessionStorage.getItem(qStartKey);
-          let startMs = Date.now();
-          if (existingStart && !isNaN(Number(existingStart))) {
-            startMs = Number(existingStart);
+          if (typeof exam.questionRemainingSeconds === "number") {
+            setQuestionSecondsRemaining(exam.questionRemainingSeconds);
           } else {
-            sessionStorage.setItem(qStartKey, String(startMs));
+            const qStartedAt = exam.activeQuestionStartedAt || getSyncedNow();
+            const elapsedSec = Math.floor((getSyncedNow() - qStartedAt) / 1000);
+            const remainingSec = perQMin > 0 ? Math.max(0, perQMin * 60 - elapsedSec) : 0;
+            setQuestionSecondsRemaining(remainingSec);
           }
-          const elapsedSec = Math.floor((Date.now() - startMs) / 1000);
-          const remainingSec = perQMin > 0 ? Math.max(0, perQMin * 60 - elapsedSec) : 0;
-          setQuestionSecondsRemaining(remainingSec);
         }
 
         // Source code is loaded directly from draft only if matching this question
         const activeQ = targetQ;
         const isDraftForThisQ =
-          exam.latestDraft?.questionId
-            ? exam.latestDraft.questionId === activeQ?.id
-            : true;
+          Boolean(exam.latestDraft?.questionId && activeQ?.id && exam.latestDraft.questionId === activeQ.id);
+
+        const isCppOn = exam.features?.cppCompiler !== false;
+        const isJavaOn = exam.features?.javaCompiler !== false;
+        let preferredLang: "cpp" | "java" = isJavaOn ? "java" : (isCppOn ? "cpp" : "java");
 
         if (isDraftForThisQ && exam.latestDraft?.sourceCode && exam.latestDraft.sourceCode.trim().length > 0) {
-          setLanguage(exam.latestDraft.language || "cpp");
+          const draftLang = exam.latestDraft.language || preferredLang;
+          setLanguage(draftLang);
           setSourceCode(normalizeCodeNewlines(exam.latestDraft.sourceCode));
         } else {
-          const chosenLang = exam.latestDraft?.language || "cpp";
-          setLanguage(chosenLang);
-          setSourceCode(normalizeCodeNewlines(getStarterTemplate(chosenLang, activeQ)));
+          setLanguage(preferredLang);
+          setSourceCode(normalizeCodeNewlines(getStarterTemplate(preferredLang, activeQ)));
         }
 
         if (exam.features) {
@@ -558,9 +563,21 @@ public class Main {
     return normalizeCodeNewlines(raw);
   }, []);
 
+  const currentDiff = React.useMemo(() => {
+    const starter = getStarterTemplate(language, question);
+    return computeLineDiff(starter, sourceCode);
+  }, [language, question, sourceCode, getStarterTemplate]);
+
   const handleCodeChange = (newCode: string) => {
     setSourceCode(newCode);
     setAutosaveStatus("unsaved");
+
+    if (autosaveTimeoutRef.current) {
+      clearTimeout(autosaveTimeoutRef.current);
+    }
+    autosaveTimeoutRef.current = setTimeout(() => {
+      handleManualSaveCode(false);
+    }, 2500);
   };
 
   const handleLanguageChange = (newLang: "cpp" | "java") => {
@@ -728,7 +745,7 @@ public class Main {
       setConsoleResult(null);
       setSampleToast(null);
 
-      const chosenLang = language || "cpp";
+      const chosenLang = language || "java";
       const template = getStarterTemplate(chosenLang, selectedQ);
       setSourceCode(normalizeCodeNewlines(template));
     } catch (e: any) {
@@ -773,14 +790,34 @@ public class Main {
       setActiveQuestionId(nextQ.id);
 
       // 6. Reset question timer for new question from dynamic Firebase perQuestionMinutes
-      const tId = teamId || sessionStorage.getItem("codathan_team_id") || "";
-      const qStartKey = `codathan_q_start_${tId}_${nextQ.id}`;
-      sessionStorage.setItem(qStartKey, String(Date.now()));
+      const tId = teamId || sessionStorage.getItem("debugging_team_id") || "";
       const activeMinutes = perQuestionMinutes || Number(timerSettings?.perQuestionMinutes || 0);
       setQuestionSecondsRemaining(activeMinutes > 0 ? activeMinutes * 60 : 0);
 
+      // Register active question transition with server for synchronized timer across all team laptops
+      const transReqStart = Date.now();
+      fetch("/api/exam/session", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          teamId: tId,
+          token: sessionToken,
+          activeQuestionId: nextQ.id,
+        }),
+      })
+        .then((r) => r.json())
+        .then((sData) => {
+          if (sData.success && sData.exam) {
+            syncWithServerTime(sData.exam.serverTime || sData.serverTime || sData.exam.serverNow, transReqStart);
+            if (typeof sData.exam.questionRemainingSeconds === "number") {
+              setQuestionSecondsRemaining(sData.exam.questionRemainingSeconds);
+            }
+          }
+        })
+        .catch(() => {});
+
       // 7. Load starter code for next question
-      const chosenLang = language || "cpp";
+      const chosenLang = language || "java";
       const template = getStarterTemplate(chosenLang, nextQ);
       setSourceCode(normalizeCodeNewlines(template));
       setAutosaveStatus("saved");
@@ -1077,7 +1114,7 @@ public class Main {
       const nextQ = questionsList[currentIdx + 1];
 
       if (!nextQ) {
-        sessionStorage.setItem("codathan_completion", JSON.stringify(data));
+        sessionStorage.setItem("debugging_completion", JSON.stringify(data));
         releaseAll();
         router.push("/exam/completed");
       } else {
@@ -1141,7 +1178,7 @@ public class Main {
   const isEndingRef = useRef<boolean>(false);
   const handleEventEnded = useCallback(async () => {
     if (adminGraceStartedAtRef.current === null) {
-      adminGraceStartedAtRef.current = Date.now();
+      adminGraceStartedAtRef.current = getSyncedNow();
       setAdminGraceSecondsRemaining(60);
       playAlertChime("critical");
       return;
@@ -1154,9 +1191,13 @@ public class Main {
 
     const checkEventLifecycle = async () => {
       try {
+        const reqStart = Date.now();
         const res = await fetch(`/api/exam/status?teamId=${teamId}`);
         const data = await res.json();
         if (data.success) {
+          if (data.serverNow || data.serverTime) {
+            syncWithServerTime(data.serverNow || data.serverTime, reqStart);
+          }
           if (data.features) {
             setFeatures(data.features);
           }
@@ -1177,7 +1218,11 @@ public class Main {
             return;
           }
           if (data.isEnded) {
-            handleEventEnded();
+            if (typeof data.graceSecondsRemaining === "number") {
+              setAdminGraceSecondsRemaining(data.graceSecondsRemaining);
+            } else {
+              handleEventEnded();
+            }
             return;
           }
           if (data.isExpired || data.remainingMs <= 0) {
@@ -1187,6 +1232,16 @@ public class Main {
           if (!data.isLive && !data.isPaused) {
             router.push("/exam/waiting");
             return;
+          }
+
+          // Authoritative Question Timer Recalibration
+          if (typeof data.questionRemainingSeconds === "number") {
+            setQuestionSecondsRemaining((prev) => {
+              if (Math.abs(prev - data.questionRemainingSeconds) > 2) {
+                return data.questionRemainingSeconds;
+              }
+              return prev;
+            });
           }
 
           // Handle incoming live toast announcements
@@ -1269,7 +1324,7 @@ public class Main {
         <div className="max-w-4xl mx-auto w-full text-center space-y-3 relative z-10 pt-4">
           <div className="ww-category-badge">✦ STAGE 1: EXAMINATION BRIEFING &amp; PROTOCOLS ✦</div>
           <h1 className="text-3xl sm:text-5xl font-cinzel font-extrabold text-[#ffd700] drop-shadow-[0_2px_15px_rgba(255,215,0,0.7)]">
-            NATIONAL LEVEL CODATHAN 2k26 Terminal Access
+            NATIONAL LEVEL DEBUGGING 2k26 Terminal Access
           </h1>
           <div className="text-xs sm:text-sm font-sans max-w-2xl mx-auto space-y-0.5 pt-1">
             <div className="text-[#ffd700] font-cinzel font-bold">
@@ -1540,129 +1595,88 @@ public class Main {
               <Lock className="w-3 h-3 text-amber-400" />
               <span>LOCKED</span>
             </span>
+          </div>
 
-            {/* Focus Editor Mode / View Question Toggle Button */}
-            {features?.focusEditorMode !== false && (
-              <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    onClick={toggleFocusMode}
-                    className="text-xs"
-                  >
-                    {isFocusMode ? (
-                      <>
-                        <Minimize2 className="w-3.5 h-3.5 mr-1.5 text-[#ffd700]" />
-                        <span>Split Screen</span>
-                      </>
-                    ) : (
-                      <>
-                        <Maximize2 className="w-3.5 h-3.5 mr-1.5 text-[#ffd700]" />
-                        <span>Focus Editor</span>
-                      </>
-                    )}
-                  </Button>
-                )}
+          {/* Right: Submit Question Solution Button */}
+          <div className="flex items-center gap-2">
+            <Button
+              type="button"
+              variant="cyan"
+              size="sm"
+              disabled={features?.finalSubmission === false}
+              onClick={() => setShowSubmitModal(true)}
+              title={
+                features?.finalSubmission === false
+                  ? "Final submissions are currently locked by administrators."
+                  : "Submit Question Solution"
+              }
+              className={`shadow-[#ffd700]/20 font-bold ${features?.finalSubmission === false ? "opacity-50 cursor-not-allowed" : ""
+                }`}
+            >
+              <Send className="w-3.5 h-3.5 mr-1.5" />
+              {features?.finalSubmission === false ? "Submissions Locked" : "Submit Solution"}
+            </Button>
+          </div>
+        </div>
+
+        {/* Main Workspace (Side-by-Side: Left Sample Testcases, Right Editor & Console) */}
+        <div className="flex-1 flex overflow-hidden relative">
+          {/* Left Panel: Sample Test Cases Only */}
+          <div
+            className="relative h-full overflow-y-auto border-r border-[#c5a059]/30 bg-[#0c0e15]/95 text-slate-200 p-6 space-y-6 select-text w-full md:w-[45%] lg:w-[42%]"
+          >
+            {/* Question Header */}
+            <div className="space-y-2 relative z-10 border-b border-[#c5a059]/20 pb-3">
+              <div className="flex items-center justify-between">
+                <span className="text-[11px] font-cinzel font-bold uppercase px-2.5 py-0.5 rounded bg-[#c5a059]/15 text-[#ffd700] border border-[#ffd700]/30">
+                  {roundsList.find((r) => r.id === question?.roundId)?.name || "Competition"} Mission
+                </span>
               </div>
 
-              {/* Right: Submit Question Solution Button */}
-              <div className="flex items-center gap-2">
-                <Button
-                  type="button"
-                  variant="cyan"
-                  size="sm"
-                  disabled={features?.finalSubmission === false}
-                  onClick={() => setShowSubmitModal(true)}
-                  title={
-                    features?.finalSubmission === false
-                      ? "Final submissions are currently locked by administrators."
-                      : "Submit Question Solution"
-                  }
-                  className={`shadow-[#ffd700]/20 font-bold ${features?.finalSubmission === false ? "opacity-50 cursor-not-allowed" : ""
-                    }`}
-                >
-                  <Send className="w-3.5 h-3.5 mr-1.5" />
-                  {features?.finalSubmission === false ? "Submissions Locked" : "Submit Solution"}
-                </Button>
-              </div>
+              <h1 className="text-xl font-cinzel font-bold text-[#ffd700] tracking-tight">
+                {question?.title}
+              </h1>
             </div>
 
-            {/* Main Workspace (Split-Screen / Focus Mode) */}
-            <div className="flex-1 flex overflow-hidden relative">
-              {/* Left Panel: Question Workspace */}
-              <div
-                className={`relative h-full overflow-y-auto border-r border-[#c5a059]/30 transition-all duration-300 ${isFocusMode ? "w-0 hidden" : "w-full md:w-[45%] lg:w-[42%]"
-                  } bg-[#0c0e15]/95 text-slate-200 p-6 space-y-6 select-text`}
-              >
-                {/* Question Header */}
-                <div className="space-y-2 relative z-10 border-b border-[#c5a059]/20 pb-3">
+            {/* Sample Test Cases Only */}
+            <div className="space-y-4 relative z-10">
+              <h3 className="font-cinzel text-xs uppercase font-bold text-[#e7ca7a] tracking-wider">
+                Sample Test Cases
+              </h3>
+
+              {question?.sampleTestCases?.map((tc, idx) => (
+                <div
+                  key={tc.id || idx}
+                  className="p-4 rounded-xl bg-[#06070a] border border-[#c5a059]/30 space-y-3 shadow-md"
+                >
                   <div className="flex items-center justify-between">
-                    <span className="text-[11px] font-cinzel font-bold uppercase px-2.5 py-0.5 rounded bg-[#c5a059]/15 text-[#ffd700] border border-[#ffd700]/30">
-                      {roundsList.find((r) => r.id === question?.roundId)?.name || "Competition"} Mission
+                    <span className="text-xs font-cinzel font-bold text-[#ffd700]">
+                      Sample Case {idx + 1}
                     </span>
                   </div>
 
-                  <h1 className="text-xl font-cinzel font-bold text-[#ffd700] tracking-tight">
-                    {question?.title}
-                  </h1>
-                </div>
-
-                {/* Description */}
-                {features?.questionViewing === false ? (
-                  <div className="p-4 rounded-xl bg-amber-950/40 border border-amber-500/40 text-amber-300 text-xs text-center font-cinzel space-y-1">
-                    <Lock className="w-5 h-5 mx-auto text-amber-400" />
-                    <div className="font-bold">PROBLEM STATEMENT HIDDEN</div>
-                    <div className="text-[11px] text-amber-200/80">Question viewing is restricted by competition administrators.</div>
+                  <div>
+                    <span className="text-[11px] text-[#e7ca7a] font-cinzel font-bold block mb-1">Input:</span>
+                    <pre className="p-2.5 rounded bg-[#0c0e15] border border-[#c5a059]/20 font-mono text-xs text-slate-200 whitespace-pre-wrap">
+                      {tc.input}
+                    </pre>
                   </div>
-                ) : (
-                  <div className="space-y-2 relative z-10 text-xs sm:text-sm leading-relaxed text-slate-300 whitespace-pre-wrap font-sans">
-                    <h3 className="font-cinzel text-xs uppercase font-bold text-[#e7ca7a] tracking-wider">
-                      Problem Statement
-                    </h3>
-                    <p>{question?.description}</p>
+
+                  <div>
+                    <span className="text-[11px] text-[#e7ca7a] font-cinzel font-bold block mb-1">Expected Output:</span>
+                    <pre className="p-2 rounded bg-[#0c0e15] border border-[#c5a059]/20 font-mono text-xs text-emerald-400 whitespace-pre-wrap">
+                      {tc.expectedOutput}
+                    </pre>
                   </div>
-                )}
-
-                {/* Sample Test Cases */}
-                <div className="space-y-4 relative z-10">
-                  <h3 className="font-cinzel text-xs uppercase font-bold text-[#e7ca7a] tracking-wider">
-                    Sample Test Cases
-                  </h3>
-
-                  {question?.sampleTestCases?.map((tc, idx) => (
-                    <div
-                      key={tc.id || idx}
-                      className="p-4 rounded-xl bg-[#06070a] border border-[#c5a059]/30 space-y-3 shadow-md"
-                    >
-                      <div className="flex items-center justify-between">
-                        <span className="text-xs font-cinzel font-bold text-[#ffd700]">
-                          Sample Case {idx + 1}
-                        </span>
-                      </div>
-
-                      <div>
-                        <span className="text-[11px] text-[#e7ca7a] font-cinzel font-bold block mb-1">Input:</span>
-                        <pre className="p-2.5 rounded bg-[#0c0e15] border border-[#c5a059]/20 font-mono text-xs text-slate-200 whitespace-pre-wrap">
-                          {tc.input}
-                        </pre>
-                      </div>
-
-                      <div>
-                        <span className="text-[11px] text-[#e7ca7a] font-cinzel font-bold block mb-1">Expected Output:</span>
-                        <pre className="p-2 rounded bg-[#0c0e15] border border-[#c5a059]/20 font-mono text-xs text-emerald-400 whitespace-pre-wrap">
-                          {tc.expectedOutput}
-                        </pre>
-                      </div>
-                    </div>
-                  ))}
                 </div>
-              </div>
+              ))}
+            </div>
+          </div>
 
-              {/* Right Panel: Code Editor & Console */}
-              <div
-                className={`flex flex-col h-full ${isFocusMode ? "w-full" : "w-full md:w-[55%] lg:w-[58%]"
-                  } transition-all duration-300`}
-              >
+          {/* Right Panel: Code Editor & Console */}
+          <div
+            className="flex flex-col h-full w-full md:w-[55%] lg:w-[58%] transition-all duration-300"
+          >
                 {/* Top Half: Monaco Editor */}
                 <div className="flex-1 h-[62%] w-full min-h-[300px]">
                   <MonacoEditor
@@ -1678,6 +1692,7 @@ public class Main {
                     javaDisabled={features?.javaCompiler === false}
                     onRun={() => handleRunCode(customStdin || question?.sampleTestCases?.[0]?.input || "")}
                     isRunning={isRunning}
+                    linesChanged={currentDiff.totalLinesChanged}
                     runDisabled={
                       features?.customRun === false ||
                       (language === "cpp" && features?.cppCompiler === false) ||

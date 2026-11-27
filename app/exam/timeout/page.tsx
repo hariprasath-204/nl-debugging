@@ -32,7 +32,7 @@ export default function ExamTimeoutPage() {
       } catch (_) {}
     }
 
-    const tId = sessionStorage.getItem("codathan_team_id") || localStorage.getItem("codathan_team_id");
+    const tId = sessionStorage.getItem("debugging_team_id") || localStorage.getItem("debugging_team_id");
     if (tId) setTeamId(tId);
   }, []);
 

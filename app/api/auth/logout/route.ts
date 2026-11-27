@@ -15,8 +15,8 @@ export async function POST(req: Request) {
       message: "Session ended successfully.",
     });
 
-    response.cookies.delete("codathan_team_id");
-    response.cookies.delete("codathan_session_token");
+    response.cookies.delete("debugging_team_id");
+    response.cookies.delete("debugging_session_token");
 
     return response;
   } catch (err: any) {

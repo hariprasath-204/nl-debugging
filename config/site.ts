@@ -1,5 +1,5 @@
 export const siteConfig = {
-  name: "NATIONAL LEVEL CODATHAN 2k26",
+  name: "NATIONAL LEVEL DEBUGGING 2k26",
   edition: "2k26",
   tagline: "National Level Collegiate Coding Championship",
   institution: "Ayya Nadar Janaki Ammal College (Autonomous)",
@@ -12,10 +12,10 @@ export const siteConfig = {
   contact: {
     convenor: "Dr. P. Murugesan, Head & Associate Professor",
     studentCoordinators: [
-      { name: "K. R. Hariharan", phone: "+91 98421 55678", email: "hari.codathan@anjac.ac.in" },
-      { name: "S. Priya Dharshini", phone: "+91 94432 99821", email: "priya.codathan@anjac.ac.in" }
+      { name: "K. R. Hariharan", phone: "+91 98421 55678", email: "hari.debugging@anjac.ac.in" },
+      { name: "S. Priya Dharshini", phone: "+91 94432 99821", email: "priya.debugging@anjac.ac.in" }
     ],
-    email: "mca.codathan@anjac.ac.in",
+    email: "mca.debugging@anjac.ac.in",
     website: "https://anjac.ac.in"
   },
   starterCode: {

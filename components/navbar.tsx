@@ -85,7 +85,7 @@ export function Navbar() {
               )}
               {general?.eventName && (
                 <span>
-                  {(general.eventName || "NATIONAL LEVEL CODATHAN 2k26")
+                  {(general.eventName || "NATIONAL LEVEL DEBUGGING 2k26")
                     .replace(/\bNL\s*-\s*/gi, "NATIONAL LEVEL ")
                     .replace(/\bNL\s+/gi, "NATIONAL LEVEL ")
                     .toUpperCase()}
@@ -101,7 +101,7 @@ export function Navbar() {
               )}
               {general?.eventName && (
                 <span>
-                  {(general.eventName || "NATIONAL LEVEL CODATHAN 2k26")
+                  {(general.eventName || "NATIONAL LEVEL DEBUGGING 2k26")
                     .replace(/\bNL\s*-\s*/gi, "NATIONAL LEVEL ")
                     .replace(/\bNL\s+/gi, "NATIONAL LEVEL ")
                     .toUpperCase()}
@@ -132,8 +132,8 @@ export function Navbar() {
           <Link href="/" className="flex items-center shrink-0">
             <div className="relative h-14 w-44 sm:w-52">
               <Image
-                src="/hp-assets/codathon-gold-logo.png"
-                alt="NATIONAL LEVEL CODATHAN 2k26"
+                src="/hp-assets/debugging-gold-logo.png"
+                alt="NATIONAL LEVEL DEBUGGING 2k26"
                 fill
                 priority
                 sizes="220px"

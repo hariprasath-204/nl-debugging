@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from "react";
 import { Clock, AlertTriangle } from "lucide-react";
 import { formatTimeRemaining } from "@/lib/utils";
+import { getSyncedNow } from "@/lib/time-sync";
 
 interface ExamTimerProps {
   deadlineAt: number; // UTC timestamp in ms
@@ -20,7 +21,7 @@ export function ExamTimer({
   theme = "gold",
 }: ExamTimerProps) {
   const [remainingMs, setRemainingMs] = useState<number>(() => {
-    return Math.max(0, deadlineAt - Date.now());
+    return Math.max(0, deadlineAt - getSyncedNow());
   });
   const hasExpiredRef = React.useRef(false);
 
@@ -32,7 +33,7 @@ export function ExamTimer({
     if (isPaused) return;
 
     const updateCountdown = () => {
-      const now = Date.now();
+      const now = getSyncedNow();
       const diff = Math.max(0, deadlineAt - now);
       setRemainingMs(diff);
 

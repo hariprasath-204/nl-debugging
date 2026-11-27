@@ -1,11 +1,11 @@
-# Firebase Setup Guide for CODATHAN 2K27
+# Firebase Setup Guide for DEBUGGING 2K27
 
 ## 1. Overview
-CODATHAN 2K27 integrates **Firebase Authentication**, **Cloud Firestore**, and **Firebase Storage** to manage team credentials, live autosave snapshots, exam timers, and biometric verification logs.
+DEBUGGING 2K27 integrates **Firebase Authentication**, **Cloud Firestore**, and **Firebase Storage** to manage team credentials, live autosave snapshots, exam timers, and biometric verification logs.
 
 ## 2. Setting Up Firebase Project
 1. Visit the [Firebase Console](https://console.firebase.google.com/).
-2. Create a new project named `codathan-2k27` (or use existing `teamchallenge-c1166`).
+2. Create a new project named `debugging-2k27` (or use existing `teamchallenge-c1166`).
 3. Enable **Cloud Firestore** in production mode in your preferred region (`asia-south1` or `us-central1`).
 4. Enable **Authentication** with Email/Password and Anonymous access for team sessions.
 5. In Project Settings > General, register a Web App and copy the configuration credentials into `.env.local`:
@@ -20,4 +20,4 @@ CODATHAN 2K27 integrates **Firebase Authentication**, **Cloud Firestore**, and *
    ```
 
 ## 3. High Availability Fallback Layer
-The CODATHAN application includes an active memory-synced database layer (`lib/db-store.ts`) that guarantees 100% platform availability even during Firebase cold-starts, network partitions, or index rebuilds.
+The DEBUGGING application includes an active memory-synced database layer (`lib/db-store.ts`) that guarantees 100% platform availability even during Firebase cold-starts, network partitions, or index rebuilds.

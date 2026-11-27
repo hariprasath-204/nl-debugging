@@ -29,8 +29,8 @@ export default function TeamDashboard() {
   const [eventStatus, setEventStatus] = useState<string>("ready_to_start");
 
   useEffect(() => {
-    const teamId = sessionStorage.getItem("codathan_team_id") || localStorage.getItem("codathan_team_id");
-    const token = sessionStorage.getItem("codathan_session_token") || localStorage.getItem("codathan_session_token");
+    const teamId = sessionStorage.getItem("debugging_team_id") || localStorage.getItem("debugging_team_id");
+    const token = sessionStorage.getItem("debugging_session_token") || localStorage.getItem("debugging_session_token");
 
     if (!teamId || !token) {
       router.push("/login");
@@ -70,7 +70,7 @@ export default function TeamDashboard() {
 
   const handleLogout = async () => {
     try {
-      const teamId = localStorage.getItem("codathan_team_id");
+      const teamId = localStorage.getItem("debugging_team_id");
       await fetch("/api/auth/logout", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -78,11 +78,11 @@ export default function TeamDashboard() {
       });
     } catch (e) {}
 
-    sessionStorage.removeItem("codathan_team_id");
-    sessionStorage.removeItem("codathan_session_token");
-    localStorage.removeItem("codathan_team_id");
-    localStorage.removeItem("codathan_session_token");
-    localStorage.removeItem("codathan_team_data");
+    sessionStorage.removeItem("debugging_team_id");
+    sessionStorage.removeItem("debugging_session_token");
+    localStorage.removeItem("debugging_team_id");
+    localStorage.removeItem("debugging_session_token");
+    localStorage.removeItem("debugging_team_data");
     router.push("/login");
   };
 

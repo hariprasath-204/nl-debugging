@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getMasterConfigAsync, updateMasterConfig } from "@/lib/db-store";
+import { getMasterConfigAsync, updateMasterConfig, updateMasterConfigAsync, appStore } from "@/lib/db-store";
 import { MasterEventConfig } from "@/types";
 
 export const dynamic = "force-dynamic";
@@ -11,6 +11,8 @@ export async function GET() {
     return NextResponse.json(
       {
         success: true,
+        serverNow: Date.now(),
+        serverTime: Date.now(),
         config,
       },
       {
@@ -31,6 +33,24 @@ export async function POST(req: Request) {
   try {
     const body = await req.json();
     const { section, data, sections, adminId, adminName, reason } = body;
+
+    // Direct announcement deletion support
+    if (body.action === "delete_announcement" || body.deleteAnnouncementId) {
+      const annId = body.deleteAnnouncementId || body.id;
+      const currentAnnouncements = Array.isArray(appStore.config.announcements) ? appStore.config.announcements : [];
+      const updatedAnnouncements = currentAnnouncements.filter((a: any) => a.id !== annId);
+      const updated = await updateMasterConfigAsync(
+        { announcements: updatedAnnouncements },
+        adminId || "super-admin",
+        adminName || "Administrator",
+        reason || `Revoked announcement ID ${annId}`
+      );
+      return NextResponse.json({
+        success: true,
+        message: "Announcement revoked successfully.",
+        config: updated,
+      });
+    }
 
     let updatePayload: Partial<MasterEventConfig> = {};
 
@@ -120,7 +140,17 @@ export async function POST(req: Request) {
       }
 
       if (section === "event" && data.status) {
-        if (data.status === "registration_closed") {
+        const serverNow = Date.now();
+        if (data.status === "live") {
+          const durationMins = Number(data.durationMinutes || 120);
+          data.eventStartAt = new Date(serverNow).toISOString();
+          data.examStartAt = new Date(serverNow).toISOString();
+          data.examEndAt = new Date(serverNow + durationMins * 60 * 1000).toISOString();
+        } else if (data.status === "ended") {
+          data.eventEndAt = new Date(serverNow).toISOString();
+          data.examEndAt = new Date(serverNow).toISOString();
+          data.graceEndAt = new Date(serverNow + 60 * 1000).toISOString();
+        } else if (data.status === "registration_closed") {
           updatePayload.features = { registration: false } as any;
         } else if (data.status === "registration_open") {
           updatePayload.features = { registration: true } as any;
@@ -133,7 +163,7 @@ export async function POST(req: Request) {
       );
     }
 
-    const updated = updateMasterConfig(
+    const updated = await updateMasterConfigAsync(
       updatePayload,
       adminId || "super-admin",
       adminName || "Administrator",
@@ -142,6 +172,8 @@ export async function POST(req: Request) {
 
     return NextResponse.json({
       success: true,
+      serverNow: Date.now(),
+      serverTime: Date.now(),
       message: "Configuration successfully updated.",
       config: updated,
     });
@@ -150,5 +182,30 @@ export async function POST(req: Request) {
       { success: false, error: err.message || "Failed to update configuration." },
       { status: 500 }
     );
+  }
+}
+
+export async function DELETE(req: Request) {
+  try {
+    const { searchParams } = new URL(req.url);
+    const annId = searchParams.get("announcementId") || searchParams.get("id");
+    if (!annId) {
+      return NextResponse.json({ success: false, error: "Missing announcement ID to delete" }, { status: 400 });
+    }
+    const currentAnnouncements = Array.isArray(appStore.config.announcements) ? appStore.config.announcements : [];
+    const updatedAnnouncements = currentAnnouncements.filter((a: any) => a.id !== annId);
+    const updated = await updateMasterConfigAsync(
+      { announcements: updatedAnnouncements },
+      "super-admin",
+      "Administrator",
+      `Revoked announcement ID ${annId}`
+    );
+    return NextResponse.json({
+      success: true,
+      message: "Announcement revoked successfully.",
+      config: updated,
+    });
+  } catch (err: any) {
+    return NextResponse.json({ success: false, error: err.message }, { status: 500 });
   }
 }

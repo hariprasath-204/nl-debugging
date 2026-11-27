@@ -13,7 +13,7 @@ import {
   defaultQuestion,
 } from "@/lib/db-store";
 import { validateSessionAsync } from "@/lib/session-lock";
-import { generateSubmissionId } from "@/lib/utils";
+import { generateSubmissionId, computeLineDiff, calculateErrorClearCount } from "@/lib/utils";
 import { Submission, Question } from "@/types";
 
 export async function POST(req: Request) {
@@ -128,7 +128,7 @@ export async function POST(req: Request) {
     // Source code resolution
     const draft = getCodeDraft(teamId);
     const codeToSubmit = sourceCode || draft?.sourceCode || "";
-    const langToSubmit = language || draft?.language || "cpp";
+    const langToSubmit = language || draft?.language || "java";
 
     if (!codeToSubmit || codeToSubmit.trim().length === 0) {
       if (isTimeout) {
@@ -154,7 +154,7 @@ export async function POST(req: Request) {
     // Permanently persist final submitted code into code drafts for this question
     saveCodeDraft({
       teamId: team.id,
-      examId: "codathan-2k26",
+      examId: "debugging-2k26",
       questionId: targetQId,
       language: langToSubmit,
       sourceCode: codeToSubmit,
@@ -214,6 +214,19 @@ export async function POST(req: Request) {
     // 2. If auto-submit (time expired): if ANY test case passed, record marks and official submission!
     const qualifiesForSubmission = allPassed || (isAutoSubmit && (evaluated.passedCount || 0) > 0);
 
+    const qStarterCode = resolvedQuestion.starterCode?.[langToSubmit as "cpp" | "java"] || "";
+    const diffInfo = computeLineDiff(qStarterCode, codeToSubmit);
+    const qErrorLines = resolvedQuestion.errorLines?.[langToSubmit as "cpp" | "java"] || "";
+    const totalErrors = resolvedQuestion.totalErrors || (qErrorLines ? qErrorLines.split(",").filter(Boolean).length : 3);
+    const errCalc = calculateErrorClearCount(
+      evaluated.passedCount || 0,
+      evaluated.totalHiddenTests || 0,
+      totalErrors,
+      codeToSubmit,
+      qStarterCode,
+      qErrorLines
+    );
+
     if (qualifiesForSubmission) {
       if (!team.questionSolveTimes) {
         team.questionSolveTimes = {};
@@ -228,6 +241,10 @@ export async function POST(req: Request) {
         passedCount: evaluated.passedCount || 0,
         totalTests: evaluated.totalHiddenTests || 0,
         score: evaluated.score || 0,
+        errorClearCount: errCalc.cleared,
+        totalErrors: totalErrors,
+        linesChanged: diffInfo.totalLinesChanged,
+        linesOfCode: diffInfo.submittedLOC,
       };
 
       // Save to official submissions store (Menu 12 & Menu 14 Leaderboard)
@@ -307,6 +324,9 @@ export async function POST(req: Request) {
       isTimeout: isAutoSubmit,
       isAutoSubmit,
       questionId: qId,
+      errorClearCount: evaluated.errorClearCount || errCalc.cleared,
+      totalErrors: totalErrors,
+      linesChanged: diffInfo.totalLinesChanged,
       questionSolveTimeSeconds: qDurationSec,
       questionSolveTimeFormatted: qDurationFormatted,
       totalFinishTimeSeconds: totalDurationSec,

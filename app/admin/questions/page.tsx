@@ -91,6 +91,14 @@ export default function QuestionManagementPage() {
   // Only C++ and Java starter codes (C and Python removed per competition spec)
   const [starterCpp, setStarterCpp] = useState<string>(DEFAULT_CPP_STARTER);
   const [starterJava, setStarterJava] = useState<string>(DEFAULT_JAVA_STARTER);
+  const [correctCpp, setCorrectCpp] = useState<string>("");
+  const [correctJava, setCorrectJava] = useState<string>("");
+  const [errorLinesCpp, setErrorLinesCpp] = useState<string>("");
+  const [errorLinesJava, setErrorLinesJava] = useState<string>("");
+
+  // Global Language Configuration toggles
+  const [configCppEnabled, setConfigCppEnabled] = useState<boolean>(false);
+  const [configJavaEnabled, setConfigJavaEnabled] = useState<boolean>(true);
 
   // Points
   const [points, setPoints] = useState<number>(10);
@@ -116,13 +124,22 @@ export default function QuestionManagementPage() {
   const loadData = async () => {
     try {
       setIsLoading(true);
-      const [qRes, rRes] = await Promise.all([
+      const [qRes, rRes, cRes] = await Promise.all([
         fetch("/api/admin/questions"),
         fetch("/api/admin/rounds"),
+        fetch("/api/config"),
       ]);
 
       const qData = await qRes.json();
       const rData = await rRes.json();
+      const cData = await cRes.json();
+
+      if (cData.success && cData.config) {
+        const cppOn = Boolean(cData.config.features?.cppCompiler ?? cData.config.compiler?.cppEnabled ?? false);
+        const javaOn = Boolean(cData.config.features?.javaCompiler ?? cData.config.compiler?.javaEnabled ?? true);
+        setConfigCppEnabled(cppOn);
+        setConfigJavaEnabled(javaOn);
+      }
 
       if (qData.success && Array.isArray(qData.questions)) {
         setQuestions(qData.questions);
@@ -153,6 +170,10 @@ export default function QuestionManagementPage() {
     setDescription("");
     setStarterCpp(DEFAULT_CPP_STARTER);
     setStarterJava(DEFAULT_JAVA_STARTER);
+    setCorrectCpp("");
+    setCorrectJava("");
+    setErrorLinesCpp("");
+    setErrorLinesJava("");
     setPoints(10);
     setSampleTestCases([
       { id: "s-1", input: "", expectedOutput: "", explanation: "", isHidden: false },
@@ -176,6 +197,10 @@ export default function QuestionManagementPage() {
 
     setStarterCpp(q.starterCode?.cpp || DEFAULT_CPP_STARTER);
     setStarterJava(q.starterCode?.java || DEFAULT_JAVA_STARTER);
+    setCorrectCpp(q.correctCode?.cpp || "");
+    setCorrectJava(q.correctCode?.java || "");
+    setErrorLinesCpp(q.errorLines?.cpp || "");
+    setErrorLinesJava(q.errorLines?.java || "");
     setPoints(q.points || 10);
 
     // Multi sample test cases
@@ -325,6 +350,9 @@ export default function QuestionManagementPage() {
         isHidden: true,
       }));
 
+      const activeErrorLine = (configJavaEnabled && !configCppEnabled) ? errorLinesJava : (errorLinesCpp || errorLinesJava || "");
+      const errorCount = activeErrorLine.split(",").map((s) => s.trim()).filter(Boolean).length || 2;
+
       const payload: Partial<Question> = {
         id: editingId || undefined,
         title: title.trim(),
@@ -337,6 +365,15 @@ export default function QuestionManagementPage() {
           cpp: starterCpp,
           java: starterJava,
         },
+        correctCode: {
+          cpp: correctCpp,
+          java: correctJava,
+        },
+        errorLines: {
+          cpp: errorLinesCpp,
+          java: errorLinesJava,
+        },
+        totalErrors: errorCount,
         supportedLanguages: ["cpp", "java"],
         visibleInput: cleanedSample[0]?.input || "",
         visibleOutput: cleanedSample[0]?.expectedOutput || "",
@@ -434,7 +471,7 @@ export default function QuestionManagementPage() {
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;
-    link.download = "codathan_questions_template.json";
+    link.download = "debugging_questions_template.json";
     link.click();
     URL.revokeObjectURL(url);
   };
@@ -653,35 +690,132 @@ export default function QuestionManagementPage() {
             />
           </div>
 
-          {/* Language Starter Codes: C++ and Java only */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div>
-              <label className="block text-xs font-bold text-[#e7ca7a] font-cinzel mb-1.5 uppercase flex items-center justify-between">
-                <span>Default C++ Starter Code</span>
-                <span className="text-[10px] font-mono text-[#ffd700] bg-[#c5a059]/15 px-2 py-0.5 rounded border border-[#ffd700]/30">C++ 17</span>
-              </label>
-              <textarea
-                rows={4}
-                value={starterCpp}
-                onChange={(e) => setStarterCpp(e.target.value)}
-                placeholder="#include <iostream>&#10;using namespace std;&#10;&#10;int main() {&#10;    // Write your solution here&#10;    return 0;&#10;}"
-                className="w-full px-3.5 py-2 rounded-xl bg-[#06070a] border border-[#c5a059]/40 text-slate-200 text-xs font-mono focus:border-[#ffd700] focus:ring-1 focus:ring-[#ffd700]/30 focus:outline-none transition-all shadow-inner"
-              />
+          {/* Code Variants with Buggy Code, Correct Logic Code, and Error Lines */}
+          <div className="space-y-6">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-bold text-[#e7ca7a] font-cinzel uppercase tracking-wider flex items-center gap-2">
+                <span>Code Debugging Variants &amp; Error Specifications</span>
+                <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-amber-500/10 text-amber-300 border border-amber-500/20">
+                  {configCppEnabled && configJavaEnabled
+                    ? "Both C++ & Java Active"
+                    : configJavaEnabled
+                    ? "Java Only Mode Active"
+                    : "C++ Only Mode Active"}
+                </span>
+              </span>
+              <a
+                href="/admin/languages"
+                className="text-[11px] font-cinzel text-cyan-400 hover:text-cyan-300 underline"
+              >
+                Configure Active Languages &rarr;
+              </a>
             </div>
 
-            <div>
-              <label className="block text-xs font-bold text-[#e7ca7a] font-cinzel mb-1.5 uppercase flex items-center justify-between">
-                <span>Default Java Starter Code</span>
-                <span className="text-[10px] font-mono text-[#ffd700] bg-[#c5a059]/15 px-2 py-0.5 rounded border border-[#ffd700]/30">Java 17</span>
-              </label>
-              <textarea
-                rows={4}
-                value={starterJava}
-                onChange={(e) => setStarterJava(e.target.value)}
-                placeholder="import java.util.*;&#10;&#10;public class Solution {&#10;    public static void main(String[] args) {&#10;        Scanner sc = new Scanner(System.in);&#10;    }&#10;}"
-                className="w-full px-3.5 py-2 rounded-xl bg-[#06070a] border border-[#c5a059]/40 text-slate-200 text-xs font-mono focus:border-[#ffd700] focus:ring-1 focus:ring-[#ffd700]/30 focus:outline-none transition-all shadow-inner"
-              />
-            </div>
+            {/* C++ Code Variant Card (Rendered if C++ is enabled or if both enabled) */}
+            {(configCppEnabled || (!configCppEnabled && !configJavaEnabled)) && (
+              <div className="rounded-xl border border-slate-800 bg-[#080a10] p-4 space-y-4 shadow-lg">
+                <div className="flex items-center justify-between">
+                  <span className="px-3 py-1 rounded bg-[#0070f3] text-white text-[11px] font-mono font-bold tracking-wider uppercase shadow-sm">
+                    C++ CODE VARIANT
+                  </span>
+                  <span className="text-[11px] font-mono text-slate-400">GCC 15.0</span>
+                </div>
+
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-xs font-bold text-slate-300 font-cinzel mb-1.5 uppercase">
+                      BUGGY CODE (INITIAL)
+                    </label>
+                    <textarea
+                      rows={6}
+                      value={starterCpp}
+                      onChange={(e) => setStarterCpp(e.target.value)}
+                      placeholder="#include <iostream>&#10;using namespace std;&#10;&#10;int main() {&#10;    // Buggy code here&#10;    return 0;&#10;}"
+                      className="w-full px-3.5 py-2.5 rounded-xl bg-[#030406] border border-slate-800 text-slate-200 text-xs font-mono focus:border-cyan-500 focus:ring-1 focus:ring-cyan-500/30 focus:outline-none transition-all shadow-inner"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-bold text-slate-300 font-cinzel mb-1.5 uppercase">
+                      CORRECT CODE (For Logic)
+                    </label>
+                    <textarea
+                      rows={6}
+                      value={correctCpp}
+                      onChange={(e) => setCorrectCpp(e.target.value)}
+                      placeholder="#include <iostream>&#10;using namespace std;&#10;&#10;int main() {&#10;    // Correct reference code here&#10;    return 0;&#10;}"
+                      className="w-full px-3.5 py-2.5 rounded-xl bg-[#030406] border border-slate-800 text-slate-200 text-xs font-mono focus:border-cyan-500 focus:ring-1 focus:ring-cyan-500/30 focus:outline-none transition-all shadow-inner"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-slate-300 font-cinzel mb-1.5 uppercase">
+                    ERROR LINES (Comma-separated, use &quot;|&quot; for alternative fix lines e.g. 2, 5|14, 20)
+                  </label>
+                  <input
+                    type="text"
+                    value={errorLinesCpp}
+                    onChange={(e) => setErrorLinesCpp(e.target.value)}
+                    placeholder="e.g. 2, 5|14, 20"
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-[#030406] border border-slate-800 text-cyan-300 text-xs font-mono focus:border-cyan-500 focus:ring-1 focus:ring-cyan-500/30 focus:outline-none transition-all shadow-inner"
+                  />
+                </div>
+              </div>
+            )}
+
+            {/* Java Code Variant Card (Rendered if Java is enabled or if both enabled) */}
+            {configJavaEnabled && (
+              <div className="rounded-xl border border-slate-800 bg-[#080a10] p-4 space-y-4 shadow-lg">
+                <div className="flex items-center justify-between">
+                  <span className="px-3 py-1 rounded bg-[#d97706] text-white text-[11px] font-mono font-bold tracking-wider uppercase shadow-sm">
+                    JAVA CODE VARIANT
+                  </span>
+                  <span className="text-[11px] font-mono text-slate-400">OpenJDK 25</span>
+                </div>
+
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-xs font-bold text-slate-300 font-cinzel mb-1.5 uppercase">
+                      BUGGY CODE (INITIAL)
+                    </label>
+                    <textarea
+                      rows={6}
+                      value={starterJava}
+                      onChange={(e) => setStarterJava(e.target.value)}
+                      placeholder="import java.util.*;&#10;&#10;public class Main {&#10;    public static void main(String[] args) {&#10;        // Buggy code here&#10;    }&#10;}"
+                      className="w-full px-3.5 py-2.5 rounded-xl bg-[#030406] border border-slate-800 text-slate-200 text-xs font-mono focus:border-amber-500 focus:ring-1 focus:ring-amber-500/30 focus:outline-none transition-all shadow-inner"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-bold text-slate-300 font-cinzel mb-1.5 uppercase">
+                      CORRECT CODE (For Logic)
+                    </label>
+                    <textarea
+                      rows={6}
+                      value={correctJava}
+                      onChange={(e) => setCorrectJava(e.target.value)}
+                      placeholder="import java.util.*;&#10;&#10;public class Main {&#10;    public static void main(String[] args) {&#10;        // Correct reference code here&#10;    }&#10;}"
+                      className="w-full px-3.5 py-2.5 rounded-xl bg-[#030406] border border-slate-800 text-slate-200 text-xs font-mono focus:border-amber-500 focus:ring-1 focus:ring-amber-500/30 focus:outline-none transition-all shadow-inner"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-slate-300 font-cinzel mb-1.5 uppercase">
+                    ERROR LINES (Comma-separated, use &quot;|&quot; for alternative fix lines e.g. 2, 5|14, 20)
+                  </label>
+                  <input
+                    type="text"
+                    value={errorLinesJava}
+                    onChange={(e) => setErrorLinesJava(e.target.value)}
+                    placeholder="e.g. 2, 5|14, 20"
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-[#030406] border border-slate-800 text-amber-300 text-xs font-mono focus:border-amber-500 focus:ring-1 focus:ring-amber-500/30 focus:outline-none transition-all shadow-inner"
+                  />
+                </div>
+              </div>
+            )}
           </div>
 
           {/* Points */}
