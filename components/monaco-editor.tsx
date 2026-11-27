@@ -164,16 +164,6 @@ export function MonacoEditor({
             </Button>
           )}
 
-          {/* Lines Changed (Diff) Indicator */}
-          {typeof linesChanged === "number" && (
-            <span
-              className="px-2.5 py-1 rounded bg-cyan-950/70 border border-cyan-500/40 text-cyan-300 font-mono text-xs font-bold shadow-sm"
-              title="Number of lines added, deleted, or modified from original buggy code"
-            >
-              {linesChanged} ΔLines
-            </span>
-          )}
-
           {/* Reset to Buggy Code Button */}
           <button
             type="button"
