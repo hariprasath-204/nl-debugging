@@ -142,7 +142,13 @@ export async function POST(req: Request) {
       if (section === "event" && data.status) {
         const serverNow = Date.now();
         if (data.status === "live") {
-          const durationMins = Number(data.durationMinutes || 120);
+          const currentConfig = await getMasterConfigAsync();
+          const durationMins = Number(
+            data.durationMinutes ||
+            currentConfig.timerSettings?.totalEventMinutes ||
+            currentConfig.event?.durationMinutes ||
+            0
+          );
           data.eventStartAt = new Date(serverNow).toISOString();
           data.examStartAt = new Date(serverNow).toISOString();
           data.examEndAt = new Date(serverNow + durationMins * 60 * 1000).toISOString();

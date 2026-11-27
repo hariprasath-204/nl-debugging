@@ -37,7 +37,7 @@ export async function POST(req: Request) {
 
     const config = await getMasterConfigAsync();
     const timerSettings = config.timerSettings || {
-      perQuestionMinutes: 30,
+      perQuestionMinutes: 0,
       strictQuestionLocking: true,
     };
 

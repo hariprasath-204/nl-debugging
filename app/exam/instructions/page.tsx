@@ -135,7 +135,7 @@ const RULE_ICONS: Record<number, React.ComponentType<{ className?: string }>> = 
 export default function InstructionsPage() {
   const router = useRouter();
   const [acknowledged, setAcknowledged] = useState(false);
-  const [durationMinutes, setDurationMinutes] = useState<number>(120);
+  const [durationMinutes, setDurationMinutes] = useState<number>(0);
   const [isNavigating, setIsNavigating] = useState(false);
   const [isExamGateOpen, setIsExamGateOpen] = useState(true);
   const [rulesBadge, setRulesBadge] = useState("✦ EXAMINATION DECREES & PROTOCOLS ✦");
@@ -256,7 +256,7 @@ export default function InstructionsPage() {
           {rulesTitle}
         </h1>
         <p className="text-xs sm:text-sm text-slate-300 max-w-2xl mx-auto font-sans leading-relaxed">
-          Please review the official decrees of <strong className="text-[#ffd700]">{eventName}</strong> thoroughly before beginning the {durationMinutes}-minute examination.
+          Please review the official decrees of <strong className="text-[#ffd700]">{eventName}</strong> thoroughly before beginning the {durationMinutes > 0 ? `${durationMinutes}-minute ` : ""}examination.
         </p>
       </div>
 

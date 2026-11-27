@@ -14,6 +14,7 @@ import {
   CopyPasteLog,
   TabSwitchLog,
   RuleSectionItem,
+  TimerSettingsConfig,
 } from "@/types";
 import { siteConfig } from "@/config/site";
 import { executeCodeOnProvider, setOnlineCompilerKeys } from "./onlinecompiler";
@@ -132,7 +133,7 @@ const defaultMasterConfig: MasterEventConfig = {
     eventEndAt: "2026-12-10T14:00:00",
     examStartAt: "2026-12-10T10:30:00",
     examEndAt: "2026-12-10T12:30:00",
-    durationMinutes: 120,
+    durationMinutes: 0,
     timezone: "Asia/Kolkata (IST)",
     status: "ready_to_start",
   },
@@ -159,7 +160,7 @@ const defaultMasterConfig: MasterEventConfig = {
   examination: {
     title: "NATIONAL LEVEL DEBUGGING 2k26 Grand Finals",
     description: "Algorithmic Problem Solving & Optimization Network",
-    durationMinutes: 120,
+    durationMinutes: 0,
     allowCodeEditingAfterSubmit: false,
     allowMultipleCustomRun: true,
     allowQuestionViewing: true,
@@ -257,14 +258,14 @@ const defaultMasterConfig: MasterEventConfig = {
 
     // Hero Section Defaults
     heroBadge: "✦ NATIONAL LEVEL DEBUGGING ✦",
-    eventDateString: "DECEMBER 10, 2026 • 120 MINUTES",
+    eventDateString: "DECEMBER 10, 2026",
     countdownTargetIso: "2026-12-10T09:30:00+05:30",
     heroDescription:
       "Welcome to the official NATIONAL LEVEL DEBUGGING 2k26 examination and competitive programming arena. Two-member teams battle on a single computer under strict live biometric scrutiny.",
     countdownTitle: "✦ THE GREAT TOURNAMENT COMMENCES IN ✦",
 
     // Quick Stats Defaults
-    statDuration: "120",
+    statDuration: "",
     statDurationUnit: "MINUTES",
     statDurationLabel: "Competition Duration",
     statTeamSize: "2",
@@ -293,7 +294,7 @@ const defaultMasterConfig: MasterEventConfig = {
         enforced: true,
       },
       {
-        title: "120-Minute Arena",
+        title: "Synchronized Arena",
         desc: "Synchronized server-authoritative timer with continuous live autosave protection.",
         enforced: true,
       },
@@ -352,7 +353,7 @@ const defaultMasterConfig: MasterEventConfig = {
     footerDecrees: [
       "Exactly 2 members per team",
       "Strict 1 PC / Laptop per team",
-      "120-minute server countdown",
+      "Synchronized server countdown",
       "Team credential authentication",
       "Leader-only final submission",
     ],
@@ -492,10 +493,18 @@ function mergeMasterConfig(base: MasterEventConfig, remote: Partial<MasterEventC
   return {
     ...base,
     ...remote,
-    event: { ...base.event, ...(remote.event || {}) },
+    event: {
+      ...base.event,
+      ...(remote.event || {}),
+      durationMinutes: Number(remote.event?.durationMinutes ?? remote.timerSettings?.totalEventMinutes ?? base.event?.durationMinutes ?? 0),
+    },
     team: { ...base.team, ...(remote.team || {}) },
     faceRecognition: mergedFaceRecognition,
-    examination: { ...base.examination, ...(remote.examination || {}) },
+    examination: {
+      ...base.examination,
+      ...(remote.examination || {}),
+      durationMinutes: Number(remote.examination?.durationMinutes ?? remote.timerSettings?.totalEventMinutes ?? remote.event?.durationMinutes ?? base.examination?.durationMinutes ?? 0),
+    },
     compiler: mergedCompiler,
     apiKeys: {
       ...base.apiKeys,
@@ -828,6 +837,66 @@ export async function saveContestRulesAsync(sections: RuleSectionItem[]): Promis
       ]);
     } catch (err) {
       console.error("Failed to save rules to Firestore:", err);
+    }
+  }
+}
+
+// Timer & Duration Settings management in Firebase Firestore
+export async function getTimerSettingsAsync(): Promise<TimerSettingsConfig> {
+  if (db) {
+    try {
+      const masterDoc = await getDoc(doc(db, "config", "master"));
+      if (masterDoc.exists()) {
+        const mData = masterDoc.data() as Partial<MasterEventConfig>;
+        if (mData?.timerSettings) {
+          return {
+            totalEventMinutes: Number(mData.timerSettings.totalEventMinutes ?? mData.event?.durationMinutes ?? 0),
+            perQuestionMinutes: Number(mData.timerSettings.perQuestionMinutes ?? 0),
+            enablePerQuestionTimer: mData.timerSettings.enablePerQuestionTimer ?? true,
+            strictRoundLocking: mData.timerSettings.strictRoundLocking ?? true,
+            strictQuestionLocking: mData.timerSettings.strictQuestionLocking ?? true,
+            autoSubmitOnQuestionExpiry: mData.timerSettings.autoSubmitOnQuestionExpiry ?? true,
+          };
+        }
+      }
+    } catch (e) {
+      console.error("Firestore getTimerSettingsAsync error:", e);
+    }
+  }
+  return appStore.config.timerSettings || defaultMasterConfig.timerSettings!;
+}
+
+export async function saveTimerSettingsAsync(settings: Partial<TimerSettingsConfig>): Promise<void> {
+  const current = await getTimerSettingsAsync();
+  const merged: TimerSettingsConfig = {
+    ...current,
+    ...settings,
+    totalEventMinutes: Number(settings.totalEventMinutes ?? current.totalEventMinutes ?? 0),
+    perQuestionMinutes: Number(settings.perQuestionMinutes ?? current.perQuestionMinutes ?? 0),
+  };
+  appStore.config.timerSettings = merged;
+  if (merged.totalEventMinutes > 0) {
+    appStore.config.event.durationMinutes = merged.totalEventMinutes;
+    appStore.config.examination.durationMinutes = merged.totalEventMinutes;
+  }
+
+  if (db) {
+    try {
+      await setDoc(
+        doc(db, "config", "master"),
+        cleanForFirestore({
+          timerSettings: merged,
+          event: {
+            durationMinutes: merged.totalEventMinutes,
+          },
+          examination: {
+            durationMinutes: merged.totalEventMinutes,
+          },
+        }),
+        { merge: true }
+      );
+    } catch (err) {
+      console.error("Failed to save timer settings to Firestore:", err);
     }
   }
 }

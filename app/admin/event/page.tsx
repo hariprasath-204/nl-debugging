@@ -73,7 +73,7 @@ export default function EventManagementPage() {
     setIsUpdating(true);
 
     const now = Date.now();
-    const durationMins = Number(config.durationMinutes) || 120;
+    const durationMins = Number(config.durationMinutes) || 0;
     const durationMs = durationMins * 60 * 1000;
 
     let updated: EventConfig = {
@@ -129,11 +129,11 @@ export default function EventManagementPage() {
   };
 
   const handleAction = async (status: EventStatus, label: string) => {
-    const mins = Number(config?.durationMinutes) || 120;
+    const mins = Number(config?.durationMinutes) || 0;
     let message = `Are you sure you want to ${label} the event? This affects all participating teams in real-time.`;
 
     if (status === "live") {
-      message = `Start NATIONAL LEVEL DEBUGGING 2k26 now? This will launch the synchronized ${mins}-minute countdown across all participant terminals simultaneously.`;
+      message = `Start NATIONAL LEVEL DEBUGGING 2k26 now? This will launch the synchronized ${mins > 0 ? `${mins}-minute ` : ""}countdown across all participant terminals simultaneously.`;
     } else if (status === "ended") {
       message = `Are you sure you want to END the event? Active participant terminals will be immediately stopped and redirected to the Ended page.`;
     }
@@ -270,7 +270,7 @@ export default function EventManagementPage() {
                 Configured Event Duration:
               </span>
               <span className="text-base font-mono font-bold text-cyan-300">
-                {config.durationMinutes || 120} Minutes ({Math.floor((config.durationMinutes || 120) / 60)}h {(config.durationMinutes || 120) % 60 ? `${(config.durationMinutes || 120) % 60}m` : ""})
+                {config.durationMinutes ? `${config.durationMinutes} Minutes (${Math.floor(config.durationMinutes / 60)}h ${config.durationMinutes % 60 ? `${config.durationMinutes % 60}m` : ""})` : "Stored in DB"}
               </span>
             </div>
             <p className="text-[11px] text-slate-400">

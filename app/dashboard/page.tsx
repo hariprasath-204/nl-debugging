@@ -159,7 +159,9 @@ export default function TeamDashboard() {
           </span>
           <div className="flex items-center gap-2">
             <Clock className="w-5 h-5 text-[#ffd700]" />
-            <span className="text-sm font-bold text-[#ffd700] font-mono">{durationMinutes} Minutes</span>
+            <span className="text-sm font-bold text-[#ffd700] font-mono">
+              {durationMinutes > 0 ? `${durationMinutes} Minutes` : "Synchronized"}
+            </span>
           </div>
           <p className="text-[11px] text-slate-400 font-sans">
             {eventStatus === "live" ? (
@@ -209,8 +211,8 @@ export default function TeamDashboard() {
             Ready to Compete in {siteConfig.name}?
           </h3>
           <p className="text-xs sm:text-sm text-slate-300 max-w-xl leading-relaxed font-sans">
-            Review the examination decrees and launch your synchronized {durationMinutes}-minute terminal.
-            Ensure all 3 teammates are assembled before commencing.
+            Review the examination decrees and launch your synchronized {durationMinutes > 0 ? `${durationMinutes}-minute ` : ""}terminal.
+            Ensure your registered squad is assembled before commencing.
           </p>
         </div>
 

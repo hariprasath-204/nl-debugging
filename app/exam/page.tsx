@@ -1362,7 +1362,7 @@ public class Main {
 
             <div className="ww-card p-5 space-y-2">
               <h3 className="font-cinzel text-sm font-bold text-[#ffd700] flex items-center gap-2">
-                <span>✦</span> {durationMinutes}-Minute Server Countdown
+                <span>✦</span> {durationMinutes > 0 ? `${durationMinutes}-Minute ` : ""}Server Countdown
               </h3>
               <p className="text-xs text-slate-300 leading-relaxed font-sans">
                 The timer is server-authoritative. Use the SAVE CODE button to save your code drafts manually. Final submission will save and evaluate your solution.

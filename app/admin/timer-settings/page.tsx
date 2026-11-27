@@ -226,7 +226,7 @@ export default function TimerSettingsPage() {
                   type="number"
                   min={1}
                   max={180}
-                  value={timerSettings.perQuestionMinutes || 30}
+                  value={timerSettings.perQuestionMinutes ?? 0}
                   onChange={(e) =>
                     setTimerSettings({
                       ...timerSettings,
@@ -255,7 +255,7 @@ export default function TimerSettingsPage() {
                       })
                     }
                     className={`px-3 py-1.5 rounded-lg text-xs font-mono font-bold transition-all ${
-                      (timerSettings.perQuestionMinutes || 30) === mins
+                      timerSettings.perQuestionMinutes === mins
                         ? "bg-gradient-to-r from-[#9e7832] via-[#c5a059] to-[#ffd700] text-[#06070a] shadow-md shadow-[#ffd700]/25 border border-[#ffe89e]"
                         : "bg-[#06070a] text-slate-300 border border-[#c5a059]/40 hover:border-[#ffd700] hover:text-[#ffd700]"
                     }`}
