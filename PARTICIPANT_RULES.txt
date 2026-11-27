@@ -28,10 +28,11 @@
    - Review compiler diagnostics, standard error, and output before making your
      final submission.
 
-6. AUTO-SAVING
-   - Your source code draft is continuously autosaved in the background as you type.
-   - You may also manually click "SAVE CODE" at any time to ensure your progress
-     is safely recorded on the server.
+6. SAVING CODE
+   - Candidates must manually click the "SAVE CODE" button to save their progress
+     to the server.
+   - The platform will only auto-save and record your code upon Final Submission
+     or when the Question Timer expires.
 
 7. QUESTION TIMER & AUTO-SUBMISSION
    - Each mission is governed by a synchronized countdown timer.

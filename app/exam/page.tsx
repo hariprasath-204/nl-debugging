@@ -579,13 +579,6 @@ public class Main {
   const handleCodeChange = (newCode: string) => {
     setSourceCode(newCode);
     setAutosaveStatus("unsaved");
-
-    if (autosaveTimeoutRef.current) {
-      clearTimeout(autosaveTimeoutRef.current);
-    }
-    autosaveTimeoutRef.current = setTimeout(() => {
-      handleManualSaveCode(false);
-    }, 2500);
   };
 
   const handleLanguageChange = (newLang: "cpp" | "java") => {
