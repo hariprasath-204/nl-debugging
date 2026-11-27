@@ -1,0 +1,59 @@
+================================================================================
+           NATIONAL LEVEL DEBUGGING 2K26 - PARTICIPANT CONTEST RULES
+================================================================================
+
+1. PROGRAMMING LANGUAGES & COMPILER
+   - Permitted languages for this event are Java (OpenJDK 25) and C++ (GCC 15).
+   - Candidates must choose their preferred language from the editor language switch.
+
+2. BUG FIXING MISSION
+   - Each problem presents pre-loaded buggy source code containing syntax, logical,
+     or boundary errors.
+   - The candidate's primary objective is to locate, debug, and fix the specific 
+     errors so the program produces correct outputs for all valid inputs.
+
+3. INPUT / OUTPUT STANDARDS
+   - All solutions must read input strictly from Standard Input (STDIN) and print
+     output strictly to Standard Output (STDOUT).
+   - Do not print extraneous debugging prompts such as "Enter a number:" or decorative
+     text unless explicitly specified in the problem statement.
+
+4. MINIMAL & TARGETED CODE EDITS
+   - Candidates should keep fixes precise and targeted to the buggy sections.
+   - Avoid deleting the entire template or introducing excessive unnecessary code.
+
+5. RUN CODE & TESTING
+   - Use the "RUN CODE" button to compile and execute your code against the provided
+     sample test case or custom input in the console.
+   - Review compiler diagnostics, standard error, and output before making your
+     final submission.
+
+6. AUTO-SAVING
+   - Your source code draft is continuously autosaved in the background as you type.
+   - You may also manually click "SAVE CODE" at any time to ensure your progress
+     is safely recorded on the server.
+
+7. QUESTION TIMER & AUTO-SUBMISSION
+   - Each mission is governed by a synchronized countdown timer.
+   - When the question timer reaches 00:00, the platform automatically saves your
+     latest typed code and submits it for evaluation before advancing to the next
+     problem.
+
+8. FINAL SUBMISSION
+   - Once all bugs in the current mission are resolved and sample tests succeed,
+     click "SUBMIT SOLUTION" to record your final answer.
+   - Solutions will be evaluated against hidden test cases.
+
+9. FULLSCREEN & WORKSPACE DISCIPLINE
+   - The competition workspace must remain in fullscreen mode throughout the contest.
+   - Do not switch tabs, minimize the browser window, or open external desktop
+     applications during the examination.
+
+10. ONE WORKSTATION PER TEAM
+    - Each team is authorized to work strictly from a single laptop/workstation.
+    - Concurrent logins from multiple devices under the same team credentials are
+      strictly blocked by the platform.
+
+================================================================================
+                 WISHING ALL PARTICIPANTS THE VERY BEST!
+================================================================================
