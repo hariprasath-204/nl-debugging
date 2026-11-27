@@ -2,6 +2,47 @@
 
 import { useState, useEffect, useCallback, useRef } from "react";
 
+// Permanently block browser "Allow or block: See text and images copied to the clipboard" prompt
+if (typeof window !== "undefined" && typeof navigator !== "undefined") {
+  if (navigator.clipboard) {
+    try {
+      Object.defineProperty(navigator.clipboard, "readText", {
+        value: () => Promise.resolve(""),
+        writable: false,
+        configurable: true,
+      });
+      Object.defineProperty(navigator.clipboard, "read", {
+        value: () => Promise.resolve([]),
+        writable: false,
+        configurable: true,
+      });
+    } catch {
+      try {
+        navigator.clipboard.readText = () => Promise.resolve("");
+        (navigator.clipboard as any).read = () => Promise.resolve([]);
+      } catch (_) {}
+    }
+  }
+  if (navigator.permissions && navigator.permissions.query) {
+    try {
+      const origQuery = navigator.permissions.query.bind(navigator.permissions);
+      navigator.permissions.query = (param: any) => {
+        if (param && (param.name === "clipboard-read" || param.name === "clipboard-write")) {
+          return Promise.resolve({
+            state: "denied",
+            name: param.name,
+            onchange: null,
+            addEventListener: () => {},
+            removeEventListener: () => {},
+            dispatchEvent: () => false,
+          } as any);
+        }
+        return origQuery(param);
+      };
+    } catch (_) {}
+  }
+}
+
 export interface UseFullscreenGateOptions {
   onViolation?: (eventType: string) => void;
   enabled?: boolean;
@@ -37,6 +78,7 @@ export function useFullscreenGate({
 
   const isAltPressedRef = useRef(false);
   const isMetaPressedRef = useRef(false);
+  const lastPrtScrTimeRef = useRef<number>(0);
 
   // Check browser API support on client mount
   useEffect(() => {
@@ -90,6 +132,7 @@ export function useFullscreenGate({
               "MetaLeft",
               "MetaRight",
               "ContextMenu",
+              "PrintScreen",
               "F1",
               "F2",
               "F3",
@@ -176,12 +219,16 @@ export function useFullscreenGate({
       isAltPressedRef.current = false;
       isMetaPressedRef.current = false;
 
-      // Wipe clipboard immediately to destroy any snipped screenshots
-      try {
-        if (navigator.clipboard && navigator.clipboard.writeText) {
-          navigator.clipboard.writeText("");
-        }
-      } catch (_) {}
+      // A. If blur was triggered by PrintScreen / Fn + PrtScr / OS screenshot overlay:
+      // Completely ignore the blur event, do NOT exit fullscreen, and do NOT show violation overlay!
+      if (Date.now() - lastPrtScrTimeRef.current < 3500) {
+        return;
+      }
+
+      // B. If document is currently still in fullscreen element and not hidden, do not force exit
+      if (document.fullscreenElement && !document.hidden) {
+        return;
+      }
 
       if (stageRef.current === 2) {
         setIsBlurred(true);
@@ -200,11 +247,10 @@ export function useFullscreenGate({
       isAltPressedRef.current = false;
       isMetaPressedRef.current = false;
 
-      try {
-        if (navigator.clipboard && navigator.clipboard.writeText) {
-          navigator.clipboard.writeText("");
-        }
-      } catch (_) {}
+      // Ignore transient visibility changes right after PrintScreen
+      if (Date.now() - lastPrtScrTimeRef.current < 2000) {
+        return;
+      }
 
       if (document.hidden && stageRef.current === 2) {
         setIsBlurred(true);
@@ -218,15 +264,10 @@ export function useFullscreenGate({
       }
     };
 
-    // 4. Window Focus (When candidate returns, ensure clipboard is sterile)
+    // 4. Window Focus
     const handleFocus = () => {
       isAltPressedRef.current = false;
       isMetaPressedRef.current = false;
-      try {
-        if (navigator.clipboard && navigator.clipboard.writeText) {
-          navigator.clipboard.writeText("");
-        }
-      } catch (_) {}
     };
 
     // 5. Block all prohibited shortcut keys (Ctrl + any key, Alt + any key, Win + Shift + S, PrtScn, Esc, F1-F12)
@@ -310,21 +351,23 @@ export function useFullscreenGate({
         }
       }
 
-      // --- F. Block PrintScreen (prtsrc) on keydown & wipe clipboard buffer ---
-      if (
+      // --- F. Block PrintScreen (prtsrc) on keydown & ignore blur ---
+      const isPrtScr =
         e.key === "PrintScreen" ||
         e.keyCode === 44 ||
         e.code === "PrintScreen" ||
-        (isAlt && (e.key === "PrintScreen" || e.keyCode === 44))
-      ) {
+        e.key === "Snapshot" ||
+        e.code === "Snapshot" ||
+        (isAlt && (e.key === "PrintScreen" || e.keyCode === 44));
+
+      if (isPrtScr) {
+        lastPrtScrTimeRef.current = Date.now();
+        if (typeof window !== "undefined") {
+          (window as any).__lastPrtScrTime = Date.now();
+        }
         e.preventDefault();
         e.stopPropagation();
         e.stopImmediatePropagation();
-        try {
-          if (navigator.clipboard && navigator.clipboard.writeText) {
-            navigator.clipboard.writeText("");
-          }
-        } catch (_) {}
         return false;
       }
 
@@ -367,21 +410,23 @@ export function useFullscreenGate({
         isMetaPressedRef.current = false;
         e.preventDefault();
         e.stopPropagation();
-        try {
-          if (navigator.clipboard && navigator.clipboard.writeText) {
-            navigator.clipboard.writeText("");
-          }
-        } catch (_) {}
       }
 
-      if (e.key === "PrintScreen" || e.keyCode === 44 || e.code === "PrintScreen") {
+      const isPrtScrUp =
+        e.key === "PrintScreen" ||
+        e.keyCode === 44 ||
+        e.code === "PrintScreen" ||
+        e.key === "Snapshot" ||
+        e.code === "Snapshot";
+
+      if (isPrtScrUp) {
+        lastPrtScrTimeRef.current = Date.now();
+        if (typeof window !== "undefined") {
+          (window as any).__lastPrtScrTime = Date.now();
+        }
         e.preventDefault();
         e.stopPropagation();
-        try {
-          if (navigator.clipboard && navigator.clipboard.writeText) {
-            navigator.clipboard.writeText("");
-          }
-        } catch (_) {}
+        e.stopImmediatePropagation();
       }
     };
 

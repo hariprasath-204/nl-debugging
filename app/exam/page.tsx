@@ -440,6 +440,14 @@ export default function ExamPage() {
     };
 
     const handleWindowBlur = () => {
+      // Ignore blur if it occurred due to PrintScreen / Fn+PrtScr
+      if (typeof window !== "undefined" && (window as any).__lastPrtScrTime && Date.now() - (window as any).__lastPrtScrTime < 3500) {
+        return;
+      }
+      // If the candidate is still actively in fullscreen, do not report violation
+      if (document.fullscreenElement && !document.hidden) {
+        return;
+      }
       blurTimestamp = Date.now();
       handleProctorViolation("window_blur");
     };

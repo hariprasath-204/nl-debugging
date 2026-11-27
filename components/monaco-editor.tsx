@@ -206,11 +206,13 @@ export function MonacoEditor({
               tabSize: 4,
               wordWrap: "off",
               bracketPairColorization: { enabled: true },
-              formatOnPaste: true,
+              formatOnPaste: false,
               formatOnType: true,
               readOnly,
               lineNumbers: "on",
               renderLineHighlight: "all",
+              contextmenu: false,
+              copyWithSyntaxHighlighting: false,
             }}
             onMount={(editor) => {
               try {
