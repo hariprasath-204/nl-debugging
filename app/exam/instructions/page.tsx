@@ -136,7 +136,7 @@ export default function InstructionsPage() {
   const [durationMinutes, setDurationMinutes] = useState<number>(0);
   const [isNavigating, setIsNavigating] = useState(false);
   const [isExamGateOpen, setIsExamGateOpen] = useState(true);
-  const [rulesBadge, setRulesBadge] = useState("✦ DEBUGGING EXAMINATION DECREES ✦");
+  const [rulesBadge, setRulesBadge] = useState("DEBUGGING EXAMINATION DECREES");
   const [rulesTitle, setRulesTitle] = useState("Rules & Protocols");
   const [eventName, setEventName] = useState("NATIONAL LEVEL CODATHAN 2k26");
   const [ruleSections, setRuleSections] = useState<RuleSection[]>([]);
@@ -172,7 +172,11 @@ export default function InstructionsPage() {
         if (data.success && data.config?.general) {
           const g = data.config.general;
           if (g.rulesBadge) {
-            setRulesBadge(g.rulesBadge.includes("CHAMPIONSHIP") ? "✦ DEBUGGING EXAMINATION DECREES ✦" : g.rulesBadge);
+            setRulesBadge(
+              g.rulesBadge.includes("CHAMPIONSHIP") || g.rulesBadge === "RULES & PROTOCOLS" || g.rulesBadge.includes("RULES & PROTOCOLS")
+                ? "DEBUGGING EXAMINATION DECREES"
+                : g.rulesBadge
+            );
           }
           if (g.rulesTitle) {
             setRulesTitle(g.rulesTitle.includes("Championship") ? "Rules & Protocols" : g.rulesTitle);
@@ -229,7 +233,7 @@ export default function InstructionsPage() {
       {/* Header */}
       <div className="text-center space-y-2.5">
         <div className="ww-category-badge">
-          <span>{rulesBadge || "✦ DEBUGGING EXAMINATION DECREES ✦"}</span>
+          <span>{rulesBadge || "DEBUGGING EXAMINATION DECREES"}</span>
         </div>
         <h1 className="text-3xl sm:text-4xl font-cinzel font-extrabold text-[#ffd700] drop-shadow-[0_2px_10px_rgba(0,0,0,0.8)] tracking-wider">
           {rulesTitle || "Rules & Protocols"}

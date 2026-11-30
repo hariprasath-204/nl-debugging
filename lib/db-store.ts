@@ -316,7 +316,7 @@ const defaultMasterConfig: MasterEventConfig = {
     ],
 
     // Rules & Decree Defaults
-    rulesBadge: "RULES & PROTOCOLS",
+    rulesBadge: "DEBUGGING EXAMINATION DECREES",
     rulesTitle: "Rules & Protocols",
     decreeTitle: "Decree of Examination Integrity",
     decreeSubtitle: "AYYA NADAR JANAKI AMMAL COLLEGE • SIVAKASI",
