@@ -297,7 +297,7 @@ export default function InstructionsPage() {
           </span>
         </label>
 
-        <div className="flex flex-col sm:flex-row items-center justify-center gap-4 pt-4 border-t border-[#c5a059]/20">
+        <div className="flex flex-col sm:flex-row items-center justify-end gap-4 pt-4 border-t border-[#c5a059]/20">
           <button
             type="button"
             disabled={!acknowledged || isNavigating || !isExamGateOpen}
