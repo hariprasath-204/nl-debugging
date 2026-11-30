@@ -137,7 +137,7 @@ export default function InstructionsPage() {
   const [isNavigating, setIsNavigating] = useState(false);
   const [isExamGateOpen, setIsExamGateOpen] = useState(true);
   const [rulesBadge, setRulesBadge] = useState("✦ RULES & PROTOCOLS ✦");
-  const [rulesTitle, setRulesTitle] = useState("Rules & Protocols");
+  const [rulesTitle, setRulesTitle] = useState("DEBUGGING EXAMINATION DECREES");
   const [eventName, setEventName] = useState("NATIONAL LEVEL CODATHAN 2k26");
   const [ruleSections, setRuleSections] = useState<RuleSection[]>([]);
 
@@ -163,7 +163,7 @@ export default function InstructionsPage() {
           }
         }
       })
-      .catch(() => {});
+      .catch(() => { });
 
     // 2. Fetch decree configuration from Firebase Firestore
     fetch("/api/config")
@@ -187,7 +187,7 @@ export default function InstructionsPage() {
           }
         }
       })
-      .catch(() => {});
+      .catch(() => { });
 
     // 3. Fetch contest rules directly from Firebase Firestore rules collection
     fetch("/api/exam/rules")
@@ -197,7 +197,7 @@ export default function InstructionsPage() {
           setRuleSections(data.rules);
         }
       })
-      .catch(() => {});
+      .catch(() => { });
   }, [router]);
 
   const handleProceed = async () => {
@@ -220,7 +220,7 @@ export default function InstructionsPage() {
           return;
         }
       }
-    } catch (e) {}
+    } catch (e) { }
     router.push("/exam");
   };
 
@@ -302,16 +302,15 @@ export default function InstructionsPage() {
             type="button"
             disabled={!acknowledged || isNavigating || !isExamGateOpen}
             onClick={handleProceed}
-            className={`btn-ww-primary w-full sm:w-auto !py-3.5 !px-8 rounded-lg !text-xs font-cinzel tracking-wider disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2 ${
-              !isExamGateOpen ? "!bg-rose-950/60 !border-rose-500/50 !text-rose-300" : ""
-            }`}
+            className={`btn-ww-primary w-full sm:w-auto !py-3.5 !px-8 rounded-lg !text-xs font-cinzel tracking-wider disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2 ${!isExamGateOpen ? "!bg-rose-950/60 !border-rose-500/50 !text-rose-300" : ""
+              }`}
           >
             <span>
               {!isExamGateOpen
                 ? "EXAMINATION ARENA LOCKED"
                 : isNavigating
-                ? "VERIFYING HALL STATE..."
-                : "ENTER EXAMINATION HALL"}
+                  ? "VERIFYING HALL STATE..."
+                  : "ENTER EXAMINATION HALL"}
             </span>
             <ArrowRight className="w-4 h-4 ml-1" />
           </button>
