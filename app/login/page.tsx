@@ -14,8 +14,6 @@ import {
   KeyRound,
   X,
 } from "lucide-react";
-import { modalAlert } from "@/components/ui/modal-popup";
-
 export default function LoginPage() {
   const router = useRouter();
 
@@ -58,7 +56,6 @@ export default function LoginPage() {
 
   const showPopup = (title: string, message: string) => {
     setPopupError({ title, message });
-    modalAlert(message, title, "error").catch(() => {});
   };
 
   const handleLogin = async (e: React.FormEvent) => {
