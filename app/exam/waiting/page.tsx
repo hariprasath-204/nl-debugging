@@ -2,31 +2,24 @@
 
 import React, { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
-import Link from "next/link";
-import Image from "next/image";
-import { siteConfig } from "@/config/site";
-import {
-  Clock,
-  Users,
-  ShieldCheck,
-  CheckCircle2,
-  AlertTriangle,
-  Play,
-  Hourglass,
-  Sparkles,
-  RefreshCw,
-  LogOut,
-  Crown,
-} from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { Play, RefreshCw, Bell, X } from "lucide-react";
+import { TeamHeaderCard } from "@/components/exam/team-header-card";
+
+interface ToastAnnouncement {
+  id: string;
+  title?: string;
+  message: string;
+}
 
 export default function ExamWaitingPage() {
   const router = useRouter();
   const [team, setTeam] = useState<any>(null);
-  const [eventStatus, setEventStatus] = useState<string>("ready_to_start");
-  const [durationMinutes, setDurationMinutes] = useState<number>(120);
+  const [eventStatus, setEventStatus] = useState<string>("WAITING");
+  const [durationMinutes, setDurationMinutes] = useState<number>(60);
   const [isStarting, setIsStarting] = useState<boolean>(false);
   const [isChecking, setIsChecking] = useState<boolean>(false);
+  const [toasts, setToasts] = useState<ToastAnnouncement[]>([]);
+  const [dismissedIds, setDismissedIds] = useState<string[]>([]);
 
   useEffect(() => {
     const teamId = sessionStorage.getItem("debugging_team_id") || localStorage.getItem("debugging_team_id");
@@ -53,22 +46,35 @@ export default function ExamWaitingPage() {
       })
       .catch(() => {});
 
-    // Status polling check
+    // Status polling check every 2.5s with no-store
     const checkEventStatus = async () => {
       try {
-        const res = await fetch(`/api/exam/status?teamId=${teamId}`);
+        const res = await fetch(`/api/exam/status?teamId=${encodeURIComponent(teamId)}`, {
+          cache: "no-store",
+        });
         const data = await res.json();
         if (data.success) {
-          setEventStatus(data.eventStatus);
+          if (data.eventStatus) {
+            setEventStatus(
+              data.eventStatus === "ready_to_start" || data.eventStatus === "waiting"
+                ? "WAITING"
+                : data.eventStatus.replace(/_/g, " ").toUpperCase()
+            );
+          }
           if (data.durationMinutes) {
-            setDurationMinutes(data.durationMinutes);
+            setDurationMinutes(Number(data.durationMinutes));
+          }
+          if (Array.isArray(data.announcements)) {
+            setToasts(
+              data.announcements.filter((a: ToastAnnouncement) => !dismissedIds.includes(a.id))
+            );
           }
 
           if (data.isLive) {
             setIsStarting(true);
             setTimeout(() => {
               router.push("/exam");
-            }, 1200);
+            }, 1000);
           } else if (data.isEnded) {
             router.push("/exam/ended");
           }
@@ -82,16 +88,27 @@ export default function ExamWaitingPage() {
     const interval = setInterval(checkEventStatus, 2500);
 
     return () => clearInterval(interval);
-  }, [router]);
+  }, [router, dismissedIds]);
 
   const handleManualCheck = async () => {
     setIsChecking(true);
     try {
-      const teamId = sessionStorage.getItem("debugging_team_id") || localStorage.getItem("debugging_team_id");
-      const res = await fetch(`/api/exam/status?teamId=${teamId}`);
+      const teamId = sessionStorage.getItem("debugging_team_id") || localStorage.getItem("debugging_team_id") || "";
+      const res = await fetch(`/api/exam/status?teamId=${encodeURIComponent(teamId)}`, {
+        cache: "no-store",
+      });
       const data = await res.json();
       if (data.success) {
-        setEventStatus(data.eventStatus);
+        if (data.eventStatus) {
+          setEventStatus(
+            data.eventStatus === "ready_to_start" || data.eventStatus === "waiting"
+              ? "WAITING"
+              : data.eventStatus.replace(/_/g, " ").toUpperCase()
+          );
+        }
+        if (data.durationMinutes) {
+          setDurationMinutes(Number(data.durationMinutes));
+        }
         if (data.isLive) {
           setIsStarting(true);
           router.push("/exam");
@@ -105,41 +122,61 @@ export default function ExamWaitingPage() {
   };
 
   return (
-    <div className="min-h-screen bg-[#06070a] text-slate-200 flex flex-col justify-between py-12 px-4 sm:px-6 lg:px-8 relative overflow-hidden">
-      {/* Background ambient gold aura */}
+    <div className="min-h-screen bg-[#06070a] text-slate-200 flex flex-col justify-center items-center py-10 px-4 sm:px-6 lg:px-8 relative overflow-hidden">
+      {/* Ambient background gold aura */}
       <div className="absolute top-1/4 left-1/2 -translate-x-1/2 w-96 h-96 bg-[#ffd700]/5 rounded-full blur-3xl pointer-events-none" />
 
-      <div className="max-w-3xl mx-auto w-full space-y-8 relative z-10">
-        {/* Floating character / Icon */}
-        <div className="text-center space-y-3">
-          <div className="relative w-28 h-36 mx-auto [animation:candleFloat_5s_ease-in-out_infinite]">
-            <Image
-              src="/hp-assets/hermione-chibi.png"
-              alt="Awaiting Signal"
-              fill
-              sizes="112px"
-              priority
-              className="object-contain drop-shadow-[0_0_25px_rgba(255,215,0,0.5)]"
-            />
+      {/* Top-right Live Firebase Toast Announcements */}
+      {toasts.length > 0 && (
+        <div className="fixed top-4 right-4 z-50 space-y-2 max-w-sm w-full">
+          {toasts.map((toast) => (
+            <div
+              key={toast.id}
+              className="p-4 rounded-xl bg-[#0b0e17]/95 border border-[#ffd700]/60 shadow-[0_0_25px_rgba(255,215,0,0.2)] backdrop-blur-md flex items-start gap-3"
+            >
+              <Bell className="w-4 h-4 text-[#ffd700] shrink-0 mt-0.5" />
+              <div className="flex-1 min-w-0">
+                {toast.title && (
+                  <p className="font-cinzel text-xs font-bold text-[#ffd700] uppercase tracking-wider">
+                    {toast.title}
+                  </p>
+                )}
+                <p className="font-sans text-xs text-slate-200 leading-relaxed">{toast.message}</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setDismissedIds((prev) => [...prev, toast.id])}
+                className="text-slate-400 hover:text-white transition-colors"
+                aria-label="Dismiss announcement"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
+
+      <div className="max-w-4xl mx-auto w-full space-y-6 relative z-10">
+        {/* 1. Top Header Card (Team & Members) */}
+        <TeamHeaderCard team={team} />
+
+        {/* 2. Central Unified Card */}
+        <div className="ww-card p-6 sm:p-10 text-center space-y-6 border-2 border-[#c5a059]/40 shadow-[0_0_40px_rgba(255,215,0,0.12)] rounded-2xl bg-[#0b0e17]/85 backdrop-blur-sm">
+          <div className="space-y-3">
+            <h1 className="text-2xl sm:text-4xl font-cinzel font-extrabold text-[#ffd700] drop-shadow-[0_2px_10px_rgba(0,0,0,0.8)] tracking-wider uppercase">
+              WAITING FOR EVENT TO START
+            </h1>
+            <p className="text-xs sm:text-sm text-slate-300 max-w-xl mx-auto font-sans leading-relaxed">
+              The examination hall is currently locked. The synchronized timer and coding terminal will auto-launch automatically when the Administrator initiates the event.
+            </p>
           </div>
 
-          <div className="ww-category-badge">✦ THE GREAT AWAITING CHAMBER ✦</div>
-          <h1 className="text-2xl sm:text-4xl font-cinzel font-extrabold text-[#ffd700] drop-shadow-[0_2px_10px_rgba(0,0,0,0.8)]">
-            Waiting for Event to Start
-          </h1>
-          <p className="text-xs sm:text-sm text-slate-300 max-w-lg mx-auto font-sans leading-relaxed">
-            The examination hall is currently locked. The synchronized timer and coding terminal will launch automatically the moment the Event Administrator starts the event.
-          </p>
-        </div>
-
-        {/* Live Status Card */}
-        <div className="ww-card p-6 sm:p-8 text-center space-y-5 border-2 border-[#c5a059]/40 shadow-[0_0_35px_rgba(255,215,0,0.15)]">
           {isStarting ? (
-            <div className="space-y-3 animate-pulse">
+            <div className="space-y-3 py-4 animate-pulse">
               <div className="w-16 h-16 rounded-full bg-emerald-500/20 border-2 border-emerald-500 text-emerald-400 flex items-center justify-center mx-auto">
                 <Play className="w-8 h-8 fill-current animate-ping" />
               </div>
-              <h2 className="font-cinzel text-xl font-bold text-emerald-400">
+              <h2 className="font-cinzel text-xl font-bold text-emerald-400 uppercase tracking-wider">
                 EVENT COMMENCED!
               </h2>
               <p className="text-xs text-slate-300 font-sans">
@@ -147,90 +184,54 @@ export default function ExamWaitingPage() {
               </p>
             </div>
           ) : (
-            <div className="space-y-4">
+            <div className="space-y-6">
+              {/* Live Status Pulse */}
               <div className="flex items-center justify-center gap-3">
-                <span className="relative flex h-4 w-4">
+                <span className="relative flex h-3.5 w-3.5">
                   <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-400 opacity-75"></span>
-                  <span className="relative inline-flex rounded-full h-4 w-4 bg-amber-500"></span>
+                  <span className="relative inline-flex rounded-full h-3.5 w-3.5 bg-amber-500"></span>
                 </span>
                 <span className="font-cinzel text-sm sm:text-base font-bold text-[#ffd700] tracking-wider uppercase">
-                  Awaiting Administrator Signal
+                  AWAITING ADMINISTRATOR SIGNAL
                 </span>
               </div>
 
-              <div className="p-4 rounded-xl bg-[#0c0e15] border border-[#c5a059]/30 flex flex-col sm:flex-row items-center justify-around gap-4 text-xs font-mono">
+              {/* Metrics Bar (3 columns) */}
+              <div className="p-4 rounded-xl bg-[#0c0e15] border border-[#c5a059]/30 grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs font-mono">
                 <div className="space-y-1">
-                  <span className="text-slate-400 block text-[11px] font-sans">CURRENT STATE</span>
-                  <span className="text-amber-400 font-bold uppercase">{eventStatus.replace(/_/g, " ")}</span>
+                  <span className="text-slate-400 block text-[10px] font-cinzel font-bold tracking-wider">
+                    CURRENT STATE
+                  </span>
+                  <span className="text-amber-400 font-bold uppercase">{eventStatus}</span>
                 </div>
-                <div className="hidden sm:block w-px h-8 bg-slate-800" />
-                <div className="space-y-1">
-                  <span className="text-slate-400 block text-[11px] font-sans">SYNCHRONIZED DURATION</span>
+                <div className="space-y-1 sm:border-x sm:border-[#c5a059]/20">
+                  <span className="text-slate-400 block text-[10px] font-cinzel font-bold tracking-wider">
+                    SYNCHRONIZED DURATION
+                  </span>
                   <span className="text-[#ffd700] font-bold">{durationMinutes} MINUTES</span>
                 </div>
-                <div className="hidden sm:block w-px h-8 bg-slate-800" />
                 <div className="space-y-1">
-                  <span className="text-slate-400 block text-[11px] font-sans">TERMINAL DISPATCH</span>
+                  <span className="text-slate-400 block text-[10px] font-cinzel font-bold tracking-wider">
+                    TERMINAL DISPATCH
+                  </span>
                   <span className="text-emerald-400 font-bold">AUTOMATIC AUTO-LAUNCH</span>
                 </div>
               </div>
 
-              <p className="text-xs text-slate-400 font-sans">
-                Please remain on this page. Do not close or refresh your browser. All registered teams will enter the arena simultaneously.
-              </p>
+              {/* Action Button */}
+              <div className="pt-1 flex items-center justify-center">
+                <button
+                  type="button"
+                  onClick={handleManualCheck}
+                  disabled={isChecking || isStarting}
+                  className="btn-ww-secondary !py-2.5 !px-6 rounded-lg text-xs font-cinzel flex items-center gap-2"
+                >
+                  <RefreshCw className={`w-3.5 h-3.5 ${isChecking ? "animate-spin" : ""}`} />
+                  <span>{isChecking ? "Checking Status..." : "Check Status"}</span>
+                </button>
+              </div>
             </div>
           )}
-
-          <div className="pt-2 flex items-center justify-center gap-3">
-            <button
-              type="button"
-              onClick={handleManualCheck}
-              disabled={isChecking || isStarting}
-              className="btn-ww-secondary !py-2.5 !px-5 rounded text-xs font-cinzel flex items-center gap-2"
-            >
-              <RefreshCw className={`w-3.5 h-3.5 ${isChecking ? "animate-spin" : ""}`} />
-              <span>{isChecking ? "Checking Status..." : "Check Status"}</span>
-            </button>
-          </div>
-        </div>
-
-        {/* Squad Details Card */}
-        {team && (
-          <div className="ww-card p-6 space-y-4">
-            <div className="flex items-center justify-between border-b border-[#c5a059]/20 pb-3">
-              <div className="flex items-center gap-2">
-                <Users className="w-4 h-4 text-[#ffd700]" />
-                <h3 className="font-cinzel text-sm font-bold text-[#ffd700]">
-                  Squad Roster ({team.id})
-                </h3>
-              </div>
-              <span className="text-xs text-slate-400 font-sans">{team.teamName}</span>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
-              {team.members?.map((m: any, idx: number) => (
-                <div
-                  key={idx}
-                  className="p-3.5 rounded-lg bg-[#0c0e15] border border-[#c5a059]/20 flex flex-col justify-center space-y-1"
-                >
-                  <span className="font-cinzel font-bold text-slate-200 block truncate flex items-center gap-1.5 text-xs sm:text-sm">
-                    {m.name}
-                    {m.isLeader && <Crown className="w-3.5 h-3.5 text-[#ffd700] shrink-0" />}
-                  </span>
-                  <span className="text-slate-400 font-mono text-[11px] sm:text-xs block">
-                    {m.registerNumber}
-                  </span>
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
-
-        {/* Back Link */}
-        <div className="text-center pt-2">
-          <Link href="/dashboard" className="text-xs text-slate-400 hover:text-[#ffd700] font-sans transition-colors">
-            ← Return to Squad Dashboard
-          </Link>
         </div>
       </div>
     </div>

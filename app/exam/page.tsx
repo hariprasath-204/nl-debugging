@@ -1220,16 +1220,22 @@ public class Main {
           }
           if (data.isEnded) {
             if (typeof data.graceSecondsRemaining === "number") {
-              setAdminGraceSecondsRemaining(data.graceSecondsRemaining);
+              if (adminGraceStartedAtRef.current === null) {
+                adminGraceStartedAtRef.current = getSyncedNow();
+                playAlertChime("critical");
+              }
+              if (data.graceSecondsRemaining <= 0) {
+                handleGraceExpireTimeout();
+              } else {
+                setAdminGraceSecondsRemaining(data.graceSecondsRemaining);
+              }
             } else {
               handleEventEnded();
             }
             return;
           }
-          if (data.isExpired || data.remainingMs <= 0) {
-            handleExpireTimeout();
-            return;
-          }
+          // Note: When overall timer reaches 00:00 (isExpired / remainingMs <= 0) while isEnded is still false,
+          // participants remain on /exam awaiting Admin Confirmation -> 1-Minute Grace Period.
           if (!data.isLive && !data.isPaused) {
             router.push("/exam/waiting");
             return;
@@ -1265,7 +1271,7 @@ public class Main {
 
     const interval = setInterval(checkEventLifecycle, 3500);
     return () => clearInterval(interval);
-  }, [teamId, sessionToken, isLoading, initError, router, handleExpireTimeout, dismissedToastIds, playAlertChime]);
+  }, [teamId, sessionToken, isLoading, initError, router, handleEventEnded, handleGraceExpireTimeout, dismissedToastIds, playAlertChime]);
 
   // Copy sample case
   const copyTestCase = (text: string, idx: number) => {

@@ -34,6 +34,7 @@ import {
   Shield,
   ShieldCheck,
   Crown,
+  AlertTriangle,
 } from "lucide-react";
 
 interface CurrentAdminUser {
@@ -50,6 +51,13 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   const router = useRouter();
   const [isAuthorized, setIsAuthorized] = useState<boolean>(false);
   const [currentUser, setCurrentUser] = useState<CurrentAdminUser | null>(null);
+
+  // Global 00:00 Event Conclusion & 1-Minute Grace Period State
+  const [globalZeroExpired, setGlobalZeroExpired] = useState<boolean>(false);
+  const [globalShowModal, setGlobalShowModal] = useState<boolean>(false);
+  const [globalGraceSec, setGlobalGraceSec] = useState<number | null>(null);
+  const [isConcludingGlobal, setIsConcludingGlobal] = useState<boolean>(false);
+  const promptedDeadlineRef = React.useRef<number | null>(null);
 
   useEffect(() => {
     if (pathname === "/admin/login") {
@@ -101,6 +109,83 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
 
     setIsAuthorized(true);
   }, [pathname, router]);
+
+  // Global polling for 00:00 countdown expiry and 1-Minute Grace Period across all admin pages
+  useEffect(() => {
+    if (!isAuthorized || pathname === "/admin/login") return;
+
+    const checkGlobalStatus = async () => {
+      try {
+        const res = await fetch("/api/exam/status", { cache: "no-store" });
+        const data = await res.json();
+        if (!data.success) return;
+
+        if (data.isLive && (data.isExpired || data.remainingSeconds === 0)) {
+          setGlobalZeroExpired(true);
+          setGlobalGraceSec(null);
+          if (promptedDeadlineRef.current !== data.deadlineAt) {
+            promptedDeadlineRef.current = data.deadlineAt || 1;
+            setGlobalShowModal(true);
+          }
+        } else if (data.isEnded && typeof data.graceSecondsRemaining === "number" && data.graceSecondsRemaining > 0) {
+          setGlobalZeroExpired(false);
+          setGlobalShowModal(false);
+          setGlobalGraceSec(data.graceSecondsRemaining);
+        } else {
+          setGlobalZeroExpired(false);
+          setGlobalShowModal(false);
+          if (!data.isEnded || (data.graceSecondsRemaining ?? 0) <= 0) {
+            setGlobalGraceSec(null);
+          }
+        }
+      } catch (_) {}
+    };
+
+    checkGlobalStatus();
+    const interval = setInterval(checkGlobalStatus, 3000);
+    return () => clearInterval(interval);
+  }, [isAuthorized, pathname]);
+
+  // Smooth 1s tick for global grace countdown
+  useEffect(() => {
+    if (globalGraceSec === null || globalGraceSec <= 0) return;
+    const t = setInterval(() => {
+      setGlobalGraceSec((prev) => (prev !== null && prev > 1 ? prev - 1 : 0));
+    }, 1000);
+    return () => clearInterval(t);
+  }, [globalGraceSec]);
+
+  const handleGlobalConclude = async () => {
+    setIsConcludingGlobal(true);
+    try {
+      const cfgRes = await fetch("/api/config", { cache: "no-store" });
+      const cfgData = await cfgRes.json();
+      const currentEvent = cfgData?.config?.event || {};
+      const nowIso = new Date().toISOString();
+      const res = await fetch("/api/config", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          section: "event",
+          data: {
+            ...currentEvent,
+            status: "ended",
+            eventEndAt: nowIso,
+            examEndAt: nowIso,
+          },
+          reason: "Admin confirmed 00:00 conclusion with 1-minute grace period",
+        }),
+      });
+      const result = await res.json();
+      if (result.success) {
+        setGlobalZeroExpired(false);
+        setGlobalShowModal(false);
+        setGlobalGraceSec(60);
+      }
+    } catch (_) {} finally {
+      setIsConcludingGlobal(false);
+    }
+  };
 
   if (pathname === "/admin/login") {
     return <>{children}</>;
@@ -260,6 +345,82 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
 
       {/* Main Workspace with its OWN independent right-side scrollbar */}
       <main className="flex-1 h-full overflow-y-auto p-6 md:p-8 bg-[#06070a]/70 backdrop-blur-sm z-10">
+        {pathname !== "/admin/event" && globalZeroExpired && (
+          <div className="mb-6 p-4 rounded-xl bg-rose-950/85 border-2 border-rose-500/80 text-rose-100 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-[0_0_25px_rgba(244,63,94,0.35)] animate-pulse">
+            <div className="flex items-center gap-3">
+              <AlertTriangle className="w-6 h-6 text-rose-400 shrink-0" />
+              <div>
+                <p className="font-cinzel font-bold text-sm text-rose-200 uppercase tracking-wider">
+                  Event Countdown Reached 00:00 — Confirmation Required
+                </p>
+                <p className="text-xs text-rose-300 font-sans">
+                  Participant terminals are awaiting confirmation to start the 1-minute grace period and conclude.
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              disabled={isConcludingGlobal}
+              onClick={() => setGlobalShowModal(true)}
+              className="px-4 py-2 rounded-lg bg-rose-600 hover:bg-rose-500 text-white font-cinzel font-bold text-xs tracking-wider shrink-0 transition-colors"
+            >
+              Yes — Give 1 Min Grace &amp; Conclude
+            </button>
+          </div>
+        )}
+
+        {pathname !== "/admin/event" && globalGraceSec !== null && globalGraceSec > 0 && (
+          <div className="mb-6 p-4 rounded-xl bg-amber-950/85 border-2 border-amber-500/70 text-amber-100 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-[0_0_25px_rgba(245,158,11,0.25)]">
+            <div className="flex items-center gap-3">
+              <Clock className="w-5 h-5 text-amber-400 animate-spin shrink-0" />
+              <div>
+                <p className="font-cinzel font-bold text-sm text-amber-300 uppercase tracking-wider">
+                  1-Minute Grace Period Active
+                </p>
+                <p className="text-xs text-amber-200 font-sans">
+                  Participants are completing final edits before automatic submission &amp; conclusion.
+                </p>
+              </div>
+            </div>
+            <div className="px-4 py-2 rounded-lg bg-[#0c0e15] border border-amber-500/50 font-mono text-lg font-extrabold text-amber-300 shrink-0">
+              00:{String(globalGraceSec).padStart(2, "0")}
+            </div>
+          </div>
+        )}
+
+        {pathname !== "/admin/event" && globalShowModal && globalZeroExpired && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
+            <div className="max-w-md w-full rounded-2xl bg-[#0c1020] border-2 border-rose-500/70 p-6 shadow-[0_0_50px_rgba(244,63,94,0.35)] space-y-4 text-center">
+              <div className="w-12 h-12 rounded-full bg-rose-500/20 border border-rose-500/60 flex items-center justify-center mx-auto text-rose-400">
+                <AlertTriangle className="w-6 h-6" />
+              </div>
+              <h3 className="font-cinzel text-lg font-bold text-[#ffd700] tracking-wider uppercase">
+                Event Countdown Reached 00:00
+              </h3>
+              <p className="text-xs sm:text-sm text-slate-300 font-sans leading-relaxed">
+                The synchronized event timer has reached <strong className="font-mono text-rose-300">00:00:00</strong>. Confirm below to grant all active participants a <strong className="text-amber-300">1-minute grace period</strong> before auto-submitting and concluding the event.
+              </p>
+              <div className="flex flex-col sm:flex-row gap-3 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setGlobalShowModal(false)}
+                  className="flex-1 px-4 py-2.5 rounded-lg border border-slate-700 text-slate-300 hover:bg-slate-800 text-xs font-semibold transition-colors"
+                >
+                  Dismiss
+                </button>
+                <button
+                  type="button"
+                  disabled={isConcludingGlobal}
+                  onClick={handleGlobalConclude}
+                  className="flex-1 px-4 py-2.5 rounded-lg bg-rose-600 hover:bg-rose-500 disabled:opacity-50 text-white text-xs font-bold transition-colors"
+                >
+                  {isConcludingGlobal ? "Concluding..." : "Yes — Give 1 Min Grace & Conclude"}
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
         {children}
       </main>
     </div>

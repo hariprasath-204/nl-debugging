@@ -1,23 +1,15 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect } from "react";
 import Link from "next/link";
-import Image from "next/image";
-import { siteConfig } from "@/config/site";
-import {
-  StopCircle,
-  Home,
-  CheckCircle2,
-  AlertCircle,
-  Award,
-  ShieldCheck,
-} from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { StopCircle, Home } from "lucide-react";
 
 export default function ExamEndedPage() {
-  const [teamId, setTeamId] = useState<string>("");
-
   useEffect(() => {
+    // Lock body overflow for fixed single-screen zero-scrollbar layout
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+
     // Release all proctoring locks, keys, and fullscreen upon reaching ended page
     if (typeof document !== "undefined" && document.fullscreenElement) {
       try {
@@ -31,66 +23,64 @@ export default function ExamEndedPage() {
       } catch (_) {}
     }
 
-    const tId = sessionStorage.getItem("debugging_team_id") || localStorage.getItem("debugging_team_id");
-    if (tId) setTeamId(tId);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+    };
   }, []);
 
   return (
-    <div className="min-h-screen bg-[#06070a] text-slate-200 flex items-center justify-center py-16 px-4 sm:px-6 lg:px-8">
-      <div className="max-w-xl w-full ww-card p-8 sm:p-12 text-center shadow-2xl space-y-6 border-2 border-slate-700">
-        {/* Stop Icon */}
-        <div className="w-16 h-16 rounded-full bg-slate-800/80 border-2 border-slate-600 text-slate-300 flex items-center justify-center mx-auto shadow-[0_0_25px_rgba(148,163,184,0.2)]">
-          <StopCircle className="w-8 h-8 text-slate-300" />
-        </div>
+    <div className="fixed inset-0 w-screen h-screen overflow-hidden bg-[#06070a] text-slate-200 flex flex-col justify-center items-center px-4 sm:px-6 select-none">
+      <div className="absolute top-1/4 left-1/2 -translate-x-1/2 w-96 h-96 bg-[#ffd700]/5 rounded-full blur-3xl pointer-events-none" />
 
-        {/* Heading */}
-        <div className="space-y-2">
-          <div className="ww-category-badge">✦ TOURNAMENT OFFICIALLY CONCLUDED ✦</div>
-          <h1 className="text-xl sm:text-3xl font-cinzel font-extrabold text-[#ffd700] tracking-wider uppercase drop-shadow-[0_2px_10px_rgba(0,0,0,0.8)]">
-            Event Ended
-          </h1>
-          <p className="text-xs text-slate-400 font-sans">
-            NATIONAL LEVEL DEBUGGING 2k26 has officially been concluded by the event administration.
-          </p>
-        </div>
-
-        {/* Notice */}
-        <div className="p-6 rounded-xl bg-[#0c0e15] border border-slate-700 text-xs sm:text-sm text-slate-200 leading-relaxed font-sans space-y-2">
-          <div className="flex items-center justify-center gap-2 text-[#ffd700] font-cinzel font-bold">
-            <CheckCircle2 className="w-4 h-4 text-emerald-400" />
-            <span>All Solutions Archived</span>
+      <div className="max-w-2xl mx-auto w-full relative z-10">
+        <div className="ww-card p-6 sm:p-8 text-center space-y-5 border-2 border-[#c5a059]/40 shadow-[0_0_40px_rgba(255,215,0,0.12)] rounded-2xl bg-[#0b0e17]/85 backdrop-blur-sm">
+          {/* StopCircle Icon */}
+          <div className="w-16 h-16 rounded-full bg-slate-900/90 border-2 border-[#c5a059]/50 text-[#ffd700] flex items-center justify-center mx-auto shadow-[0_0_25px_rgba(255,215,0,0.18)]">
+            <StopCircle className="w-8 h-8 text-rose-400" />
           </div>
-          <p className="text-slate-300">
-            The coding arena has been closed. All candidate progress and submissions have been safely stored for official judging and leaderboard compilation.
-          </p>
-        </div>
 
-        {/* Security & Keys Released Badge */}
-        <div className="p-4 rounded-xl bg-emerald-950/70 border border-emerald-500/50 text-emerald-200 text-xs sm:text-sm flex items-center justify-center gap-3 shadow-[0_0_20px_rgba(16,185,129,0.15)] text-center font-cinzel font-bold">
-          <ShieldCheck className="w-5 h-5 text-emerald-400 shrink-0" />
-          <span>TOURNAMENT CONCLUDED • ALL SECURITY RESTRICTIONS &amp; KEYBOARD SHORTCUTS ARE RELEASED</span>
-        </div>
-
-        {/* Squad info */}
-        {teamId && (
-          <div className="text-xs text-slate-400 font-mono bg-[#0c0e15] p-3 rounded-lg border border-slate-800">
-            Squad Terminal: <strong className="text-[#ffd700]">{teamId}</strong>
+          {/* Top Badge & Heading */}
+          <div className="space-y-2">
+            <div className="ww-category-badge">✦ TOURNAMENT OFFICIALLY CONCLUDED ✦</div>
+            <h1 className="text-2xl sm:text-4xl font-cinzel font-extrabold text-[#ffd700] tracking-wider uppercase drop-shadow-[0_2px_10px_rgba(0,0,0,0.8)]">
+              EVENT ENDED
+            </h1>
+            <p className="text-xs sm:text-sm text-slate-300 font-sans leading-relaxed max-w-lg mx-auto">
+              NATIONAL LEVEL CODATHAN 2k26 has concluded. All submissions are archived &amp; sealed, and security restrictions are released.
+            </p>
           </div>
-        )}
 
-        {/* Institutional signature */}
-        <div className="pt-2 text-xs text-slate-400 space-y-1 font-sans">
-          <p className="font-cinzel font-bold text-[#e7ca7a]">{siteConfig.institution}</p>
-          <p>{siteConfig.department}</p>
-        </div>
+          {/* Metrics Bar (3 columns) */}
+          <div className="p-4 rounded-xl bg-[#0c0e15] border border-[#c5a059]/30 grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs font-mono">
+            <div className="space-y-1">
+              <span className="text-slate-400 block text-[10px] font-cinzel font-bold tracking-wider">
+                ARENA STATE
+              </span>
+              <span className="text-rose-400 font-bold uppercase">CONCLUDED</span>
+            </div>
+            <div className="space-y-1 sm:border-x sm:border-[#c5a059]/20">
+              <span className="text-slate-400 block text-[10px] font-cinzel font-bold tracking-wider">
+                SUBMISSIONS
+              </span>
+              <span className="text-emerald-400 font-bold uppercase">ARCHIVED &amp; SEALED</span>
+            </div>
+            <div className="space-y-1">
+              <span className="text-slate-400 block text-[10px] font-cinzel font-bold tracking-wider">
+                SECURITY
+              </span>
+              <span className="text-[#ffd700] font-bold uppercase">RELEASED</span>
+            </div>
+          </div>
 
-        {/* Actions */}
-        <div className="pt-4 flex items-center justify-center gap-3">
-          <Link href="/">
-            <button className="btn-ww-primary !py-3 !px-8 rounded text-xs font-cinzel">
-              <Home className="w-4 h-4 mr-2" /> RETURN TO HOME
-            </button>
-          </Link>
+          {/* Action Button */}
+          <div className="pt-2 flex items-center justify-center">
+            <Link href="/">
+              <button className="btn-ww-primary !py-3 !px-8 rounded-lg text-xs font-cinzel inline-flex items-center gap-2">
+                <Home className="w-4 h-4" />
+                <span>RETURN TO HOME</span>
+              </button>
+            </Link>
+          </div>
         </div>
       </div>
     </div>

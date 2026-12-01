@@ -29,6 +29,11 @@ export default function EventManagementPage() {
 
   // Live countdown timer state for when event is LIVE
   const [timeRemainingSec, setTimeRemainingSec] = useState<number | null>(null);
+  // 1-Minute Grace Period countdown state for when event is ENDED
+  const [graceRemainingSec, setGraceRemainingSec] = useState<number | null>(null);
+  // 00:00 Admin Confirmation Modal
+  const [showZeroModal, setShowZeroModal] = useState<boolean>(false);
+  const promptedEndAtRef = React.useRef<string | null>(null);
 
   const fetchConfig = () => {
     const reqStart = Date.now();
@@ -54,6 +59,7 @@ export default function EventManagementPage() {
   useEffect(() => {
     if (!config || config.status !== "live" || !config.examEndAt) {
       setTimeRemainingSec(null);
+      setShowZeroModal(false);
       return;
     }
 
@@ -61,10 +67,42 @@ export default function EventManagementPage() {
       const endMs = new Date(config.examEndAt).getTime();
       const diff = Math.max(0, Math.floor((endMs - getSyncedNow()) / 1000));
       setTimeRemainingSec(diff);
+      if (diff === 0 && promptedEndAtRef.current !== config.examEndAt) {
+        promptedEndAtRef.current = config.examEndAt;
+        setShowZeroModal(true);
+      }
     };
 
     updateTimer();
     const interval = setInterval(updateTimer, 1000);
+    return () => clearInterval(interval);
+  }, [config]);
+
+  // 1-Minute Grace Period countdown tick when event is ENDED
+  useEffect(() => {
+    if (!config || config.status !== "ended") {
+      setGraceRemainingSec(null);
+      return;
+    }
+
+    const graceEndMs = config.graceEndAt
+      ? new Date(config.graceEndAt).getTime()
+      : config.eventEndAt
+      ? new Date(config.eventEndAt).getTime() + 60000
+      : 0;
+
+    if (!graceEndMs) {
+      setGraceRemainingSec(null);
+      return;
+    }
+
+    const updateGrace = () => {
+      const diff = Math.max(0, Math.floor((graceEndMs - getSyncedNow()) / 1000));
+      setGraceRemainingSec(diff);
+    };
+
+    updateGrace();
+    const interval = setInterval(updateGrace, 1000);
     return () => clearInterval(interval);
   }, [config]);
 
@@ -231,6 +269,93 @@ export default function EventManagementPage() {
         <div className="p-4 rounded-xl bg-emerald-950/60 border border-emerald-700 text-emerald-200 text-xs flex items-center gap-2">
           <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
           <span>{saveSuccess}</span>
+        </div>
+      )}
+
+      {/* 00:00 Pulsing Alert Banner */}
+      {config.status === "live" && timeRemainingSec === 0 && (
+        <div className="p-4 rounded-xl bg-rose-950/80 border-2 border-rose-500/80 text-rose-100 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-[0_0_25px_rgba(244,63,94,0.35)] animate-pulse">
+          <div className="flex items-center gap-3">
+            <AlertTriangle className="w-6 h-6 text-rose-400 shrink-0" />
+            <div>
+              <p className="font-cinzel font-bold text-sm text-rose-200 uppercase tracking-wider">
+                Event Countdown Reached 00:00 — Confirmation Required
+              </p>
+              <p className="text-xs text-rose-300 font-sans">
+                Participants are currently held on the exam screen awaiting your confirmation to start the 1-minute grace period and conclude the event.
+              </p>
+            </div>
+          </div>
+          <Button
+            variant="danger"
+            size="md"
+            disabled={isUpdating}
+            onClick={() => setShowZeroModal(true)}
+            className="shrink-0 font-cinzel font-bold text-xs tracking-wider"
+          >
+            Yes — Give 1 Min Grace &amp; Conclude
+          </Button>
+        </div>
+      )}
+
+      {/* Visible 1-Minute Grace Period Banner */}
+      {config.status === "ended" && graceRemainingSec !== null && graceRemainingSec > 0 && (
+        <div className="p-4 rounded-xl bg-amber-950/80 border-2 border-amber-500/70 text-amber-100 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-[0_0_25px_rgba(245,158,11,0.25)]">
+          <div className="flex items-center gap-3">
+            <Clock className="w-5 h-5 text-amber-400 animate-spin shrink-0" />
+            <div>
+              <p className="font-cinzel font-bold text-sm text-amber-300 uppercase tracking-wider">
+                1-Minute Grace Period Active
+              </p>
+              <p className="text-xs text-amber-200 font-sans">
+                Participant terminals are completing final edits before automatic submission &amp; conclusion.
+              </p>
+            </div>
+          </div>
+          <div className="px-4 py-2 rounded-lg bg-[#0c0e15] border border-amber-500/50 font-mono text-lg font-extrabold text-amber-300 shrink-0">
+            00:{String(graceRemainingSec).padStart(2, "0")}
+          </div>
+        </div>
+      )}
+
+      {/* 00:00 Confirmation Modal */}
+      {showZeroModal && config.status === "live" && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
+          <div className="max-w-md w-full rounded-2xl bg-[#0c1020] border-2 border-rose-500/70 p-6 shadow-[0_0_50px_rgba(244,63,94,0.35)] space-y-4 text-center">
+            <div className="w-12 h-12 rounded-full bg-rose-500/20 border border-rose-500/60 flex items-center justify-center mx-auto text-rose-400">
+              <AlertTriangle className="w-6 h-6" />
+            </div>
+            <h3 className="font-cinzel text-lg font-bold text-[#ffd700] tracking-wider uppercase">
+              Event Countdown Reached 00:00
+            </h3>
+            <p className="text-xs sm:text-sm text-slate-300 font-sans leading-relaxed">
+              The synchronized event timer has reached <strong className="font-mono text-rose-300">00:00:00</strong>. Confirm below to grant all active participants a <strong className="text-amber-300">1-minute grace period</strong> before auto-submitting and concluding the event.
+            </p>
+            <div className="flex flex-col sm:flex-row gap-3 pt-2">
+              <Button
+                type="button"
+                variant="outline"
+                size="md"
+                onClick={() => setShowZeroModal(false)}
+                className="flex-1"
+              >
+                Dismiss
+              </Button>
+              <Button
+                type="button"
+                variant="danger"
+                size="md"
+                disabled={isUpdating}
+                onClick={async () => {
+                  setShowZeroModal(false);
+                  await saveEventSettings("ended");
+                }}
+                className="flex-1 font-bold"
+              >
+                Yes — Give 1 Min Grace &amp; Conclude
+              </Button>
+            </div>
+          </div>
         </div>
       )}
 
